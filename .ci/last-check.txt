@@ -1,7 +1,7 @@
-commit:   b37a4386dd69742d0b37e7bf2f9d8c89d3d70c01
+commit:   03bbc76fa7ce38a6cb1f33592a7909586f9e88d2
 ref:      main
-run:      50513660155
-when:     2026-12-19 16:53:24 UTC
+run:      50514607020
+when:     2026-12-19 17:02:36 UTC
 rustc:    rustc 1.100.1 (20ddd0171 2026-11-25)
 cargo:    cargo 1.100.1 (3acc79c0c 2026-11-05)
 source:   the checkout, no tarball
@@ -35,8 +35,8 @@ recorder/mod.rs : E1D12B6BE4FF70BAFBA79C99E04C3CB21DA1A7AFCE00C542D1BB60ADC8F113
    Compiling selectors v0.41.0
    Compiling markup5ever v0.40.0
    Compiling html5ever v0.40.1
-   Compiling schemars v0.8.22
    Compiling urlpattern v0.6.0
+   Compiling schemars v0.8.22
    Compiling dom_query v0.30.0
    Compiling tauri-utils v2.11.1
    Compiling tao v0.38.0
@@ -46,15 +46,15 @@ recorder/mod.rs : E1D12B6BE4FF70BAFBA79C99E04C3CB21DA1A7AFCE00C542D1BB60ADC8F113
    Compiling tauri-build v2.8.1
    Compiling tauri-codegen v2.8.1
    Compiling tauri v2.13.1
-   Compiling tako-shell v0.1.0 (D:\a\Tako-Win\Tako-Win\shell\src-tauri)
    Compiling tauri-macros v2.8.1
-error[E0432]: unresolved import `windows::Win32::UI::WindowsAndMessaging::ScreenToClient`
-  --> src\reach.rs:43:5
-   |
-43 |     ScreenToClient, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
-   |     ^^^^^^^^^^^^^^ no `ScreenToClient` in `Win32::UI::WindowsAndMessaging`
+   Compiling tako-shell v0.1.0 (D:\a\Tako-Win\Tako-Win\shell\src-tauri)
+error[E0599]: no method named `is_err` found for struct `BOOL` in the current scope
+   --> src\reach.rs:214:53
+    |
+214 |     if unsafe { ScreenToClient(win.hwnd, &mut pt) }.is_err() {
+    |                                                     ^^^^^^ method not found in `BOOL`
 
-For more information about this error, try `rustc --explain E0432`.
+For more information about this error, try `rustc --explain E0599`.
 error: could not compile `tako-shell` (bin "tako-shell" test) due to 1 previous error
 TEST_EXIT=101
 
@@ -74,13 +74,13 @@ TEST_EXIT=101
     Checking tauri-runtime v2.13.1
     Checking tauri-runtime-wry v2.14.0
     Checking tauri v2.13.1
-error[E0432]: unresolved import `windows::Win32::UI::WindowsAndMessaging::ScreenToClient`
-  --> src\reach.rs:43:5
-   |
-43 |     ScreenToClient, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
-   |     ^^^^^^^^^^^^^^ no `ScreenToClient` in `Win32::UI::WindowsAndMessaging`
+error[E0599]: no method named `is_err` found for struct `BOOL` in the current scope
+   --> src\reach.rs:214:53
+    |
+214 |     if unsafe { ScreenToClient(win.hwnd, &mut pt) }.is_err() {
+    |                                                     ^^^^^^ method not found in `BOOL`
 
-For more information about this error, try `rustc --explain E0432`.
+For more information about this error, try `rustc --explain E0599`.
 error: could not compile `tako-shell` (bin "tako-shell") due to 1 previous error
 
 EXIT=101
