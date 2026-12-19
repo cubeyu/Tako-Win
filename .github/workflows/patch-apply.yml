@@ -1,0 +1,61 @@
+name: Apply patch
+
+# `patch/*.patch` is how a file past the writer's single-file limit gets
+# changed: `hands.rs` is 43 KB and `CHANGELOG.md` 42 KB, both past the ~23 KB
+# the contents API takes. Push a patch, this applies it, commits, and removes
+# it. The patch is the diff, so it is reviewable in the commit that adds it.
+#
+# This is not the tarball it replaces: the bytes come from a patch in this
+# repo and from nowhere else. `git apply` is atomic — a patch that does not
+# match the tree fails the job and stays behind, where the next push retries
+# it, instead of half-writing anything.
+
+on:
+  push:
+    paths:
+      - 'patch/*.patch'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    if: ${{ !contains(github.event.head_commit.message, '[skip patch]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Apply and drop each patch
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(patch/*.patch)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "no patch files"
+            exit 0
+          fi
+          for p in "${files[@]}"; do
+            echo "== $p"
+            git apply --verbose "$p"
+            git rm -q "$p"
+          done
+
+      - name: Commit and push
+        run: |
+          set -euo pipefail
+          git config user.name "tako-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "nothing to commit"
+            exit 0
+          fi
+          git commit -m "patch: apply pending patch files [skip patch]"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin main
+            if git push; then exit 0; fi
+            sleep 10
+          done
+          exit 1
