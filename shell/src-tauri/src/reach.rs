@@ -1,0 +1,508 @@
+//! Reach: `click` and `fill`, the two commands the hands did not answer.
+//!
+//! `point` marks a spot and stops. `reach` carries the same element lookup to
+//! the act, and reports it with the same pair of frames (`Steps`), so the panel
+//! compares before and after instead of trusting a boolean.
+//!
+//! Two ways to act, in this order:
+//!
+//! - `PostMessageW` with client coordinates and `WM_CHAR`: the target need not
+//!   be in front, the real pointer never moves, and someone typing in another
+//!   window is not interrupted. Classic Win32 controls take it; Electron,
+//!   Chromium and WeChat draw their own surfaces and ignore it — the frames
+//!   report the miss rather than the call pretending.
+//! - Real input through `SendInput`: only when the target is already in front
+//!   and the owner's hands are off mouse and keyboard for `IDLE_MS`. Otherwise
+//!   the answer is `needsFront` and nothing is sent.
+//!
+//! The idle test excludes this module's own sends. `SendInput` refreshes
+//! `GetLastInputInfo` itself, so a gate that read the tick naively would wait on
+//! its own last keystroke and never open: a send newer than the recorded input
+//! is ours, and the quiet time is measured from the send instead. Cursor
+//! movement is sampled too, because a slow drag across the screen changes the
+//! recorded tick less often than the eye expects.
+//!
+//! Every send is followed by `Gate::mark_own`, and a fill checks the gate
+//! between characters: if the owner takes the mouse back mid-word, the fill
+//! stops between characters and says how much it typed.
+
+use std::time::{Duration, Instant};
+
+use serde_json::{json, Value};
+
+use windows::Win32::Foundation::{LPARAM, POINT, RECT, WPARAM};
+use windows::Win32::System::SystemInformation::GetTickCount;
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetLastInputInfo, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT,
+    KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, LASTINPUTINFO, MOUSEINPUT,
+    MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MOVE,
+    MOUSE_EVENT_FLAGS, VIRTUAL_KEY, VK_CONTROL, VK_DELETE,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetCursorPos, GetForegroundWindow, GetSystemMetrics, IsWindowVisible, PostMessageW,
+    ScreenToClient, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
+    WM_CHAR, WM_LBUTTONDOWN, WM_LBUTTONUP,
+};
+
+use crate::hands::{locate, needs_front, resolve, Steps, Win};
+
+/// Quiet time before real input. One second is what the Mac app uses; the
+/// point is that a person who is working never has to notice us.
+const IDLE_MS: u32 = 900;
+/// How long to wait for that quiet before giving the step back.
+const MAX_WAIT_MS: u64 = 20_000;
+const POLL_MS: u64 = 100;
+/// A tick newer than our own send by no more than this is that send.
+const OWN_GRACE_MS: u32 = 120;
+/// Between characters: if the owner is back within this, the fill stops.
+const TAKEN_OVER_MS: u32 = 300;
+
+fn now32() -> u32 {
+    unsafe { GetTickCount() }
+}
+
+/// The owner's quiet time, with our own sends subtracted.
+///
+/// `age` is time since the recorded input, `own_age` time since our last send.
+/// A recorded input newer than our send (smaller `age` by more than the grace)
+/// is the owner's, so the quiet time is `age`; otherwise the last input was
+/// ours and the quiet time runs from the send.
+fn own_excluded(age: u32, own_age: u32, grace: u32) -> u32 {
+    if own_age > age.saturating_add(grace) {
+        age
+    } else {
+        own_age
+    }
+}
+
+/// Maps a screen coordinate onto the 0..=65535 axis `SendInput` uses, against
+/// the virtual desktop's origin and span.
+fn absolute_axis(pos: i32, origin: i32, span: i32) -> i32 {
+    if span <= 0 {
+        return 0;
+    }
+    let rel = (pos - origin) as i64;
+    let scaled = (rel * 65535 + (span as i64) / 2) / span as i64;
+    scaled.clamp(0, 65535) as i32
+}
+
+/// `WM_LBUTTONDOWN`'s lParam: client y in the high word, x in the low word.
+fn client_lparam(x: i32, y: i32) -> LPARAM {
+    let packed = ((y as u32 & 0xFFFF) << 16) | (x as u32 & 0xFFFF);
+    LPARAM(packed as isize)
+}
+
+/// Whether the owner's hands are back, measured against `TAKEN_OVER_MS`.
+fn taken_over(gate: &mut Gate) -> bool {
+    matches!(gate.sample(), Some(idle) if idle < TAKEN_OVER_MS)
+}
+
+/// Mouse and keyboard activity on this desktop, with our own input excluded.
+///
+/// One sample is one pass over both signals. `None` means the system cannot
+/// report last input, and callers treat it as quiet rather than blocking on a
+/// signal that will never arrive.
+struct Gate {
+    own: Option<u32>,
+    cursor: Option<POINT>,
+    moved: Option<u32>,
+}
+
+impl Gate {
+    fn new() -> Gate {
+        Gate { own: None, cursor: None, moved: None }
+    }
+
+    /// Records that everything sent up to now was ours.
+    fn mark_own(&mut self) {
+        self.own = Some(now32());
+    }
+
+    fn sample(&mut self) -> Option<u32> {
+        let now = now32();
+
+        let mut info =
+            LASTINPUTINFO { cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
+        let recorded = unsafe { GetLastInputInfo(&mut info) }.0 != 0;
+
+        let mut here = POINT { x: 0, y: 0 };
+        if unsafe { GetCursorPos(&mut here) }.is_ok() {
+            let moved = self
+                .cursor
+                .map(|before| {
+                    (before.x as i64 - here.x as i64).abs() > 2
+                        || (before.y as i64 - here.y as i64).abs() > 2
+                })
+                .unwrap_or(false);
+            if moved {
+                self.cursor = Some(here);
+                self.moved = Some(now);
+            } else if self.cursor.is_none() {
+                self.cursor = Some(here);
+            }
+        }
+
+        let system = if recorded {
+            let age = now.wrapping_sub(info.dwTime);
+            match self.own {
+                Some(own) => Some(own_excluded(age, now.wrapping_sub(own), OWN_GRACE_MS)),
+                None => Some(age),
+            }
+        } else {
+            None
+        };
+        let pointer = self.moved.map(|then| now.wrapping_sub(then));
+
+        match (system, pointer) {
+            (None, None) => None,
+            (a, b) => Some(a.unwrap_or(u32::MAX).min(b.unwrap_or(u32::MAX))),
+        }
+    }
+}
+
+/// Waits for the owner to leave the mouse and keyboard alone.
+///
+/// Returns how long it waited, or `None` when the owner never stopped within
+/// `MAX_WAIT_MS` — in which case the caller must not act.
+fn wait_quiet(gate: &mut Gate) -> Option<u64> {
+    let start = Instant::now();
+    loop {
+        match gate.sample() {
+            Some(idle) if idle >= IDLE_MS => return Some(start.elapsed().as_millis() as u64),
+            None => return Some(start.elapsed().as_millis() as u64),
+            _ => {}
+        }
+        if start.elapsed() >= Duration::from_millis(MAX_WAIT_MS) {
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(POLL_MS));
+    }
+}
+
+fn send(inputs: &[INPUT]) -> bool {
+    unsafe { SendInput(inputs, std::mem::size_of::<INPUT>() as i32) as usize == inputs.len() }
+}
+
+fn mouse_input(dx: i32, dy: i32, flags: MOUSE_EVENT_FLAGS) -> INPUT {
+    INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 {
+            mi: MOUSEINPUT { dx, dy, mouseData: 0, dwFlags: flags, time: 0, dwExtraInfo: 0 },
+        },
+    }
+}
+
+fn key_input(vk: VIRTUAL_KEY, scan: u16, flags: KEYBD_EVENT_FLAGS) -> INPUT {
+    INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT { wVk: vk, wScan: scan, dwFlags: flags, time: 0, dwExtraInfo: 0 },
+        },
+    }
+}
+
+fn is_front(win: &Win) -> bool {
+    unsafe { GetForegroundWindow() }.0 == win.hwnd.0
+        && unsafe { IsWindowVisible(win.hwnd) }.0 != 0
+}
+
+/// Background click: client coordinates, no pointer movement, no focus change.
+/// Answers `None` when the window will not take the message at all.
+fn post_click(win: &Win, screen_x: i32, screen_y: i32, clicks: u32) -> Option<Value> {
+    let mut pt = POINT { x: screen_x, y: screen_y };
+    if unsafe { ScreenToClient(win.hwnd, &mut pt) }.is_err() {
+        return None;
+    }
+    let lp = client_lparam(pt.x, pt.y);
+    for _ in 0..clicks {
+        let down = unsafe { PostMessageW(win.hwnd, WM_LBUTTONDOWN, WPARAM(1), lp) };
+        let up = unsafe { PostMessageW(win.hwnd, WM_LBUTTONUP, WPARAM(0), lp) };
+        if down.is_err() || up.is_err() {
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(40));
+    }
+    Some(json!({
+        "ok": true,
+        "method": "postMessage",
+        "at": [screen_x, screen_y],
+        "clicks": clicks,
+        "verified": false,
+        "note": "消息已投递，是否生效看这一步的前后两帧；自绘界面（Electron、微信）不会响应",
+    }))
+}
+
+/// Real click through `SendInput`, gated on an idle owner and a front window.
+fn real_click(win: &Win, screen_x: i32, screen_y: i32, clicks: u32, gate: &mut Gate) -> Value {
+    if !is_front(win) {
+        return needs_front(win, "not_front");
+    }
+    let (vw, vh, vx, vy) = unsafe {
+        (
+            GetSystemMetrics(SM_CXVIRTUALSCREEN),
+            GetSystemMetrics(SM_CYVIRTUALSCREEN),
+            GetSystemMetrics(SM_XVIRTUALSCREEN),
+            GetSystemMetrics(SM_YVIRTUALSCREEN),
+        )
+    };
+    let Some(waited) = wait_quiet(gate) else {
+        return needs_front(win, "busy");
+    };
+    // The owner may have switched windows while we waited.
+    if !is_front(win) {
+        return needs_front(win, "not_front");
+    }
+
+    let nx = absolute_axis(screen_x, vx, vw);
+    let ny = absolute_axis(screen_y, vy, vh);
+    send(&[mouse_input(nx, ny, MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE)]);
+    gate.mark_own();
+
+    for _ in 0..clicks {
+        send(&[mouse_input(0, 0, MOUSEEVENTF_LEFTDOWN)]);
+        send(&[mouse_input(0, 0, MOUSEEVENTF_LEFTUP)]);
+        gate.mark_own();
+        if clicks > 1 {
+            std::thread::sleep(Duration::from_millis(60));
+        }
+    }
+    json!({
+        "ok": true,
+        "method": "sendInput",
+        "at": [screen_x, screen_y],
+        "clicks": clicks,
+        "verified": false,
+        "waitedMs": waited,
+    })
+}
+
+fn click(win: &Win, rect: RECT, clicks: u32, gate: &mut Gate) -> Value {
+    let x = (rect.left + rect.right) / 2;
+    let y = (rect.top + rect.bottom) / 2;
+    // The rise is raised before the fall is tried, so a click that only needed
+    // the background path never brings the window forward.
+    if let Some(done) = post_click(win, x, y, clicks) {
+        return done;
+    }
+    real_click(win, x, y, clicks, gate)
+}
+
+/// Background character input: `WM_CHAR` per UTF-16 unit. Same window class
+/// caveat as `post_click`.
+fn post_text(win: &Win, text: &str) -> Option<Value> {
+    for unit in text.encode_utf16() {
+        if unsafe { PostMessageW(win.hwnd, WM_CHAR, WPARAM(unit as usize), LPARAM(1)) }.is_err() {
+            return None;
+        }
+    }
+    Some(json!({
+        "ok": true,
+        "method": "postMessage",
+        "chars": text.chars().count(),
+        "verified": false,
+        "note": "字符已投递，是否生效看这一步的前后两帧",
+    }))
+}
+
+/// Real typing through `SendInput`, one UTF-16 unit per event, stopping between
+/// characters if the owner comes back.
+fn real_text(win: &Win, text: &str, clear: bool, gate: &mut Gate) -> Value {
+    if !is_front(win) {
+        return needs_front(win, "not_front");
+    }
+    let Some(waited) = wait_quiet(gate) else {
+        return needs_front(win, "busy");
+    };
+    if !is_front(win) {
+        return needs_front(win, "not_front");
+    }
+
+    if clear {
+        send(&[key_input(VK_CONTROL, 0, KEYBD_EVENT_FLAGS(0))]);
+        send(&[key_input(VIRTUAL_KEY(b'A' as u16), 0, KEYBD_EVENT_FLAGS(0))]);
+        send(&[key_input(VIRTUAL_KEY(b'A' as u16), 0, KEYEVENTF_KEYUP)]);
+        send(&[key_input(VK_CONTROL, 0, KEYEVENTF_KEYUP)]);
+        send(&[key_input(VK_DELETE, 0, KEYBD_EVENT_FLAGS(0))]);
+        send(&[key_input(VK_DELETE, 0, KEYEVENTF_KEYUP)]);
+        gate.mark_own();
+        std::thread::sleep(Duration::from_millis(60));
+    }
+
+    let mut typed = 0usize;
+    let total = text.chars().count();
+    for (index, ch) in text.chars().enumerate() {
+        // A newline in the text is Enter, the same as the Mac app's `fill`.
+        if ch == '\n' {
+            send(&[key_input(VIRTUAL_KEY(0x0D), 0, KEYBD_EVENT_FLAGS(0))]);
+            send(&[key_input(VIRTUAL_KEY(0x0D), 0, KEYEVENTF_KEYUP)]);
+            gate.mark_own();
+            typed += 1;
+            continue;
+        }
+        let mut buf = [0u16; 2];
+        for unit in ch.encode_utf16(&mut buf) {
+            let down = send(&[key_input(VIRTUAL_KEY(0), *unit, KEYEVENTF_UNICODE)]);
+            let up =
+                send(&[key_input(VIRTUAL_KEY(0), *unit, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP)]);
+            if !down || !up {
+                return json!({
+                    "ok": false,
+                    "error": "键盘输入被系统挡住（目标窗口权限更高，或输入被拦截）",
+                    "typed": typed,
+                });
+            }
+        }
+        gate.mark_own();
+        typed += 1;
+
+        // Check the owner between characters, not inside one: a fill that stops
+        // mid-surrogate-pair would leave half a character behind.
+        if index % 4 == 3 && taken_over(gate) {
+            return json!({
+                "ok": true,
+                "method": "sendInput",
+                "chars": typed,
+                "rest": text.chars().skip(index + 1).collect::<String>(),
+                "stoppedBy": "user",
+                "waitedMs": waited,
+                "note": format!("主人接手了，打了 {} / {} 个字就停手", typed, total),
+            });
+        }
+    }
+    json!({
+        "ok": true,
+        "method": "sendInput",
+        "chars": typed,
+        "rest": "",
+        "stoppedBy": null,
+        "waitedMs": waited,
+    })
+}
+
+fn fill(win: &Win, rect: RECT, text: &str, clear: bool, gate: &mut Gate) -> Value {
+    // Clicking the element first is what gives the field focus for both paths.
+    let x = (rect.left + rect.right) / 2;
+    let y = (rect.top + rect.bottom) / 2;
+    let focused = post_click(win, x, y, 1).is_some();
+    if focused {
+        if let Some(done) = post_text(win, text) {
+            return done;
+        }
+    }
+    // Either the click or the characters were refused: act for real.
+    let clicked = real_click(win, x, y, 1, gate);
+    if clicked.get("ok").and_then(|v| v.as_bool()) != Some(true) {
+        return clicked;
+    }
+    real_text(win, text, clear, gate)
+}
+
+/// Entry point from the hands' dispatch. `name` is `"click"` or `"fill"`.
+pub fn run(name: &str, command: &Value, steps: &mut Steps) -> Value {
+    let win = match resolve(command) {
+        Ok(win) => win,
+        Err(error) => return error,
+    };
+
+    let before = steps.before(&win);
+    let action = if name == "click" { "click" } else { "fill" };
+
+    let rect = match rect_for(&win, command) {
+        Ok(rect) => rect,
+        Err(error) => {
+            let mut out = error;
+            steps.attach(
+                &mut out,
+                action,
+                &win,
+                before,
+                crate::runner::ShotTaken::missing("not_acted"),
+            );
+            return out;
+        }
+    };
+
+    let mut gate = Gate::new();
+    gate.mark_own();
+    let mut out = if name == "click" {
+        let clicks = command.get("clicks").and_then(|v| v.as_u64()).unwrap_or(1).clamp(1, 3) as u32;
+        click(&win, rect, clicks, &mut gate)
+    } else {
+        let text = command.get("value").and_then(|v| v.as_str()).unwrap_or("");
+        if text.is_empty() {
+            json!({ "ok": false, "error": "没有要填的文字（fill 要 value）" })
+        } else {
+            let clear = command.get("clear").and_then(|v| v.as_bool()).unwrap_or(true);
+            fill(&win, rect, text, clear, &mut gate)
+        }
+    };
+
+    let acted = out.get("ok").and_then(|v| v.as_bool()).unwrap_or(false);
+    let after = if acted {
+        steps.after(&win)
+    } else {
+        crate::runner::ShotTaken::missing("not_acted")
+    };
+    steps.attach(&mut out, action, &win, before, after);
+    out
+}
+
+/// Where to act, as a screen rect: `at: [x, y, w, h]` in window coordinates
+/// when the caller already knows the spot, otherwise the element `text` names.
+fn rect_for(win: &Win, command: &Value) -> Result<RECT, Value> {
+    if let Some(at) = command.get("at").and_then(|v| v.as_array()) {
+        let num = |index: usize, fallback: i64| {
+            at.get(index).and_then(|v| v.as_i64()).unwrap_or(fallback)
+        };
+        let x = num(0, 0) as i32;
+        let y = num(1, 0) as i32;
+        let w = num(2, 1).max(1) as i32;
+        let h = num(3, 1).max(1) as i32;
+        return Ok(RECT {
+            left: win.rect.left + x,
+            top: win.rect.top + y,
+            right: win.rect.left + x + w,
+            bottom: win.rect.top + y + h,
+        });
+    }
+    let want = command.get("text").and_then(|v| v.as_str()).unwrap_or("");
+    if want.is_empty() {
+        return Err(json!({ "ok": false, "error": "没说要动哪里：给 text 找元素，或给 at 给坐标" }));
+    }
+    locate(win, want)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_client_point_packs_y_above_x() {
+        assert_eq!(client_lparam(10, 20), LPARAM(0x0014_000A));
+        assert_eq!(client_lparam(-1, -1), LPARAM(0xFFFF_FFFFu32 as isize));
+    }
+
+    #[test]
+    fn a_virtual_axis_maps_both_ends_to_the_full_range() {
+        assert_eq!(absolute_axis(0, 0, 1920), 0);
+        assert_eq!(absolute_axis(1920, 0, 1920), 65535);
+        assert_eq!(absolute_axis(960, 0, 1920), 32768);
+        // A second display to the left of the primary: origin is negative.
+        assert_eq!(absolute_axis(-1920, -1920, 3840), 0);
+    }
+
+    #[test]
+    fn input_newer_than_our_own_send_is_the_owners() {
+        // 用户在我们发送后 5 ms 动了：真实空闲按 5 ms 算
+        assert_eq!(own_excluded(5, 200, 120), 5);
+        // 最后一次输入就是自己那一发：按自己发完到现在算
+        assert_eq!(own_excluded(200, 200, 120), 200);
+        // 记录到的输入比自己的发送还旧：仍按自己的发送算，不虚报空闲
+        assert_eq!(own_excluded(250, 200, 120), 200);
+    }
+
+    #[test]
+    fn a_zero_span_axis_does_not_divide_by_zero() {
+        assert_eq!(absolute_axis(100, 0, 0), 0);
+    }
+}
