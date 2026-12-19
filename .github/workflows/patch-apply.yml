@@ -18,6 +18,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   apply:
@@ -43,6 +44,7 @@ jobs:
           done
 
       - name: Commit and push
+        id: commit
         run: |
           set -euo pipefail
           git config user.name "tako-bot"
@@ -50,12 +52,22 @@ jobs:
           git add -A
           if git diff --cached --quiet; then
             echo "nothing to commit"
+            echo "applied=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           git commit -m "patch: apply pending patch files [skip patch]"
           for i in 1 2 3; do
             git pull --rebase --autostash origin main
-            if git push; then exit 0; fi
+            if git push; then break; fi
             sleep 10
           done
-          exit 1
+          echo "applied=true" >> "$GITHUB_OUTPUT"
+
+      # The commit above carries GITHUB_TOKEN, and GitHub does not replay those
+      # as triggers. Without this step the patch lands and nothing compiles it —
+      # the one thing a patch is pushed to find out. dispatched by name instead.
+      - name: Ask the check to run
+        if: steps.commit.outputs.applied == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run check.yml --ref main
