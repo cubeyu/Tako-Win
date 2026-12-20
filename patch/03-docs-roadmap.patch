@@ -1,0 +1,23 @@
+diff --git a/docs/ROADMAP.md b/docs/ROADMAP.md
+index 09a5973..90b2dee 100644
+--- a/docs/ROADMAP.md
++++ b/docs/ROADMAP.md
+@@ -29,7 +29,7 @@ Tako 是**粘在窗口边上的桌宠**，价值在两条腿：
+ | 4 | **懒散动作**：打瞌睡、偷伸触手、喷墨 | `web/kit/body.js` 的动作集 | 小章鱼「打瞌睡、偷伸触手、喷墨」= 没有 | 活的 | 中 |
+ | 5 | **语音输入**：本地 sherpa-onnx（SenseVoiceSmall），流式部分结果 | `asr/sherpa.ts`、`segmenter.ts`、`mic.js` | 手「`listenStart`/`listenStop` 听这个窗口的声音」= 没有 | 活的 + 手 | 中 |
+ | 6 | **墨圈**：`point` 真的在屏幕上画出来 | —（我们自己欠的） | 手「`point`：屏幕上不画圈」= 一半 —— **代码已在（`ink.rs` + `assets/ink.html`，独立透明窗），只差真机** | 手 | 低 |
+-| 7 | **`click`/`fill` 真机验收** | 我们已写（`reach.rs`） | 手「`step` / `fill`」= 没有 | 手 | 低（只差验） |
++| 7 | **`click`/`fill` 真机验收** | 我们已写（`reach.rs`） | 手「`step` / `fill`」= 没有 | 手 | 低（只差验；验收入口已备：托盘「试一下手」`selfcheck.rs`，不经模型） |
+ | 8 | **IME 判定 + 剪贴板第三通路** | `asr` 的 `imeHoldsPunctuation`、`openClipboard` | 中文输入框填字（目前会吞标点） | 手 | 中 |
+ | 9 | **皮肤包**：`axes` 升级成「目录 + `figure.json` + 沙箱」 | `packs.ts`、`pack-import.ts`、`figure-frame.html` | 长远：让别人给 Tako 做皮肤 | 活的 | 高 |
+ | 10 | **能力插件格式**（只定格式，不做市场） | `console/.../extensions` 的字段 | 长远：加工具不改 Rust | 手 | 中 |
+@@ -48,7 +48,7 @@ Tako 是**粘在窗口边上的桌宠**，价值在两条腿：
+ | **0.7+** | 9 → 10 | 一个外部目录能被当成皮肤加载 |
+ | v1 之后 | 11 | — |
+ 
+-**为什么 7 排在 1 前面**：`reach.rs` 已经绿了（40 passed），只差真机；而 ACCEPTANCE 写着「`step` 和 `fill` 补上，能点能填才算成立」——这是产品成立的门槛，气泡是锦上添花。
++**为什么 7 排在 1 前面**：`reach.rs` 已经绿了（40 passed），只差真机；12-21 又把「怎么验」这件事从模型手里拿回来——托盘「试一下手」自己找记事本、圈正文、点、填，面板里的模型服务通不通都不再挡着验收（`selfcheck.rs`，STATUS 第 25 条）；而 ACCEPTANCE 写着「`step` 和 `fill` 补上，能点能填才算成立」——这是产品成立的门槛，气泡是锦上添花。
+ 
+ **为什么 1 排在 3、4 前面**：气泡是一次性投入、可复用（语音转写、操作反馈、新手提示都要它），而打扮和动作各是一次性内容。先把「说话的通道」建好，后面所有内容都往这个通道里说。
+ 
+#
