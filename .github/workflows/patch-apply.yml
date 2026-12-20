@@ -71,3 +71,24 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh workflow run check.yml --ref main
+
+      # Same reason, and it bit on 12-21: a patch that touched `shell/**` landed
+      # and its tests went green, but `shell.yml` never saw the push, so the
+      # preview zip stayed the build from before the patch. Anything under the
+      # paths that workflow watches needs it asked, or the runnable folder is
+      # older than main and the check runs against code that is gone.
+      - name: Ask the build to run
+        if: steps.commit.outputs.applied == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          touched=$(git diff --name-only HEAD^ HEAD)
+          echo "touched:"
+          echo "$touched"
+          if echo "$touched" | grep -qE '^(shell/|windows/|Sources/brain/|\.github/workflows/shell\.yml)'; then
+            gh workflow run shell.yml --ref main
+            echo "shell.yml dispatched: the preview will be rebuilt"
+          else
+            echo "no shell change in this patch; the preview stays as it is"
+          fi
