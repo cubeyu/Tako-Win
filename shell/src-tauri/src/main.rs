@@ -22,6 +22,7 @@ mod goo;
 mod hands;
 mod hints;
 mod nap;
+mod palette;
 mod reach;
 mod recorder;
 mod say;
@@ -218,24 +219,31 @@ fn main() {
             bridge::open_panel,
             bridge::fold_panel,
             bridge::panel_width,
+            palette::palette_set,
             say::say_text,
             agent::freefall_ask,
             agent::freefall_ready
         ])
         .on_page_load(|webview, payload| {
-            if webview.label() != "panel" {
-                return;
-            }
-            match payload.event() {
+            match (webview.label(), payload.event()) {
                 // ContentLoading: the document is parsed, its own scripts have not
                 // run yet, so install the `messageHandlers.goo` shim first.
-                PageLoadEvent::Started => {
+                ("panel", PageLoadEvent::Started) => {
                     let _ = webview.eval(PANEL_SHIM);
                 }
                 // NavigationCompleted: the page is up, drop it into the floating panel.
-                PageLoadEvent::Finished => {
+                ("panel", PageLoadEvent::Finished) => {
                     let _ = webview.eval("setFloating(true); setOpen(true);");
                 }
+                // The body's page is up and its own scripts have run: put back the skin chosen
+                // last time. Told any earlier, the first frame would paint in the default colours
+                // and then jump.
+                ("goo", PageLoadEvent::Finished) => {
+                    if let Some(text) = palette::restore(webview.app_handle()) {
+                        let _ = webview.eval(&text);
+                    }
+                }
+                _ => {}
             }
         })
         .on_menu_event(|app, event| match event.id().as_ref() {
