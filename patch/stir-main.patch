@@ -1,0 +1,69 @@
+diff --git a/shell/src-tauri/assets/goo-5-main.js b/shell/src-tauri/assets/goo-5-main.js
+index e82f07f..82c8fdf 100644
+--- a/shell/src-tauri/assets/goo-5-main.js
++++ b/shell/src-tauri/assets/goo-5-main.js
+@@ -4,8 +4,14 @@
+              armReach: d.armReach, sway: d.sway, flatten: d.flatten, dot: d.dot || 0 };
+   }
+   var cur = cloneDef(STATES.idle);
+ 
++  // Idle stir: `stretchAt` is the start time (s) of the current one, `stretchAmt` its 0..1 envelope.
++  // The page owns the whole gesture, so Rust only has to say "now" once.
++  var STRETCH_S = 1.5;
++  var stretchAt = null;
++  var stretchAmt = 0;
++
+   // Crossfade bookkeeping for the two categorical systems (eye kind, mouth kind).
+   var eyePrev = "open", eyeFrom = -10;
+   var mouthPrev = "smile", mouthFrom = -10;
+ 
+@@ -47,8 +53,20 @@
+       cur[k] += (effNum(k) - cur[k]) * blend;
+     });
+     cur.dot += ((target.dot || 0) - cur.dot) * blend;
+ 
++    // Idle stir envelope: a half sine over STRETCH_S seconds — out, brief hold, back in.
++    if (stretchAt != null) {
++      var su = (t - stretchAt) / STRETCH_S;
++      if (su >= 1) {
++        stretchAt = null;
++        stretchAmt = 0;
++        if (current === "stretching") setState("idle");
++      } else if (su > 0) {
++        stretchAmt = Math.sin(Math.PI * su);
++      }
++    }
++
+     // Gaze eases back to center when not looking; glance keeps it on the pointer.
+     gazeTarget.x = (current === "glance") ? gazeTarget.x : 0;
+     gazeTarget.y = (current === "glance") ? gazeTarget.y : 0;
+     gaze.x += (gazeTarget.x - gaze.x) * (1 - Math.exp(-dt / 0.12));
+@@ -110,8 +128,11 @@
+     if (cur.armReach > 0.01) {
+       for (var s = 0; s < STRANDS.length; s++) drawStrand(ox, oy, cur.armReach, 1, STRANDS[s]);
+     }
+ 
++    // Idle stir: one short arm out of the flank, well inside the canvas.
++    if (stretchAmt > 0.01) drawStretchArm(ox, oy, stretchAmt);
++
+     // Blink: eyelids ride the same shape; closed is a short squashed eye. Only open eyes blink.
+     var lid = 1;
+     if (target.eye === "open" && !reduceMotion) {
+       if (t > nextBlink) { blinkStart = t; nextBlink = t + 2.5 + Math.random() * 3; }
+@@ -166,8 +187,16 @@
+       bounce.vs = -0.16;
+       attached = !!stuck;
+     },
+     set: function (state) { setState(state); },
++    // Idle stir: poke one arm out of the flank and draw it back. Only from a resting face, and never
++    // over a gesture already running, so a stir can't cut off speech or a working reach.
++    stretch: function () {
++      if (reduceMotion || stretchAt != null || current === "sleeping") return;
++      if (current !== "idle" && current !== "glance") return;
++      stretchAt = frame.last != null ? frame.last : 0;
++      setState("stretching");
++    },
+     state: function () { return current; },
+     // Dress-up axis #1: call with nothing to read the current colours, with a subset
+     // (`{ ink: "#1b1b22" }`) to swap them. Unknown keys and blank values are ignored.
+     palette: function (patch) { return applyPalette(patch); }
