@@ -28,7 +28,7 @@ Tako 是**粘在窗口边上的桌宠**，价值在两条腿：
 | 3 | **打扮轴**：配色 / 配饰，`axes` 结构 | `web/coo/figure.json` 的 `axes` | 小章鱼「装扮」= 没有 | 活的 | 低-中 |
 | 4 | **懒散动作**：打瞌睡、偷伸触手、喷墨 | `web/kit/body.js` 的动作集 | 小章鱼「打瞌睡、偷伸触手、喷墨」= 没有 | 活的 | 中 |
 | 5 | **语音输入**：本地 sherpa-onnx（SenseVoiceSmall），流式部分结果 | `asr/sherpa.ts`、`segmenter.ts`、`mic.js` | 手「`listenStart`/`listenStop` 听这个窗口的声音」= 没有 | 活的 + 手 | 中 |
-| 6 | **墨圈**：`point` 真的在屏幕上画出来 | —（我们自己欠的） | 手「`point`：屏幕上不画圈」= 一半 —— **代码已在（`show_marker`），只差真机** | 手 | 低 |
+| 6 | **墨圈**：`point` 真的在屏幕上画出来 | —（我们自己欠的） | 手「`point`：屏幕上不画圈」= 一半 —— **代码已在（`ink.rs` + `assets/ink.html`，独立透明窗），只差真机** | 手 | 低 |
 | 7 | **`click`/`fill` 真机验收** | 我们已写（`reach.rs`） | 手「`step` / `fill`」= 没有 | 手 | 低（只差验） |
 | 8 | **IME 判定 + 剪贴板第三通路** | `asr` 的 `imeHoldsPunctuation`、`openClipboard` | 中文输入框填字（目前会吞标点） | 手 | 中 |
 | 9 | **皮肤包**：`axes` 升级成「目录 + `figure.json` + 沙箱」 | `packs.ts`、`pack-import.ts`、`figure-frame.html` | 长远：让别人给 Tako 做皮肤 | 活的 | 高 |
@@ -88,7 +88,7 @@ WASAPI 采集 → PCM16 16k 单声道 → sidecar 解码
 
 ## 五、文档同步 TODO
 
-- ~~`ACCEPTANCE.md` 第三节「手」表：`step` / `fill` 从「没有」改成「一半（代码绿，未真机）」，`point` 那行写清墨圈已实现~~ —— **12-20 已改**。原来那句「屏幕上不画圈」本身就是错的：`hands.rs::show_marker` 一直在画。
+- ~~`ACCEPTANCE.md` 第三节「手」表：`step` / `fill` 从「没有」改成「一半（代码绿，未真机）」，`point` 那行写清墨圈已实现~~ —— **12-20 已改**。原来那句「屏幕上不画圈」本身就是错的：`hands.rs::show_marker` 一直在画。**墨圈后来搬进 `ink.rs` + `assets/ink.html` 的独立透明窗**（12-20，第 24 条），文档跟着改成新位置。
 - `ACCEPTANCE.md` 第二节「小章鱼」「活着」那行：补「气泡待办、装扮仍没有」的当前状态。
 - `CHANGELOG.md` 缺 0.4.0 条目（走 `patch/`）。
 - `PROGRESS.md` 整体是 Mac 时代的内容，尚未迁到 Windows。

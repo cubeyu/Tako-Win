@@ -2,11 +2,11 @@
 
 > 一眼看「现在到哪了」。缝什么、按什么顺序缝在 [`ROADMAP.md`](./ROADMAP.md)；验收三档在 [`ACCEPTANCE.md`](./ACCEPTANCE.md)；流水账在 [`PROGRESS.md`](./PROGRESS.md)（**还是 Mac 时代的记录，尚未迁过来**）。
 > 本文件只回答三件事：版本是多少、每个模块真到哪一步、还差什么才算「能用」。
-> 最后核对：2026-12-20 22:45 CST。
+> 最后核对：2026-12-20 23:56 CST。
 
 ## 一句话
 
-版本 **0.4.0**，手长出来了：`click` / `fill` 进了 main（`reach.rs`），先 `PostMessage`（目标不必在前台、不动真指针），不行才 `SendInput`，主人一动就让位。**对 checkout 的编译与测试已经全绿：86 passed / 0 failed（run `50638697138`，`TEST_EXIT=0 / EXIT=0`）**。但它一次真机都没跑过——按 ACCEPTANCE 的口径，这叫「一半」，不叫「能用」。0.5 的两条已落地：`say` 窗口与气泡定位（`say.rs::place`）、逐字浮现与停留时长（`say.html` + `say.rs::hold_ms_for`），以及新手提示只出现一次（`hints.rs` + `hints.json`）。0.5.x 第一条也开了头：场景里的颜色都收进 `goo-1-core.js` 的 `PALETTE`，`window.tako.palette()` 换一个 token，下一帧就换色；Rust 侧也补上了命令（`palette_set`）和落盘（`palette.json`），换过的颜色重启回来还在；`axes` 与第一件配饰（头顶蝴蝶结）也进了页面，`window.tako.dress()` 换得动，不戴时一帧不差，换过的配饰也存得下来（`dress_set` + `dress.json`），重启回来还戴着。0.5.x 第 4 条三个懒散动作全了：指针两分钟没碰它，它自己睡着，碰一下就醒；闲着四十秒，它从右腰偷偷伸出一只手再收回（`nap.rs` 的 `stir()` + `goo-2-body.js::drawStretchArm`）；闲着九十秒，它从脚边喷一小摊墨、停一会儿再吸回去（`squirt()` + `drawInkSpill`）。语音、记录器 loop 仍是空的。
+版本 **0.4.0**，手长出来了：`click` / `fill` 进了 main（`reach.rs`），先 `PostMessage`（目标不必在前台、不动真指针），不行才 `SendInput`，主人一动就让位。**对 checkout 的编译与测试已经全绿：91 passed / 0 failed（run `50645983118`，`TEST_EXIT=0 / EXIT=0`）**。但它一次真机都没跑过——按 ACCEPTANCE 的口径，这叫「一半」，不叫「能用」。0.5 的两条已落地：`say` 窗口与气泡定位（`say.rs::place`）、逐字浮现与停留时长（`say.html` + `say.rs::hold_ms_for`），以及新手提示只出现一次（`hints.rs` + `hints.json`）。0.5.x 第一条也开了头：场景里的颜色都收进 `goo-1-core.js` 的 `PALETTE`，`window.tako.palette()` 换一个 token，下一帧就换色；Rust 侧也补上了命令（`palette_set`）和落盘（`palette.json`），换过的颜色重启回来还在；`axes` 与第一件配饰（头顶蝴蝶结）也进了页面，`window.tako.dress()` 换得动，不戴时一帧不差，换过的配饰也存得下来（`dress_set` + `dress.json`），重启回来还戴着。0.5.x 第 4 条三个懒散动作全了：指针两分钟没碰它，它自己睡着，碰一下就醒；闲着四十秒，它从右腰偷偷伸出一只手再收回（`nap.rs` 的 `stir()` + `goo-2-body.js::drawStretchArm`）；闲着九十秒，它从脚边喷一小摊墨、停一会儿再吸回去（`squirt()` + `drawInkSpill`）。语音、记录器 loop 仍是空的。0.4.x 第 2 条也推进了一段：`point` 的墨圈不再由 `hands.rs` 里那段 GDI 代码直接在服务大脑的线程上画（那条路上还要 `sleep` 900 ms），改名搬进自己的窗（`ink.rs` + `assets/ink.html`：无边框、透明、置顶、不进任务栏、click-through），但仍**一次真机都没见过**。
 
 ## 版本
 
@@ -56,6 +56,8 @@
 
 23. **打扮轴第四截：配饰存下来**。页面能穿，但记不住——跟颜色一样，WebView2 的数据夹一清就回到 `none`。新文件 `dress.rs` 把这件事接在应用自己的数据目录里：`dress.json` 是「轴 → 值」的对象，只有 `AXES` 里列过的轴、且值在那条轴的允许表里才留得下。页面会拒绝的值在这里就先丢掉，否则它会先被存进去、下次还原时又被 `applyDress` 悄悄扔掉，文件里白留一条永远不生效的记录。严格相等也顺手挡掉 `" bowTie "`：一个空格不是另一种戴法，是手误。读坏了（空文件、`null`、截断的 JSON、数组、数字、没列过的轴或值）都当「什么也没穿」，宁可丢一次打扮，也不让一件没人能脱下来的衣服赖在那儿。`#[tauri::command] dress_set` 先让页面穿上、再落盘，理由和 `palette_set` 一样：写了没穿的衣服会让下次启动给主人一个他从没见过的样子。还原挂在同一个页面加载钩子上，`goo` 的 `Finished` 一到先还原颜色再还原配饰；**只写着 `none` 的文件不 `eval`**——那正是页面自己画的样子，省一次没有意义的 repaint。**本机自证**：10 条单测（列过的值留下、未知轴丢掉、页面会拒的值丢掉、带空格丢掉、补丁不动没点名的轴、写读往返、七种坏文件、空打扮仍是 `{}`、空打扮与只有 `none` 都不发 eval、eval 里写明轴和值）全过——在 stub 掉 `tauri::command` 属性、`AppHandle` 换成假实现的本地副本上跑 `cargo test`；另用真临时目录跑通「穿上 → 文件里有 → 重开读到 → 脱下 → 文件在但不再发 eval → 文件删了读成没穿」。**CI 全绿：run `50638697138`，86 passed（76 + 10）/ `TEST_EXIT=0`、`EXIT=0`**。还差的：面板里没有选配饰的地方，现在只能从 JS 调 `dress()`；真机上一次都没见过那朵蝴蝶结。
 
+24. **0.4.x 第 2 条：`point` 的墨圈搬进自己的窗**（`ink.rs` + `assets/ink.html`，新文件）。原来是 `hands.rs::show_marker` 里一段 Win32：`RegisterClass` + `WS_EX_LAYERED` 叠窗、逐像素算圆角轮廓、`UpdateLayeredWindow`，然后**在这条收命令的线程上 `sleep(900 ms)`**——`point` 因此答得慢，而「after 帧」是在 `point_within` 返回之后才拍的，圈那时已经毁了，那 900 ms 一点画面都没换到。现在窗口是 `tauri.conf.json` 的第四个窗（`ink`，`transparent` / `decorations:false` / `alwaysOnTop` / `skipTaskbar` / `focus:false` / `visible:false`），`main.rs` 四处接线（`mod ink;`、`setup` 里 `ink::attach`、`no_activate` 也套它一层、`on_page_load` 的 `ink`/`Finished` 补画），`hands.rs::show_marker` 只剩 7 行委托。位置与尺寸照旧算：元素 rect 四边各留 `PAD = 6`、圆角 `= min(w,h) × 0.18` 夹在 6～14、描边 2.5、`HOLD_MS = 900` 后自己隐藏（`hide` 走自己的线程等，不再堵命令循环）。`ink.html` 收物理像素，按 `devicePixelRatio` 换算成 CSS 尺寸画；`roundRect` 不在的老 WebView2 退回 `rect`，仍是同一圈墨（`#0E0E0F`）。**本机自证**：①5 条单测（四边都盖住元素、零高/4 px 不给圈而 5 px 给、圆角有界、任意尺寸下半径不越界且窗口恒等于元素 + 2×PAD、第二屏 x=2400 不被拉回）在 stub 掉 `tauri` 的本地副本上 `cargo test` 全过；②`ink.html` 的脚本在 node 假 canvas 里跑了 4 条：150% 屏下 `setTransform(1.5)`、留白与半径按 DPR 换算、无 `roundRect` 时退回 `rect`、超尺寸半径被夹在窗内、加载时不画而 `resize` 会重画最后一圈。**CI 全绿：run `50645983118`，91 passed（86 + 5）/ `TEST_EXIT=0`、`EXIT=0`**；同一次 push 的 `shell.yml` 也过了，预览包换成这一版（`Tako-win-x64.zip` 15,289,878 B）。还差的：**真机上一次都没看见过这个圈**——它落在目标上、900 ms 后自己消失，都要等一次真实对话才能算数。
+
 ## 模块到哪了
 
 ### 外观（`goo.rs`，31,026 B）
@@ -66,11 +68,11 @@
 | 拖拽中让开 follow | `f744c75` |
 | 真机观感 | 只到 12-17 的 `pkg-r19` |
 
-### 手（`hands.rs` 44,886 B + `reach.rs` 18,553 B）
+### 手（`hands.rs` 39,181 B + `reach.rs` 18,553 B + `ink.rs` 7,690 B）
 
 | 动作 | 状态 |
 |---|---|
-| `point` / `look` / `windows` / `resolve` / `bringForward` | 有；`point` 的墨圈也已实现（`show_marker`：`UpdateLayeredWindow` 圆角轮廓 + click-through + 900 ms 自毁），**未真机** |
+| `point` / `look` / `windows` / `resolve` / `bringForward` | 有；`point` 的墨圈在 `ink.rs` + `assets/ink.html` 里画（独立透明窗：无边框 / 置顶 / 不进任务栏 / click-through，`set_ignore_cursor_events(true)`，900 ms 后自己隐藏），`hands.rs::show_marker` 只剩委托，**未真机** |
 | `click` | 有（`reach.rs`）：`PostMessage` 打客户区坐标 → 不必前台、不动真指针；退 `SendInput` 时要求「已前台 + 主人静默 900 ms」，否则返回 `needsFront` |
 | `fill` | 有：逐 UTF-16 单元发 `WM_CHAR`，每 4 字查一次主人是否接手（`stoppedBy: "user"` + 剩余文字）；`clear` 用 Ctrl+A + Delete |
 | 礼让 | `GetLastInputInfo` tick + 光标位移 > 2 px，**排除自己发的输入**（`own_age > age + 40`），100 ms 轮询，等不到就放弃 |
@@ -109,7 +111,7 @@ Python sidecar 与网关在 12-17 之前已通（面板回复截图在 `pkg-r19`
 按 [`ACCEPTANCE.md`](./ACCEPTANCE.md) 的三档，现在「手」全部停在**一半**：
 
 - `click` / `fill`：代码绿了，但没在任何真窗口上跑过
-- `point`：圈画得出来（`hands.rs::show_marker`），但没人在真机上亲眼见过一次
+- `point`：圈画得出来（`ink.rs` + `assets/ink.html` 的独立透明窗），但没人在真机上亲眼见过一次
 - 章鱼「会说话」：`say` 窗、气泡定位（`say.rs::place`）、逐字浮现与停留时长（`say.html` + `say.rs::hold_ms_for`）、新手提示只出现一次（`hints.rs`）都有了；但一次都没在真机上见过，那句「第一次见面」也还没人听过
 - 章鱼「懒散」：三件都接上了，也都只在假时钟和假画布里走过，真机上一件都还没亲眼见过——睡相画得出来（`STATES.sleeping` + `drawSleepZ`），`nap.rs` 量着「指针多久没碰过身体」，两分钟就睡、一碰就醒；闲着四十秒从右腰伸一只手、1.5 秒收回（`stir()` + `drawStretchArm`）；闲着九十秒从脚边喷一小摊墨、2.6 秒吸回去（`squirt()` + `drawInkSpill`）
 - 章鱼「装扮」：六个颜色 token 已全部走 `PALETTE`，`window.tako.palette()` 换得动（本机 789 次绘制赋值对照证明默认配色一字未变），`palette_set` 命令 + `palette.json` 落盘，换过的颜色重启还在（stub 的 `AppHandle` + 真临时目录验过）；`axes` 与第一件配饰（头顶蝴蝶结）也进了页面，`window.tako.dress()` 换得动，不戴时 1,332 帧逐字节不变；但面板里既没有选颜色的地方也没有选配饰的地方，配饰同样落盘（`dress_set` + `dress.json`，重启还戴着）——离「用户能换装」还差一个界面
