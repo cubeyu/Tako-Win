@@ -1,0 +1,20 @@
+diff --git a/shell/src-tauri/src/goo.rs b/shell/src-tauri/src/goo.rs
+index ca5bffd..bae66d2 100644
+--- a/shell/src-tauri/src/goo.rs
++++ b/shell/src-tauri/src/goo.rs
+@@ -88,2 +88,7 @@ pub fn start(app: AppHandle) {
+     std::thread::spawn(move || follow_loop(follow_app));
++
++    // The first launch says hello and every later one stays quiet; the record is `hints.json`. Hung
++    // here rather than in the shell's setup because this is the first moment there is a body on the
++    // desktop to speak beside.
++    crate::hints::greet(app.clone());
+ }
+diff --git a/shell/src-tauri/src/main.rs b/shell/src-tauri/src/main.rs
+index fff06df..869e192 100644
+--- a/shell/src-tauri/src/main.rs
++++ b/shell/src-tauri/src/main.rs
+@@ -22,2 +22,3 @@ mod goo;
+ mod hands;
++mod hints;
+ mod reach;
