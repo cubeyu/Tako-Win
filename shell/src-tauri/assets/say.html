@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tako</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    overflow: hidden;
+    /* The card is the only thing drawn; anything outside it must stay see-through. */
+    font: 13px/1.5 "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  #bubble {
+    box-sizing: border-box;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    padding: 10px 14px;
+    color: #f6f6f7;
+    background: rgba(16, 16, 18, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 14px;
+    /* A hairline instead of a shadow: a blurred shadow on a layered window is read by DWM as
+       opaque pixels, so it lands on the desktop as a grey rectangle around the card. */
+    letter-spacing: 0.2px;
+  }
+  #line {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+</style>
+</head>
+<body>
+<div id="bubble"><div id="line"></div></div>
+<script>
+  // The shell calls this through eval, with the sentence already escaped into a JS string literal.
+  window.takoSay = function (text) {
+    document.getElementById("line").textContent = String(text == null ? "" : text);
+  };
+</script>
+</body>
+</html>
