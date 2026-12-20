@@ -191,6 +191,7 @@ fn mouse_loop(app: AppHandle) {
     let mut drowse = crate::nap::Drowse::new(
         crate::nap::NAP_AFTER,
         crate::nap::STIR_AFTER,
+        crate::nap::INK_AFTER,
         std::time::Instant::now(),
     );
 
@@ -220,6 +221,15 @@ fn mouse_loop(app: AppHandle) {
         if drowse.stir(std::time::Instant::now()) {
             if let Some(window) = app.get_webview_window("goo") {
                 let _ = window.eval("window.tako && window.tako.stretch && window.tako.stretch()");
+            }
+        }
+
+        // Rarer still, it spits a blot of ink on the floor and takes it back. Same deal: the page owns the
+        // whole gesture and this side says only "now". If a stir happens to be running the page drops the
+        // squirt rather than stacking two gestures, and the next one comes round a cycle later.
+        if drowse.squirt(std::time::Instant::now()) {
+            if let Some(window) = app.get_webview_window("goo") {
+                let _ = window.eval("window.tako && window.tako.ink && window.tako.ink()");
             }
         }
 

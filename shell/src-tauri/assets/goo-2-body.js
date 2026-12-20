@@ -14,6 +14,8 @@
     sleeping:  { eye: "sleep", pupil: "none",     mouth: "dot",        sx: 1,    sy: 1,    cy: 0,     breathAmp: 0.040, breathSpeed: 1.1, armReach: 0, sway: 0.04, flatten: 0, dot: 0 },
     // Idle stir: face stays soft and awake; the arm itself is drawn by drawStretchArm on the right flank.
     stretching: { eye: "open", pupil: "normal",    mouth: "smallSmile", sx: 1.02, sy: 1,    cy: 0,     breathAmp: 0.024, breathSpeed: 1.4, armReach: 0, sway: 0.16, flatten: 0, dot: 0 },
+    // Spilt ink: it leans into the floor and presses; the blot itself is drawn by drawInkSpill.
+    inking:     { eye: "open",  pupil: "constrict", mouth: "press",      sx: 1.04, sy: 0.96, cy: 0.02, breathAmp: 0.010, breathSpeed: 1.1, armReach: 0, sway: 0.05, flatten: 0, dot: 0 },
     dizzy:     { eye: "open",  pupil: "spiral",    mouth: "wave",       sx: 1.02, sy: 1.02, cy: 0,     breathAmp: 0.015, breathSpeed: 2.0, armReach: 0, sway: 0.30, flatten: 0, dot: 0 },
     // Puddle: 1.22× wide, 0.55× tall, center sinks 0.10R; legs flatten and splay into the spread.
     puddle:    { eye: "open",  pupil: "normal",    mouth: "puddleLine", sx: 1.22, sy: 0.55, cy: 0.10,  breathAmp: 0.000, breathSpeed: 1.2, armReach: 0, sway: 0.06, flatten: 1, dot: 0 },
@@ -204,6 +206,40 @@
     // Round pad at the far end, 0.07R, kept 4px inside the edge.
     ctx.beginPath();
     ctx.ellipse(tip.x, tip.y, padR, padR, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  // ---- Spilt ink: one blot on the floor beside the front toe, spread outward then taken back. ----
+  // `spread` (0..1) scales the whole blot from the toe it comes out of, so the same geometry grows out of
+  // the body and shrinks back into it. It sits on the contact shadow's ground line and stays inside the
+  // 180 canvas: the far droplet tops out at x 151, y 140. Drawn behind the legs, so a toe crossing it stays
+  // on top.
+  function drawInkSpill(ox, oy, spread) {
+    var k = Math.min(1, Math.max(0, spread));
+    if (k <= 0) return;
+    var ax = ox + R * 0.34;
+    var floor = oy + R * 1.02;
+    ctx.fillStyle = INK;
+    // Two overlapping lobes: the fat one nearest the toe, a thinner one licking out to the right.
+    ctx.beginPath();
+    ctx.ellipse(ax + R * 0.26 * k, floor, R * 0.34 * k, R * 0.13 * k, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(ax + R * 0.62 * k, floor + R * 0.03 * k, R * 0.24 * k, R * 0.09 * k, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Two stray drops: they fly out first and sit there, so the blot reads as spilt rather than poured.
+    ctx.beginPath();
+    ctx.ellipse(ax + R * 0.98 * k, floor - R * 0.03 * k, R * 0.055 * k, R * 0.045 * k, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(ax + R * 0.80 * k, floor - R * 0.14 * k, R * 0.032 * k, R * 0.026 * k, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // One wet glint on the fat lobe, the same white the body carries; it slides with the spread too.
+    ctx.globalAlpha = 0.55 * k;
+    ctx.fillStyle = GLOSS;
+    ctx.beginPath();
+    ctx.ellipse(ax + R * 0.18 * k, floor - R * 0.04 * k, R * 0.09 * k, R * 0.03 * k, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
   }
