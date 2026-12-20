@@ -1,14 +1,14 @@
-commit:   822ce78ca67585c6d6a2e2802de9898ccff72d0e
+commit:   b1baa4819abb91c235fe7706b4325631da632640
 ref:      main
-run:      50615075178
-when:     2026-12-20 10:46:18 UTC
+run:      50620428375
+when:     2026-12-20 11:41:41 UTC
 rustc:    rustc 1.100.1 (20ddd0171 2026-11-25)
 cargo:    cargo 1.100.1 (3acc79c0c 2026-11-05)
 source:   the checkout, no tarball
 src/agent.rs : CEC7102690212E87591547923164B824BE55A2BC475229AD9F4FA9941EA3E6E9
 src/hands.rs : AFE8C58BCD8CC519362F432BB65CFDD5D99FA88AA3F70B076DE5C4526846AAFC
 src/main.rs : 2C389F68ADE0F541FAC98F5B446A49DBBA14891BC01DAFC32992848BC6EF6F6B
-src/goo.rs : 874576DCD59B06996CDD653654E07BDB2549048A7EF0632854792A9BA35439D4
+src/goo.rs : B415172D613616D79A7E07D623754232B17325F4660A1B59EB4BB42B2983FC3B
 recorder/runner.rs : 2C834AA107F3C3244DA0409A4FA1151F4300C2AB7C826EE30D2E121B07E0B8EC
 recorder/capture.rs : 4E68B067265297335BA0C9D92C6F2726BA94EFFE99701E8E2558F4C085C87DFB
 recorder/win_capture.rs : 60F5C523F3E9D72D5680B9201BCB74A5437AFAA04255130FDED9B5C7401ECED3
@@ -29,29 +29,29 @@ recorder/mod.rs : E1D12B6BE4FF70BAFBA79C99E04C3CB21DA1A7AFCE00C542D1BB60ADC8F113
    Compiling parking_lot_core v0.9.12
    Compiling parking_lot v0.12.5
    Compiling icu_normalizer v2.4.0
-   Compiling cssparser v0.38.0
-   Compiling idna_adapter v1.2.2
    Compiling string_cache v0.11.0
-   Compiling idna v1.1.0
+   Compiling idna_adapter v1.2.2
    Compiling web_atoms v0.3.0
-   Compiling url v2.5.9
+   Compiling idna v1.1.0
+   Compiling cssparser v0.38.0
    Compiling markup5ever v0.40.0
-   Compiling html5ever v0.40.1
+   Compiling url v2.5.9
    Compiling selectors v0.41.0
-   Compiling urlpattern v0.6.0
-   Compiling schemars v0.8.22
+   Compiling html5ever v0.40.1
    Compiling dom_query v0.30.1
+   Compiling schemars v0.8.22
+   Compiling urlpattern v0.6.0
+   Compiling tauri-utils v2.11.1
    Compiling vswhom-sys v0.1.3
    Compiling vswhom v0.1.0
    Compiling embed-resource v3.0.12
-   Compiling tauri-utils v2.11.1
    Compiling tauri-winres v0.3.7
    Compiling tao v0.38.0
    Compiling ureq v2.12.1
-   Compiling tauri-runtime v2.13.1
-   Compiling tauri-runtime-wry v2.14.0
    Compiling tauri-codegen v2.8.1
    Compiling tauri-build v2.8.1
+   Compiling tauri-runtime v2.13.1
+   Compiling tauri-runtime-wry v2.14.0
    Compiling tauri v2.13.1
    Compiling tako-shell v0.1.0 (D:\a\Tako-Win\Tako-Win\shell\src-tauri)
    Compiling tauri-macros v2.8.1
@@ -510,34 +510,38 @@ warning: method `path` is never used
     |            ^^^^
 
 warning: `tako-shell` (bin "tako-shell" test) generated 50 warnings
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 07s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 02s
      Running unittests src\main.rs (shell\src-tauri\target\x86_64-pc-windows-msvc\debug\build\tako-shell/89fb5dd8d08594f9\out\tako_shell-89fb5dd8d08594f9.exe)
 
-running 64 tests
-test agent::tests::mapped_states_are_page_states ... ok
-test agent::tests::exit_code_decides_the_resting_face ... ok
+running 67 tests
 test agent::tests::a_failed_session_leaves_a_note_behind ... ok
+test agent::tests::exit_code_decides_the_resting_face ... ok
 test agent::tests::every_printed_line_maps_to_a_state_the_page_has ... ok
+test agent::tests::mapped_states_are_page_states ... ok
 test agent::tests::the_flag_is_what_hands_reads ... ok
 test agent::tests::the_request_is_background_on_one_named_app_with_yes_and_nothing_else ... ok
-test hands::tests::a_step_carries_its_pair_of_shots_and_its_index ... ok
 test hands::tests::a_step_that_never_acted_says_the_after_half_is_missing ... ok
 test hands::tests::the_task_tier_starts_on_without_the_ambient_one ... ok
-test hints::tests::a_damaged_file_reads_as_nothing_said ... ok
+test hands::tests::a_step_carries_its_pair_of_shots_and_its_index ... ok
 test hints::tests::a_new_id_is_remembered ... ok
 test hints::tests::a_second_id_does_not_displace_the_first ... ok
 test hints::tests::an_empty_record_is_still_a_json_array ... ok
+test hints::tests::a_damaged_file_reads_as_nothing_said ... ok
 test hints::tests::the_same_id_is_not_said_twice ... ok
 test hints::tests::old_ids_fall_off_the_front ... ok
-test nap::tests::a_sleeping_body_never_stirs ... ok
 test hints::tests::what_is_written_is_what_is_read ... ok
+test nap::tests::a_sleeping_body_never_spits ... ok
+test nap::tests::a_sleeping_body_never_stirs ... ok
+test nap::tests::a_touch_restarts_the_ink_clock ... ok
 test nap::tests::a_touch_pushes_the_threshold ... ok
 test nap::tests::a_touch_restarts_the_stir_clock ... ok
 test nap::tests::a_touch_while_asleep_wakes_it ... ok
 test nap::tests::an_asleep_body_reports_nothing_more ... ok
+test nap::tests::it_spits_once_the_longer_stillness_is_met ... ok
 test nap::tests::it_stirs_once_the_stillness_is_long_enough ... ok
 test nap::tests::quiet_right_until_the_threshold ... ok
 test nap::tests::touch_while_awake_is_quiet ... ok
+test agent::tests::no_client_means_no_session ... ok
 test reach::tests::a_client_point_packs_y_above_x ... ok
 test reach::tests::a_virtual_axis_maps_both_ends_to_the_full_range ... ok
 test reach::tests::a_zero_span_axis_does_not_divide_by_zero ... ok
@@ -546,17 +550,16 @@ test recorder::api::tests::inference_without_sources_is_dropped ... ok
 test recorder::api::tests::limits_are_clamped ... ok
 test recorder::capture::tests::a_zero_sized_frame_still_makes_a_valid_file ... ok
 test recorder::capture::tests::crop_keeps_the_asked_window_and_the_labels ... ok
-test agent::tests::no_client_means_no_session ... ok
 test recorder::capture::tests::the_bmp_header_describes_the_frame ... ok
 test recorder::capture::tests::the_pixels_are_written_bottom_up ... ok
 test recorder::event::tests::error_lines_never_look_like_frames ... ok
-test recorder::api::tests::text_is_chunked_by_chars_not_bytes ... ok
 test recorder::event::tests::quote_escapes_what_json_requires ... ok
-test recorder::phash::tests::first_frame_always_counts ... ok
+test recorder::api::tests::text_is_chunked_by_chars_not_bytes ... ok
 test recorder::phash::tests::hex_round_trips ... ok
+test recorder::phash::tests::first_frame_always_counts ... ok
 test recorder::phash::tests::flat_frames_hash_the_same ... ok
-test recorder::policy::tests::default_is_closed_and_paused ... ok
 test recorder::policy::tests::blacklist_wins_over_everything_else ... ok
+test recorder::policy::tests::default_is_closed_and_paused ... ok
 test recorder::policy::tests::enabling_does_not_start_looking ... ok
 test recorder::policy::tests::pausing_survives_being_turned_on_again ... ok
 test recorder::runner::tests::a_blacklisted_window_is_not_looked_at ... ok
@@ -564,8 +567,8 @@ test recorder::runner::tests::args_accept_the_documented_flags ... ok
 test recorder::runner::tests::args_refuse_a_typo_instead_of_ignoring_it ... ok
 test recorder::runner::tests::privacy_off_costs_nothing_and_says_so ... ok
 test recorder::runner::tests::shot_urls_are_local_paths_not_images ... ok
-test recorder::runner::tests::a_frame_that_cannot_be_written_is_not_reported_as_evidence ... ok
 test recorder::store::tests::ring_evicts_oldest_first ... ok
+test recorder::runner::tests::a_frame_that_cannot_be_written_is_not_reported_as_evidence ... ok
 test recorder::store::tests::ring_honours_the_byte_ceiling_too ... ok
 test say::tests::does_not_hang_off_a_side ... ok
 test say::tests::flips_below_when_the_top_is_too_close ... ok
@@ -579,7 +582,7 @@ test say::tests::long_sentences_stop_at_the_ceiling ... ok
 test recorder::runner::tests::a_refused_capture_becomes_capture_unavailable_with_the_reason ... ok
 test recorder::runner::tests::one_action_takes_exactly_two_frames_in_order_and_writes_both ... ok
 
-test result: ok. 64 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+test result: ok. 67 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
 
 TEST_EXIT=0
 
@@ -1196,7 +1199,7 @@ warning: method `path` is never used
     |            ^^^^
 
 warning: `tako-shell` (bin "tako-shell") generated 77 warnings
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.73s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 11.95s
 
 EXIT=0
 
