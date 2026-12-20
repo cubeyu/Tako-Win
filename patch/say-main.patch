@@ -1,0 +1,20 @@
+diff --git a/shell/src-tauri/src/main.rs b/shell/src-tauri/src/main.rs
+index 80e7f09..fff06df 100644
+--- a/shell/src-tauri/src/main.rs
++++ b/shell/src-tauri/src/main.rs
+@@ -24,2 +24,3 @@ mod reach;
+ mod recorder;
++mod say;
+ mod timeline;
+@@ -217,2 +218,3 @@ fn main() {
+             bridge::panel_width,
++            say::say_text,
+             agent::freefall_ask,
+@@ -274,2 +276,7 @@ fn main() {
+             {
++                // The bubble belongs to the body it floats beside, so it gets the same dress: never
++                // take the keyboard, and let the page's own per-pixel alpha do the compositing.
++                if let Some(say) = app.get_webview_window("say") {
++                    no_activate(&say);
++                }
+                 if let Some(goo) = app.get_webview_window("goo") {
