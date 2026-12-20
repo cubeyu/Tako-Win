@@ -8,21 +8,31 @@
 
 版本 **0.4.0**，手长出来了：`click` / `fill` 进了 main（`reach.rs`），先 `PostMessage`（目标不必在前台、不动真指针），不行才 `SendInput`，主人一动就让位。**对 checkout 的编译与测试已经全绿：49 passed / 0 failed（run `50592258589`，`TEST_EXIT=0 / EXIT=0`）**。但它一次真机都没跑过——按 ACCEPTANCE 的口径，这叫「一半」，不叫「能用」。0.5 的前两小块已开工：`say` 窗口与气泡定位（`say.rs::place`），以及逐字浮现与停留时长（`say.html` + `say.rs::hold_ms_for`）。语音、记录器 loop 仍是空的。
 
-## 怎么走到这里的
+## 版本
 
-1. **窗口能立起来了**：Tauri v2 + 两个窗口（面板 365×700、章鱼 180×180），Python brain 作为 sidecar 起在随机端口。
-2. **章鱼会呼吸、会躲、会贴边**（`goo.rs`）：6 态状态机、`WM_NCHITTEST` 拖动热区、贴边吸附、全屏应用不吸。
-3. **brain 会答话**（`agent.rs` + `bridge.rs`）：OpenAI 兼容网关，走本机 127.0.0.1，不把 key 写进仓库。
-4. **第一次真机跑起来**（`31a6f5c` 起）：章鱼浮在桌面上、面板能开、能对话。截图在 `docs/` 之外，未入库。
+| 项 | 值 | 说明 |
+|---|---|---|
+| `VERSION` | **0.4.0** | 12-19 bump，对应的就是 `reach.rs`（`b37a438`） |
+| `CHANGELOG.md` | 最后一条 0.3.20 / 2026-12-13 | **0.4.0 的条目还没有**；42,613 B，超过单文件写入上限，走 `patch/` 通道 |
+
+## 分支
+
+只剩 `main`。PR #1 已 squash 合并（`2712b0f`），PR #2 已关闭（head 与 #1 同源，三个文件都比 main 旧），`ci/freefall`、`ci/check-goo` 已删。
+
+## 12-19 到 12-20 做了什么
+
+1. **PR #1 合并**（`2712b0f`，squash 10 个 commit）：`agent.rs` 进 main。
+2. **揪出一条会丢代码的链**：`check.yml` 一直在编译固定 tarball（`SRC_SHA 1c6e1703…`），仓库比它少约 1000 行——`hands.rs` 34,280 vs 42,894，`win_capture.rs` 在仓库里根本不存在。
+3. **把字节捞回仓库**（`bd834d7`）：`rescue.yml` 从 tarball 解出 10 个文件提交，然后失效。
+4. **拆掉 tarball**（`1d82089`）：`check.yml` 改为直接编译 checkout。留着比它遮住的漏洞更糟——仓库一旦往前走，CI 会把旧字节写回来。
 5. **首次对真实代码验证**（run `50467756005`）：36 passed / `TEST_EXIT=0`。
-6. **`bridge.rs` 成形**：前端 `invoke` → 命令层 → brain HTTP，失败有回头路。
-7. **`hands.rs` 成型**（44.8 KB）：17 个工具、`/native/next` 长轮询、礼让闸门、墨圈 `show_marker`。
+6. **关 PR #2、删两个废分支**。
+7. **读 Coopanion**（AGPL-3.0，v0.2.28，1704 文件）：与 Tako 最同构的同类，Electron 桌宠，CUA 3,933 行跑在独立子进程，**纯视觉无 UIA**。结论：只借设计，不借代码。缝合清单见 `ROADMAP.md`。
 8. **手接上了**（`1fbf7f1` + `6dd3f63`）：新增 `reach.rs` 18.5 KB；`hands.rs` 加 `"click" | "fill"` 分发与 `locate()`（走查窗口树但不画环，不动已跑通的 `point_within`）；`main.rs` 加 `mod reach;`。
-9. **编译红过三轮，修的是 Win32 调用签名**：
+9. **编译红了两轮，都修了**：
    - run `50513660155`：`ScreenToClient` 不在 `WindowsAndMessaging`，在 `Graphics::Gdi`。
-   - run `50514607020`：它返回 `BOOL` 不是 `Result`，改成 `.0 == 0` 判错。
-   - 同轮：`SetForegroundWindow` / `GetForegroundWindow` 的路径也一并改到 `Graphics::Gdi`。
-10. **`point` 的墨圈写完了**：`CreateWindowExW` + `WS_EX_LAYERED|TRANSPARENT|NOACTIVATE|TOOLWINDOW`，`UpdateLayeredWindow` 画圆角轮廓（`STROKE = 2.5`、`PAD = 6`、`INK = (0x0E,0x0E,0x0F)`），900 ms 自毁。
+   - run `50514607020`：它返回 `BOOL` 不是 `Result`，`.is_err()` 改成 `.0 == 0`。
+10. **建了一条常驻的补丁通道**：`patch/*.patch` 推上去，`patch-apply.yml` 应用、提交、删 patch，然后**显式 `gh workflow run check.yml`**——`GITHUB_TOKEN` 的 push 不会被重放成触发器，不 dispatch 就没人编译它。
 11. **编译全绿**（run `50515130784`）：**40 passed / 0 failed**。
 12. **心跳第一次跑，校正了三处文档漂移**：`ACCEPTANCE.md` 写着 `point`「屏幕上不画圈」、`step` / `fill`「没有」，`STATUS.md` 跟着复述了一遍。但 main 里的代码不是这样：`hands.rs::show_marker` 一直在画圈（`UpdateLayeredWindow`），`hands.rs:545` 早已把 `"click" | "fill"` 分发给 `reach.rs`。三处改成「代码在、未真机」。
 13. **把「真机验收为什么不能远程代跑」查清了**：命令只有一条路进得来——brain 的 `Hands.native()` 把命令放进 `outbox`，tauri 侧长轮询 `/native/next` 取走、执行、回 `/native/result`（`hands.rs:87` 的 `serve` 就是这个循环）。`?t=` 那个 token 在进程里生成，外部脚本拿不到，所以 `click` / `fill` / 墨圈只能由一次真实对话触发，没有旁路可以替跑。顺手把 `tauri.conf.json` 的 `version` 从 `0.3.20` 对齐到 `0.4.0`，跟 `VERSION` 一致——之前这两个数一直不是一回事。
@@ -36,35 +46,47 @@
 
 | 项 | 证据 |
 |---|---|
-| 框 | 180×180 透明窗，画布画章鱼 |
-| 吸附 | 贴屏幕边、贴窗口边，`WM_NCHITTEST` 拖动热区 |
-| 全屏应用 | 默认不吸 |
-| 状态机 | 6 态：idle / walk / sit / sleep / drag / talk |
+| 几何按规格 | 离线 IoU idle 0.9913 / puddle 0.9786 |
+| 拖拽中让开 follow | `f744c75` |
+| 真机观感 | 只到 12-17 的 `pkg-r19` |
 
-### 手（`hands.rs` 44.8 KB + `reach.rs` 18.5 KB）
+### 手（`hands.rs` 44,886 B + `reach.rs` 18,553 B）
 
-| 工具 | 状态 |
+| 动作 | 状态 |
 |---|---|
-| `look` / `windows` / `resolve` / `bringForward` | 有；`look` 走 UIA + OCR 双路 |
 | `point` / `look` / `windows` / `resolve` / `bringForward` | 有；`point` 的墨圈也已实现（`show_marker`：`UpdateLayeredWindow` 圆角轮廓 + click-through + 900 ms 自毁），**未真机** |
-| `click` / `fill` | 有（`reach.rs`）：`PostMessage` 优先，失败退 `SendInput`（要求前台 + 主人静默 900 ms） |
-| `step` | 有（`hands.rs`） |
-| 礼让 | `Gate`：主人一动就停手，17 个工具都过闸 |
-| 只填不发 | 是 |
+| `click` | 有（`reach.rs`）：`PostMessage` 打客户区坐标 → 不必前台、不动真指针；退 `SendInput` 时要求「已前台 + 主人静默 900 ms」，否则返回 `needsFront` |
+| `fill` | 有：逐 UTF-16 单元发 `WM_CHAR`，每 4 字查一次主人是否接手（`stoppedBy: "user"` + 剩余文字）；`clear` 用 Ctrl+A + Delete |
+| 礼让 | `GetLastInputInfo` tick + 光标位移 > 2 px，**排除自己发的输入**（`own_age > age + 40`），100 ms 轮询，等不到就放弃 |
+| 每步前后帧 | 接上了 |
+| **未验** | `PostMessage` 对 Electron / 微信是否 no-op；`SendInput` 的 DPI / 多屏；中文输入法开着时标点会不会被吞 |
 
-### 说话（`say.rs` + `assets/say.html`）
+### freefall（`agent.rs`，18,486 B）
 
-| 项 | 证据 |
-|---|---|
-| 窗口 | `say` 窗 320×92，透明无边框置顶不进任务栏，`WS_EX_NOACTIVATE` |
-| 定位 | `place()`：上 / 下 / 贴边 / 夹屏，5 条单测 |
-| 逐字 | `say.html`：55 ms/字，标点后停 180 ms |
-| 停留 | `hold_ms_for()`：写完耗时 + 1600 ms，3–12 s，4 条单测 |
-| 观感 | **未真机** |
+- 只起客户端：`--mode background --private <App> --text <话>`。不传 `drive`（上游拒绝）、不传 `--max-width`（只有 Linux 客户端有）
+- stdout 每行映射到页面已有状态名；退出码决定停在哪张脸
+- 会话期间对 goo / panel 打 `WDA_EXCLUDEFROMCAPTURE`，结束恢复
+- 6 个单测
+- **未验**：真跑一次、`--fake`、`SetWindowDisplayAffinity` 实效
 
-### 语音 / 记录器
+### 记录器（`recorder/`，11 个文件）
 
-一行没写。`recorder/runner.rs::tick()` 还是 `TODO(wire)`。
+| 文件 | 字节 | 到什么程度 |
+|---|---|---|
+| `capture.rs` | 11,559 | BMP 写出、crop、帧结构，有测试 |
+| `win_capture.rs` | 10,204 | GDI 抓帧，从 tarball 抢救回来 |
+| `runner.rs` | 24,313 | `StepRecorder` / `Recorder` / `Args`；`tick()` 仍是 `TODO(wire)` |
+| `store.rs` | 11,919 | `Ring` 有测试；`SqliteStore` 是空壳（没有 rusqlite） |
+| `policy.rs` | 10,374 | 黑名单优先、默认关闭且暂停，有测试 |
+| 其余五个 | — | 结构与纯逻辑，未接线 |
+
+### 语音
+
+**一行没写。** WASAPI → PCM16 → 13 字节头 → `input.audio.end` 整条链是空的。按 `ROADMAP.md` 第 5 条，会塞进 Python sidecar 而不是 Rust。
+
+### brain
+
+Python sidecar 与网关在 12-17 之前已通（面板回复截图在 `pkg-r19`）。这轮没动。
 
 ## 还差什么才算「能用」
 
@@ -79,3 +101,7 @@
 见 [`ROADMAP.md`](./ROADMAP.md)。`0.4.x` 的代码已经齐了，卡在没上过真机；`0.5` 已经开了头（`say` 窗 + `place()` + 逐字浮现），下一小步是**新手提示只出现一次**（`hints.json` 记已说过的 id，不走 localStorage——webview 的存储会被清）。
 
 真机验收一次跑完三件事就算过，判据只有三条：让它对记事本做「找按钮 → 点 → 填一行字」——① 墨圈落在目标上，约 900 ms 后自己消失；② 记事本里确实出现那行字，且它没有代按发送；③ 中途一动鼠标，它立刻停手并说清差哪一步。三条都中，`click` / `fill` / `point` 才从「一半」升到「能用」；中不了就照失败的那一条回去改，不靠 CI 绿抬分数。
+
+## 验收口径
+
+**CI 绿**和**`get_file_contents` 能看到文件**必须同时满足。只信 CI 绿，会被 tarball 那类链路骗过去。任何「从外部 URL 拿文件覆盖仓库」的通道（tarball、sync-goo）都属于这一类，用之前先问：它会不会把仓库拉回去。
