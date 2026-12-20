@@ -1,0 +1,26 @@
+diff --git a/docs/STATUS.md b/docs/STATUS.md
+index 416b8bb..437e78e 100644
+--- a/docs/STATUS.md
++++ b/docs/STATUS.md
+@@ -4,3 +4,3 @@
+ > 本文件只回答三件事：版本是多少、每个模块真到哪一步、还差什么才算「能用」。
+-> 最后核对：2026-12-21 05:38 CST（「试一下手」会等记事本回到前台再填；真机那一眼还没过）。
++> 最后核对：2026-12-21 07:00 CST（字进没进去只剩一个判据：`fill` 自己的读回；真机那一眼还没过）。
+ > 0.4.x 的验收也搬回来了：托盘「试一下手」（`selfcheck.rs`）不经模型，自己找记事本、圈正文、点一下、填一行，再在气泡里报哪一步过、哪一步没过。
+@@ -9,3 +9,3 @@
+ 
+-版本 **0.4.0**，手长出来了：`click` / `fill` 进了 main（`reach.rs`），先 `PostMessage`（目标不必在前台、不动真指针），不行才 `SendInput`，主人一动就让位。**对 checkout 的编译与测试已经全绿：91 passed / 0 failed（run `50645983118`，`TEST_EXIT=0 / EXIT=0`）**。但它一次真机都没跑过——按 ACCEPTANCE 的口径，这叫「一半」，不叫「能用」。0.5 的两条已落地：`say` 窗口与气泡定位（`say.rs::place`）、逐字浮现与停留时长（`say.html` + `say.rs::hold_ms_for`），以及新手提示只出现一次（`hints.rs` + `hints.json`）。0.5.x 第一条也开了头：场景里的颜色都收进 `goo-1-core.js` 的 `PALETTE`，`window.tako.palette()` 换一个 token，下一帧就换色；Rust 侧也补上了命令（`palette_set`）和落盘（`palette.json`），换过的颜色重启回来还在；`axes` 与第一件配饰（头顶蝴蝶结）也进了页面，`window.tako.dress()` 换得动，不戴时一帧不差，换过的配饰也存得下来（`dress_set` + `dress.json`），重启回来还戴着。0.5.x 第 4 条三个懒散动作全了：指针两分钟没碰它，它自己睡着，碰一下就醒；闲着四十秒，它从右腰偷偷伸出一只手再收回（`nap.rs` 的 `stir()` + `goo-2-body.js::drawStretchArm`）；闲着九十秒，它从脚边喷一小摊墨、停一会儿再吸回去（`squirt()` + `drawInkSpill`）。语音、记录器 loop 仍是空的。0.4.x 第 2 条也推进了一段：`point` 的墨圈不再由 `hands.rs` 里那段 GDI 代码直接在服务大脑的线程上画（那条路上还要 `sleep` 900 ms），改名搬进自己的窗（`ink.rs` + `assets/ink.html`：无边框、透明、置顶、不进任务栏、click-through），但仍**一次真机都没见过**。
++版本 **0.4.0**，手长出来了：`click` / `fill` 进了 main（`reach.rs`），先 `PostMessage`（目标不必在前台、不动真指针），不行才 `SendInput`，主人一动就让位。**对 checkout 的编译与测试已经全绿：106 passed / 0 failed（run `50691112758`，`TEST_EXIT=0 / EXIT=0`）**。但它一次真机都没跑过——按 ACCEPTANCE 的口径，这叫「一半」，不叫「能用」。0.5 的两条已落地：`say` 窗口与气泡定位（`say.rs::place`）、逐字浮现与停留时长（`say.html` + `say.rs::hold_ms_for`），以及新手提示只出现一次（`hints.rs` + `hints.json`）。0.5.x 第一条也开了头：场景里的颜色都收进 `goo-1-core.js` 的 `PALETTE`，`window.tako.palette()` 换一个 token，下一帧就换色；Rust 侧也补上了命令（`palette_set`）和落盘（`palette.json`），换过的颜色重启回来还在；`axes` 与第一件配饰（头顶蝴蝶结）也进了页面，`window.tako.dress()` 换得动，不戴时一帧不差，换过的配饰也存得下来（`dress_set` + `dress.json`），重启回来还戴着。0.5.x 第 4 条三个懒散动作全了：指针两分钟没碰它，它自己睡着，碰一下就醒；闲着四十秒，它从右腰偷偷伸出一只手再收回（`nap.rs` 的 `stir()` + `goo-2-body.js::drawStretchArm`）；闲着九十秒，它从脚边喷一小摊墨、停一会儿再吸回去（`squirt()` + `drawInkSpill`）。语音、记录器 loop 仍是空的。0.4.x 第 2 条也推进了一段：`point` 的墨圈不再由 `hands.rs` 里那段 GDI 代码直接在服务大脑的线程上画（那条路上还要 `sleep` 900 ms），改名搬进自己的窗（`ink.rs` + `assets/ink.html`：无边框、透明、置顶、不进任务栏、click-through），但仍**一次真机都没见过**。
+ 
+@@ -188 +188,10 @@ Python sidecar 与网关在 12-17 之前已通（面板回复截图在 `pkg-r19`
+ 这一处只能靠编译和 CI 验（Win32 的前台状态在 Linux 上没有），真机上的顺序是：按「试一下手」→ 看圈落在正文上 → 点一下记事本 → 它接着填一行，气泡报 `verified` 或「没吃进去」。
++
++## 12-21 补记之六：字进没进去，只留一个判据
++
++- 自检原有两套判据：`reach::fill` 自己读回正文、按**字符**比、给出 `verified`；`selfcheck` 又按**字节长度**比一次，`fill` 的 `verified` 看都不看。两边只要有一边没读到正文（UIA 偶发返回空），就会一头说「填进去了」、一头在气泡里说「字投递出去但正文里没有」——而人只看气泡。
++- 现在 `selfcheck::landed(fill, before, after)`：`fill` 给了 `verified` 就用它（字是它打的，读回也该由它来说）；`fill` 读不到正文（没有 `verified`）才用自检自己那次读，且同样按字符比。
++- 判词跟着改：第 3 步没成时，若 `fill` 留了 `note`（「后台投递被这个窗口丢了（Win11 记事本不吃 WM_CHAR）」或「真键鼠打完了，正文和打之前一样——这个窗口没吃进去」），气泡照它说；只有 `fill` 什么都没说时，才回到原来那句「字投递出去但正文里没有（这个窗口不吃后台投递）」。真键鼠那条根本没走投递，说它「不吃后台投递」是错的。
++- 三条单测：`verified:true` 而自检读不到时仍判「过得去」；真键鼠失败时气泡用 `fill` 的原话、且不出现「不吃后台投递」；`fill` 没给 `verified` 时退回自检自己的读回（长了一行算过，没长和读不到都算没过）。
++- CI：run `50691112758`，**106 passed / 0 failed**，`TEST_EXIT=0 / EXIT=0`；同一次 push 的 `shell.yml` 重建了预览包 —— **15,310,527 B / 12-21 06:55 CST**，`tako-shell.exe` 9,536,512 B 里按 UTF-8 搜「字没进去（」命中 1。能双击的那份现在等于 `28fae6cc`。
++- 记账：17 号补丁第一版是我照着 `Read` 出来的 diff 重敲的，hunk 头与实际增删行数对不上，`patch-apply` 的 `git apply` 直接拒收；第二版把推前那份字节原样抄过去才做到推回 `IDENTICAL`。按字节算的东西只能复制、不能复述。
+#
