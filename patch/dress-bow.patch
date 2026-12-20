@@ -1,0 +1,71 @@
+diff --git a/shell/src-tauri/assets/goo-4-face.js b/shell/src-tauri/assets/goo-4-face.js
+index e62bb55..2d730a7 100644
+--- a/shell/src-tauri/assets/goo-4-face.js
++++ b/shell/src-tauri/assets/goo-4-face.js
+@@ -241,3 +241,36 @@
+       ctx.globalAlpha = 1;
+     }
+   }
++
++  // ---- Dress-up: accessories ----
++  // A bow on top of the head, cut from `cover` and outlined in `ink`, so it flips with a dark skin
++  // exactly the way the mouth does. Under the chin is not an option: the `nibble` mouth bulges to
++  // y+0.72R, so anything below the mouth gets eaten. Above the eyes the head is clear: the sclera tops
++  // out near y-0.39R and the bow's lowest point is y-0.61R.
++  function drawBowTie(ox, oy, r, sx, sy) {
++    var mx = ox, my = oy - r * 0.72 * sy;
++    var hw = r * 0.30 * sx, hh = r * 0.115 * sy;
++    var notch = r * 0.045 * sx;
++    ctx.fillStyle = COVER;
++    ctx.strokeStyle = INK;
++    ctx.lineWidth = 1.1;
++    for (var side = -1; side <= 1; side += 2) {
++      ctx.beginPath();
++      ctx.moveTo(mx + side * notch, my);
++      ctx.lineTo(mx + side * hw, my - hh);
++      ctx.lineTo(mx + side * hw, my + hh);
++      ctx.closePath();
++      ctx.fill();
++      ctx.stroke();
++    }
++    // Knot last, in ink: without it the two wings read as one white band.
++    ctx.beginPath();
++    ctx.ellipse(mx, my, notch * 1.2, hh * 0.8, 0, 0, Math.PI * 2);
++    ctx.fillStyle = INK;
++    ctx.fill();
++  }
++
++  // One switch on the axis value; a new accessory adds a case here, never a second call site.
++  function drawAccessory(ox, oy, r, sx, sy) {
++    if (DRESS.accessory === "bowTie") drawBowTie(ox, oy, r, sx, sy);
++  }
+diff --git a/shell/src-tauri/assets/goo-5-main.js b/shell/src-tauri/assets/goo-5-main.js
+index 6700036..6ad7727 100644
+--- a/shell/src-tauri/assets/goo-5-main.js
++++ b/shell/src-tauri/assets/goo-5-main.js
+@@ -151,6 +151,11 @@
+       ctx.globalAlpha = 1;
+     }
+-
++
++    // Dress-up: the accessory rides the body but goes on before the wet glint and the face, so the
++    // highlight still reads as the top of the same glossy skin. At "none" the branch is skipped
++    // entirely, which is why an undressed blob renders pixel-for-pixel as it did before this axis.
++    if (DRESS.accessory !== "none") drawAccessory(ox, oy, R, cur.sx, cur.sy);
++
+     // Reaching strand (working only) sits over the body, stretched to the frame edge.
+     if (cur.armReach > 0.01) {
+       for (var s = 0; s < STRANDS.length; s++) drawStrand(ox, oy, cur.armReach, 1, STRANDS[s]);
+@@ -232,7 +237,10 @@
+     state: function () { return current; },
+     // Dress-up axis #1: call with nothing to read the current colours, with a subset
+     // (`{ ink: "#1b1b22" }`) to swap them. Unknown keys and blank values are ignored.
+-    palette: function (patch) { return applyPalette(patch); }
++    palette: function (patch) { return applyPalette(patch); },
++    // Dress-up axis #2: read what it wears, or swap it (`{ accessory: "bowTie" }`). Axis names and
++    // values outside AXES are ignored, the same rule palette() uses on a bad colour.
++    dress: function (patch) { return applyDress(patch); }
+   };
+-
++
+   // Drag: the page hands the window to the system through the existing `drag_start` command.
