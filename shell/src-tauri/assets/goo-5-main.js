@@ -151,6 +151,11 @@
       ctx.globalAlpha = 1;
     }
 
+    // Dress-up: the accessory rides the body but goes on before the wet glint and the face, so the
+    // highlight still reads as the top of the same glossy skin. At "none" the branch is skipped
+    // entirely, which is why an undressed blob renders pixel-for-pixel as it did before this axis.
+    if (DRESS.accessory !== "none") drawAccessory(ox, oy, R, cur.sx, cur.sy);
+
     // Reaching strand (working only) sits over the body, stretched to the frame edge.
     if (cur.armReach > 0.01) {
       for (var s = 0; s < STRANDS.length; s++) drawStrand(ox, oy, cur.armReach, 1, STRANDS[s]);
@@ -232,7 +237,10 @@
     state: function () { return current; },
     // Dress-up axis #1: call with nothing to read the current colours, with a subset
     // (`{ ink: "#1b1b22" }`) to swap them. Unknown keys and blank values are ignored.
-    palette: function (patch) { return applyPalette(patch); }
+    palette: function (patch) { return applyPalette(patch); },
+    // Dress-up axis #2: read what it wears, or swap it (`{ accessory: "bowTie" }`). Axis names and
+    // values outside AXES are ignored, the same rule palette() uses on a bad colour.
+    dress: function (patch) { return applyDress(patch); }
   };
 
   // Drag: the page hands the window to the system through the existing `drag_start` command.

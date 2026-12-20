@@ -241,3 +241,36 @@
       ctx.globalAlpha = 1;
     }
   }
+
+  // ---- Dress-up: accessories ----
+  // A bow on top of the head, cut from `cover` and outlined in `ink`, so it flips with a dark skin
+  // exactly the way the mouth does. Under the chin is not an option: the `nibble` mouth bulges to
+  // y+0.72R, so anything below the mouth gets eaten. Above the eyes the head is clear: the sclera tops
+  // out near y-0.39R and the bow's lowest point is y-0.61R.
+  function drawBowTie(ox, oy, r, sx, sy) {
+    var mx = ox, my = oy - r * 0.72 * sy;
+    var hw = r * 0.30 * sx, hh = r * 0.115 * sy;
+    var notch = r * 0.045 * sx;
+    ctx.fillStyle = COVER;
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.1;
+    for (var side = -1; side <= 1; side += 2) {
+      ctx.beginPath();
+      ctx.moveTo(mx + side * notch, my);
+      ctx.lineTo(mx + side * hw, my - hh);
+      ctx.lineTo(mx + side * hw, my + hh);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+    }
+    // Knot last, in ink: without it the two wings read as one white band.
+    ctx.beginPath();
+    ctx.ellipse(mx, my, notch * 1.2, hh * 0.8, 0, 0, Math.PI * 2);
+    ctx.fillStyle = INK;
+    ctx.fill();
+  }
+
+  // One switch on the axis value; a new accessory adds a case here, never a second call site.
+  function drawAccessory(ox, oy, r, sx, sy) {
+    if (DRESS.accessory === "bowTie") drawBowTie(ox, oy, r, sx, sy);
+  }
