@@ -2,7 +2,8 @@
 
 > 一眼看「现在到哪了」。缝什么、按什么顺序缝在 [`ROADMAP.md`](./ROADMAP.md)；验收三档在 [`ACCEPTANCE.md`](./ACCEPTANCE.md)；流水账在 [`PROGRESS.md`](./PROGRESS.md)（**还是 Mac 时代的记录，尚未迁过来**）。
 > 本文件只回答三件事：版本是多少、每个模块真到哪一步、还差什么才算「能用」。
-> 最后核对：2026-12-20 23:56 CST。
+> 最后核对：2026-12-21 01:32 CST。
+> 0.4.x 的验收也搬回来了：托盘「试一下手」（`selfcheck.rs`）不经模型，自己找记事本、圈正文、点一下、填一行，再在气泡里报哪一步过、哪一步没过。
 
 ## 一句话
 
@@ -58,6 +59,8 @@
 
 24. **0.4.x 第 2 条：`point` 的墨圈搬进自己的窗**（`ink.rs` + `assets/ink.html`，新文件）。原来是 `hands.rs::show_marker` 里一段 Win32：`RegisterClass` + `WS_EX_LAYERED` 叠窗、逐像素算圆角轮廓、`UpdateLayeredWindow`，然后**在这条收命令的线程上 `sleep(900 ms)`**——`point` 因此答得慢，而「after 帧」是在 `point_within` 返回之后才拍的，圈那时已经毁了，那 900 ms 一点画面都没换到。现在窗口是 `tauri.conf.json` 的第四个窗（`ink`，`transparent` / `decorations:false` / `alwaysOnTop` / `skipTaskbar` / `focus:false` / `visible:false`），`main.rs` 四处接线（`mod ink;`、`setup` 里 `ink::attach`、`no_activate` 也套它一层、`on_page_load` 的 `ink`/`Finished` 补画），`hands.rs::show_marker` 只剩 7 行委托。位置与尺寸照旧算：元素 rect 四边各留 `PAD = 6`、圆角 `= min(w,h) × 0.18` 夹在 6～14、描边 2.5、`HOLD_MS = 900` 后自己隐藏（`hide` 走自己的线程等，不再堵命令循环）。`ink.html` 收物理像素，按 `devicePixelRatio` 换算成 CSS 尺寸画；`roundRect` 不在的老 WebView2 退回 `rect`，仍是同一圈墨（`#0E0E0F`）。**本机自证**：①5 条单测（四边都盖住元素、零高/4 px 不给圈而 5 px 给、圆角有界、任意尺寸下半径不越界且窗口恒等于元素 + 2×PAD、第二屏 x=2400 不被拉回）在 stub 掉 `tauri` 的本地副本上 `cargo test` 全过；②`ink.html` 的脚本在 node 假 canvas 里跑了 4 条：150% 屏下 `setTransform(1.5)`、留白与半径按 DPR 换算、无 `roundRect` 时退回 `rect`、超尺寸半径被夹在窗内、加载时不画而 `resize` 会重画最后一圈。**CI 全绿：run `50645983118`，91 passed（86 + 5）/ `TEST_EXIT=0`、`EXIT=0`**；同一次 push 的 `shell.yml` 也过了，预览包换成这一版（`Tako-win-x64.zip` 15,289,878 B）。还差的：**真机上一次都没看见过这个圈**——它落在目标上、900 ms 后自己消失，都要等一次真实对话才能算数。
 
+25. **0.4.x 第 1 条的前置：托盘「试一下手」，让验收不经过模型**。`point` / `click` / `fill` 原来只有一条路：主人说一句话 → 模型决定动手 → `Hands.native()` 入队 → Rust 的 `/native/next` 长轮询取走。面板里的模型服务一不通（上次截图里那行红字校验），手就永远验不了——而这不是手的问题。新文件 `selfcheck.rs` 把这条链掉：托盘菜单多一项「试一下手」，`hands::ask_self_check` 起一个自己的线程（自己的 `CoInitializeEx`、自己的 `Steps`；`/native/next` 那条线程正卡在 20 秒长轮询里，不该由它来应一次菜单点击），然后找记事本（先按标题「记事本」，再按 `notepad`；都没有就自己起一个，等 4 秒）、用 UIA 找正文（新 `hands::locate_document`：`Edit`/`Document` 里**面积最大**的那个——`Find` 框和状态栅也是小控件，圈错东西比不圈更糟）、`ink::show` 圈它、`reach::run` 点它、`reach::run` 填一行。走的就是大脑那条命令**同一个** `reach::run` 和 `ink::show`：换一条私有路径去验，验的就不是真正的那条。三处不越红线：`clear: false`（只追加，绠不 Ctrl+A 清掉主人没存的东西）、不按任何发送键、不自己抢前台（`SendInput` 那条路仍要「已前台 + 主人静默」，`reach.rs` 原样把关）。结果用气泡说，`verdict()` 是纯函数：三处失败各自点名第几步加原因（`needsFront` 翻成人话「记事本得在前台」），成功说填了几个字，主人中途接手说「你接手了」而不是假装成功。**本机自证**：①`cargo check --target x86_64-pc-windows-msvc --bin tako-shell --tests` 在 vm 上过（依赖全在本地 registry，`icons/icon.ico` 由 `docs/assets/icon.png` 现造，`llvm-rc` 用壳脚本顶掉——只做类型检查，不链接）；②`selfcheck.rs` 的 4 条单测在带真 `serde_json` 的桩 crate 上 `cargo test` 全过；③`hands.rs` 新增的 `widest` 单测（Find 框 / 零面积 / 正文 / 状态栅四选一挑正文，空列表返回 `None`）。**CI 结果见本轮回复的 run 号。** 还差的：真机上一次都没按过——按下去之后圈落在记事本正文上、字真的出现在里面，仍要等你那一眼。
+
 ## 模块到哪了
 
 ### 外观（`goo.rs`，31,026 B）
@@ -68,7 +71,7 @@
 | 拖拽中让开 follow | `f744c75` |
 | 真机观感 | 只到 12-17 的 `pkg-r19` |
 
-### 手（`hands.rs` 39,181 B + `reach.rs` 18,553 B + `ink.rs` 7,690 B）
+### 手（`hands.rs` 42,236 B + `reach.rs` 18,553 B + `ink.rs` 7,690 B + `selfcheck.rs` 8,345 B）
 
 | 动作 | 状态 |
 |---|---|
@@ -110,13 +113,15 @@ Python sidecar 与网关在 12-17 之前已通（面板回复截图在 `pkg-r19`
 
 按 [`ACCEPTANCE.md`](./ACCEPTANCE.md) 的三档，现在「手」全部停在**一半**：
 
-- `click` / `fill`：代码绿了，但没在任何真窗口上跑过
+- `click` / `fill`：代码绿了，但没在任何真窗口上跑过；现在托盘「试一下手」能一键跑这一遍（不经模型），跑完气泡会说哪一步过、哪一步没过
 - `point`：圈画得出来（`ink.rs` + `assets/ink.html` 的独立透明窗），但没人在真机上亲眼见过一次
 - 章鱼「会说话」：`say` 窗、气泡定位（`say.rs::place`）、逐字浮现与停留时长（`say.html` + `say.rs::hold_ms_for`）、新手提示只出现一次（`hints.rs`）都有了；但一次都没在真机上见过，那句「第一次见面」也还没人听过
 - 章鱼「懒散」：三件都接上了，也都只在假时钟和假画布里走过，真机上一件都还没亲眼见过——睡相画得出来（`STATES.sleeping` + `drawSleepZ`），`nap.rs` 量着「指针多久没碰过身体」，两分钟就睡、一碰就醒；闲着四十秒从右腰伸一只手、1.5 秒收回（`stir()` + `drawStretchArm`）；闲着九十秒从脚边喷一小摊墨、2.6 秒吸回去（`squirt()` + `drawInkSpill`）
 - 章鱼「装扮」：六个颜色 token 已全部走 `PALETTE`，`window.tako.palette()` 换得动（本机 789 次绘制赋值对照证明默认配色一字未变），`palette_set` 命令 + `palette.json` 落盘，换过的颜色重启还在（stub 的 `AppHandle` + 真临时目录验过）；`axes` 与第一件配饰（头顶蝴蝶结）也进了页面，`window.tako.dress()` 换得动，不戴时 1,332 帧逐字节不变；但面板里既没有选颜色的地方也没有选配饰的地方，配饰同样落盘（`dress_set` + `dress.json`，重启还戴着）——离「用户能换装」还差一个界面
 
 ## 下一步
+
+- 先跑这一遍：托盘「试一下手」，看圈落不落在记事本正文上、字进不进得去。
 
 见 [`ROADMAP.md`](./ROADMAP.md)。`0.4.x` 的代码已经齐了，卡在没上过真机；`0.5` 的 1、2 两条代码都已落地（`say` 窗 + `place()` + 逐字浮现 + 提示去重）；`0.5.x` 第 3 条**打扮轴**的第一步也落了（颜色收进 `PALETTE` + `window.tako.palette()`），但要让「换装」真的到人手里，还缺 Rust 那条命令和落盘——先不急着补。第 4 条**懒散动作**的前半截也落了：`nap.rs` 量着「指针多久没碰过身体」，`NAP_AFTER = 120 s` 一到它就自己睡、再一碰就醒（真机上要这么长还是更短，等一次亲眼看，改一个数的事）。第 4 条的三个懒散动作全落了（睡、伸、喷墨）；第 3 条**打扮轴**的第二截也落了：`palette_set` 命令 + `palette.json` 落盘 + 页面加载完就还原，换过的颜色重启还在。配饰的家已经落好（`dress.rs` + `dress.json`，重启还戴着）。下一小步是这一轴剩下的最后一截：面板里选颜色 / 选配饰的界面（面板 UI 在 Python sidecar 里，`assets/index.html` 只是占位）——界面一有，「换装」才算到人手里。
 
