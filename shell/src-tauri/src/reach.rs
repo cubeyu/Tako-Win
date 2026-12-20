@@ -413,7 +413,19 @@ fn fill(win: &Win, rect: RECT, text: &str, clear: bool, gate: &mut Gate) -> Valu
     if clicked.get("ok").and_then(|v| v.as_bool()) != Some(true) {
         return marked(clicked, dropped);
     }
-    marked(real_text(win, text, clear, gate), dropped)
+    // What the document holds before the keys go in. The real keys are the route that finishes
+    // the job, and "the keys were sent" is not the same answer as "the line is in the document".
+    let typed_before = document_text(win);
+    let typed = marked(real_text(win, text, clear, gate), dropped);
+    if typed.get("ok").and_then(|v| v.as_bool()) != Some(true) {
+        return typed;
+    }
+    match &typed_before {
+        Some(before) => landed(typed, wait_took(win, before, text, clear)),
+        // A window whose text cannot be read stays the proposal it was: the keys went out, and
+        // there is nothing to compare against.
+        None => typed,
+    }
 }
 
 /// How many characters the document gained, or `None` when it did not grow.
@@ -434,6 +446,53 @@ fn verified(mut done: Value, grew: usize) -> Value {
         map.insert(
             "note".to_string(),
             json!("字符已投递，正文读回核实：比投递前多了这么多字"),
+        );
+    }
+    done
+}
+
+/// Whether the document holds the characters now, after the real keys typed them.
+///
+/// `SendInput` only queues the keystrokes: the window reads them after the call returns, so the
+/// first read can beat the text into the document. A few short waits let the window catch up, and
+/// they cost nothing when the first read already agrees.
+fn wait_took(win: &Win, before: &str, text: &str, clear: bool) -> bool {
+    for attempt in 0..4 {
+        if attempt > 0 {
+            std::thread::sleep(Duration::from_millis(60));
+        }
+        if document_text(win).is_some_and(|after| took(before, &after, text, clear)) {
+            return true;
+        }
+    }
+    false
+}
+
+/// Whether the typed characters are in the document.
+///
+/// Without `clear` the document can only grow, so anything longer means the keys went in — wherever
+/// the caret was. With `clear` the old text is deleted first and the document may well end up
+/// shorter, so there the question is whether the line itself is in it, which the tail answers.
+fn took(before: &str, after: &str, text: &str, clear: bool) -> bool {
+    if !clear {
+        return grew_by(before, after).is_some();
+    }
+    // Notepad's text carries its own line breaks; comparing tails should not hinge on which.
+    let strip = |value: &str| value.trim_end().replace('\r', "");
+    strip(after).ends_with(&strip(text))
+}
+
+/// The real-key answer, now that the document has been read back.
+fn landed(mut done: Value, took: bool) -> Value {
+    if let Some(map) = done.as_object_mut() {
+        map.insert("verified".to_string(), json!(took));
+        map.insert(
+            "note".to_string(),
+            json!(if took {
+                "真键鼠打完，正文已读回核实：那行字在里面"
+            } else {
+                "真键鼠打完了，正文和打之前一样——这个窗口没吃进去"
+            }),
         );
     }
     done
@@ -580,6 +639,36 @@ mod tests {
         // 按字算不按字节：这 16 个字符里有 4 个不是 ASCII
         assert_eq!(grew_by("", "Tako 到 Windows 了"), Some(16));
         assert_eq!(grew_by("", ""), None);
+    }
+
+    #[test]
+    fn a_cleared_document_is_judged_by_its_tail_not_its_length() {
+        // 清空后打一行：正文比原来短，但字确实进去了
+        assert!(took(
+            "一段早就写在那里的旧正文，比这一行长得多",
+            "Tako 到 Windows 了",
+            "Tako 到 Windows 了",
+            true
+        ));
+        assert!(!took("旧正文", "旧正文", "Tako 到 Windows 了", true));
+        // 不清空时只看有没有长，caret 停在正文中间也一样算
+        assert!(took(
+            "头尾",
+            "头Tako 到 Windows 了尾",
+            "Tako 到 Windows 了",
+            false
+        ));
+        assert!(!took("头尾", "头尾", "Tako 到 Windows 了", false));
+    }
+
+    #[test]
+    fn a_real_typing_that_did_not_land_says_so() {
+        let answer = landed(json!({ "ok": true, "method": "sendInput" }), false);
+        assert_eq!(answer.get("verified").and_then(|v| v.as_bool()), Some(false));
+        let note = answer.get("note").and_then(|v| v.as_str()).unwrap_or("");
+        assert!(note.contains("没吃进去"), "{note}");
+        let good = landed(json!({ "ok": true }), true);
+        assert_eq!(good.get("verified").and_then(|v| v.as_bool()), Some(true));
     }
 
     #[test]
