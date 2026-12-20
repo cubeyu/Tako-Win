@@ -1,4 +1,5 @@
-//! Drowsiness: the body dozes off when nobody has touched it for a while.
+//! Drowsiness: the body dozes off when nobody has touched it for a while, and stirs now and then
+//! while it is still awake.
 //!
 //! The goo's window is click-through for its whole life, so the page never hears a mouse; the one
 //! trustworthy "someone is touching it" signal is the pointer sitting inside the body's rectangle,
@@ -9,6 +10,9 @@ use std::time::{Duration, Instant};
 
 /// Two minutes untouched reads as "it fell asleep" and still happens inside one sitting.
 pub const NAP_AFTER: Duration = Duration::from_secs(120);
+
+/// Forty seconds untouched and it pokes one arm out for a moment, then pulls it back in.
+pub const STIR_AFTER: Duration = Duration::from_secs(40);
 
 /// What a call decided, so the caller knows whether the page needs telling anything.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,15 +28,19 @@ pub enum Turn {
 /// The nap clock. One per body.
 pub struct Drowse {
     after: Duration,
+    stir_after: Duration,
     last_touch: Instant,
+    last_stir: Instant,
     asleep: bool,
 }
 
 impl Drowse {
-    pub fn new(after: Duration, now: Instant) -> Self {
+    pub fn new(after: Duration, stir_after: Duration, now: Instant) -> Self {
         Self {
             after,
+            stir_after,
             last_touch: now,
+            last_stir: now,
             asleep: false,
         }
     }
@@ -40,6 +48,8 @@ impl Drowse {
     /// The pointer is on the body, or the body is being dragged: it is being touched.
     pub fn touch(&mut self, now: Instant) -> Turn {
         self.last_touch = now;
+        // A touch restarts the stir clock too: a body being petted has no reason to stretch.
+        self.last_stir = now;
         if self.asleep {
             self.asleep = false;
             Turn::Woke
@@ -56,6 +66,20 @@ impl Drowse {
         self.asleep = true;
         Turn::FellAsleep
     }
+
+    /// A poll tick's second question: has it been still long enough to stir? True once per `stir_after`
+    /// stretch of stillness, and never while it sleeps — a sleeping body does not stretch.
+    pub fn stir(&mut self, now: Instant) -> bool {
+        if self.asleep {
+            return false;
+        }
+        let quiet_since = self.last_touch.max(self.last_stir);
+        if now.duration_since(quiet_since) < self.stir_after {
+            return false;
+        }
+        self.last_stir = now;
+        true
+    }
 }
 
 #[cfg(test)]
@@ -66,10 +90,14 @@ mod tests {
         base + Duration::from_secs(secs)
     }
 
+    fn clock(t0: Instant) -> Drowse {
+        Drowse::new(NAP_AFTER, STIR_AFTER, t0)
+    }
+
     #[test]
     fn quiet_right_until_the_threshold() {
         let t0 = Instant::now();
-        let mut d = Drowse::new(NAP_AFTER, t0);
+        let mut d = clock(t0);
         assert_eq!(d.poll(at(t0, 0)), Turn::Quiet);
         assert_eq!(d.poll(at(t0, 119)), Turn::Quiet);
         assert!(!d.asleep);
@@ -80,7 +108,7 @@ mod tests {
     #[test]
     fn a_touch_pushes_the_threshold() {
         let t0 = Instant::now();
-        let mut d = Drowse::new(NAP_AFTER, t0);
+        let mut d = clock(t0);
         assert_eq!(d.touch(at(t0, 100)), Turn::Quiet);
         // 100 + 120 is when it may sleep; before that it stays up even though 2 minutes have
         // passed since the clock was made.
@@ -92,7 +120,7 @@ mod tests {
     #[test]
     fn a_touch_while_asleep_wakes_it() {
         let t0 = Instant::now();
-        let mut d = Drowse::new(NAP_AFTER, t0);
+        let mut d = clock(t0);
         assert_eq!(d.poll(at(t0, 120)), Turn::FellAsleep);
         assert_eq!(d.touch(at(t0, 130)), Turn::Woke);
         assert!(!d.asleep);
@@ -104,7 +132,7 @@ mod tests {
     #[test]
     fn touch_while_awake_is_quiet() {
         let t0 = Instant::now();
-        let mut d = Drowse::new(NAP_AFTER, t0);
+        let mut d = clock(t0);
         assert_eq!(d.touch(at(t0, 10)), Turn::Quiet);
         assert_eq!(d.touch(at(t0, 60)), Turn::Quiet);
         assert!(!d.asleep);
@@ -113,11 +141,43 @@ mod tests {
     #[test]
     fn an_asleep_body_reports_nothing_more() {
         let t0 = Instant::now();
-        let mut d = Drowse::new(NAP_AFTER, t0);
+        let mut d = clock(t0);
         assert_eq!(d.poll(at(t0, 120)), Turn::FellAsleep);
         // Polling while it sleeps must not keep telling the page the same thing.
         assert_eq!(d.poll(at(t0, 900)), Turn::Quiet);
         assert_eq!(d.poll(at(t0, 3600)), Turn::Quiet);
         assert!(d.asleep);
+    }
+
+    #[test]
+    fn it_stirs_once_the_stillness_is_long_enough() {
+        let t0 = Instant::now();
+        let mut d = clock(t0);
+        assert!(!d.stir(at(t0, 39)));
+        assert!(d.stir(at(t0, 40)));
+        // The same stillness must not fire again on the very next tick.
+        assert!(!d.stir(at(t0, 41)));
+        assert!(!d.stir(at(t0, 79)));
+        // Forty seconds after the last stir it pokes out again.
+        assert!(d.stir(at(t0, 80)));
+    }
+
+    #[test]
+    fn a_touch_restarts_the_stir_clock() {
+        let t0 = Instant::now();
+        let mut d = clock(t0);
+        assert_eq!(d.touch(at(t0, 30)), Turn::Quiet);
+        assert!(!d.stir(at(t0, 40)));
+        assert!(!d.stir(at(t0, 69)));
+        assert!(d.stir(at(t0, 70)));
+    }
+
+    #[test]
+    fn a_sleeping_body_never_stirs() {
+        let t0 = Instant::now();
+        let mut d = clock(t0);
+        assert_eq!(d.poll(at(t0, 120)), Turn::FellAsleep);
+        assert!(!d.stir(at(t0, 121)));
+        assert!(!d.stir(at(t0, 600)));
     }
 }

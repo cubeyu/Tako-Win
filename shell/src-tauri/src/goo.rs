@@ -188,7 +188,11 @@ fn mouse_loop(app: AppHandle) {
     // Drowsiness rides the same tick. The window is air to the desktop, so the only touch this body can feel
     // is the pointer resting on it (`inside`) or a drag already under way; nothing else counts, or a cursor
     // merely moving across the screen would keep it awake forever.
-    let mut drowse = crate::nap::Drowse::new(crate::nap::NAP_AFTER, std::time::Instant::now());
+    let mut drowse = crate::nap::Drowse::new(
+        crate::nap::NAP_AFTER,
+        crate::nap::STIR_AFTER,
+        std::time::Instant::now(),
+    );
 
     loop {
         let mut point = POINT::default();
@@ -208,6 +212,14 @@ fn mouse_loop(app: AppHandle) {
             let state = if turn == crate::nap::Turn::Woke { "idle" } else { "sleeping" };
             if let Some(window) = app.get_webview_window("goo") {
                 let _ = window.eval(format!("window.tako && window.tako.set('{state}')"));
+            }
+        }
+
+        // Stillness also earns a stir now and then: one arm pokes out and draws back. The page times the
+        // whole gesture itself, so this side says only "now" — one eval per stir, not per tick.
+        if drowse.stir(std::time::Instant::now()) {
+            if let Some(window) = app.get_webview_window("goo") {
+                let _ = window.eval("window.tako && window.tako.stretch && window.tako.stretch()");
             }
         }
 

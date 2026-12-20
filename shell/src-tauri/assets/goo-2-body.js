@@ -12,6 +12,8 @@
     happy:     { eye: "happy", pupil: "none",     mouth: "openBig",    sx: 1.06, sy: 1.06, cy: 0,     breathAmp: 0.025, breathSpeed: 1.8, armReach: 0, sway: 0.14, flatten: 0, dot: 0 },
     oops:      { eye: "open",  pupil: "normal",    mouth: "frown",      sx: 0.96, sy: 0.98, cy: 0,     breathAmp: 0.012, breathSpeed: 1.1, armReach: 0, sway: 0.10, flatten: 0, dot: 0 },
     sleeping:  { eye: "sleep", pupil: "none",     mouth: "dot",        sx: 1,    sy: 1,    cy: 0,     breathAmp: 0.040, breathSpeed: 1.1, armReach: 0, sway: 0.04, flatten: 0, dot: 0 },
+    // Idle stir: face stays soft and awake; the arm itself is drawn by drawStretchArm on the right flank.
+    stretching: { eye: "open", pupil: "normal",    mouth: "smallSmile", sx: 1.02, sy: 1,    cy: 0,     breathAmp: 0.024, breathSpeed: 1.4, armReach: 0, sway: 0.16, flatten: 0, dot: 0 },
     dizzy:     { eye: "open",  pupil: "spiral",    mouth: "wave",       sx: 1.02, sy: 1.02, cy: 0,     breathAmp: 0.015, breathSpeed: 2.0, armReach: 0, sway: 0.30, flatten: 0, dot: 0 },
     // Puddle: 1.22× wide, 0.55× tall, center sinks 0.10R; legs flatten and splay into the spread.
     puddle:    { eye: "open",  pupil: "normal",    mouth: "puddleLine", sx: 1.22, sy: 0.55, cy: 0.10,  breathAmp: 0.000, breathSpeed: 1.2, armReach: 0, sway: 0.06, flatten: 1, dot: 0 },
@@ -204,4 +206,48 @@
     ctx.ellipse(tip.x, tip.y, padR, padR, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.globalAlpha = 1;
+  }
+
+  // ---- Idle stir: one short arm out of the right flank, drawn back before it reaches anything. ----
+  // Unlike the working strand this never aims at the frame edge: `amount` (0..1) scales both how far
+  // it goes and how thin it gets, so the same gesture grows and shrinks inside the canvas.
+  function drawStretchArm(ox, oy, amount) {
+    var a = Math.min(1, Math.max(0, amount));
+    if (a <= 0) return;
+    var root = { x: ox + R * 0.50, y: oy - R * 0.02 };
+    var reach = R * 0.86 * a;
+    var tip = { x: root.x + reach * 0.92, y: root.y - reach * 0.78 };
+    var sag = (reduceMotion ? 0 : 0.03 * R) * a;
+    var spine = [
+      root,
+      { x: root.x + (tip.x - root.x) * 0.34, y: root.y + (tip.y - root.y) * 0.34 + sag },
+      { x: root.x + (tip.x - root.x) * 0.70, y: root.y + (tip.y - root.y) * 0.70 - sag * 0.5 },
+      tip
+    ];
+    var path = splineThrough(spine, 16);
+    var neck = Math.max(1.4, R * 0.045);
+    var base = R * 0.15;
+    var left = [], right = [];
+    for (var i = 0; i < path.length; i++) {
+      var p = path[i];
+      var prev = path[Math.max(0, i - 1)], next = path[Math.min(path.length - 1, i + 1)];
+      var dx = next.x - prev.x, dy = next.y - prev.y;
+      var l = Math.hypot(dx, dy) || 1;
+      var nx = -dy / l, ny = dx / l;
+      var u = i / (path.length - 1);
+      var w = (base * (1 - u) + neck * u) * (0.35 + 0.65 * a);
+      left.push({ x: p.x + nx * w, y: p.y + ny * w });
+      right.push({ x: p.x - nx * w, y: p.y - ny * w });
+    }
+    ctx.beginPath();
+    ctx.moveTo(left[0].x, left[0].y);
+    for (var j = 1; j < path.length; j++) ctx.lineTo(left[j].x, left[j].y);
+    for (var k = path.length - 1; k >= 0; k--) ctx.lineTo(right[k].x, right[k].y);
+    ctx.closePath();
+    ctx.fillStyle = INK;
+    ctx.fill();
+    // Round blunt pad on the end, a touch wider than the neck so the tip reads as a hand.
+    ctx.beginPath();
+    ctx.ellipse(tip.x, tip.y, neck * 1.6, neck * 1.6, 0, 0, Math.PI * 2);
+    ctx.fill();
   }
