@@ -135,7 +135,7 @@ Python sidecar 与网关在 12-17 之前已通（面板回复截图在 `pkg-r19`
 ## 12-21 补记：补丁落了，没人构建它
 
 预览包停在 12-20 15:50 那次构建上。原因不是 shell 编不过——这次改动 `check.yml` 是绿的（96 passed）。真正的原因是搬运方式：`patch/*.patch` 落地的提交带的是 `GITHUB_TOKEN`，GitHub 不会把它当成触发事件，`check.yml` 是 `patch-apply.yml` 里显式 `gh workflow run` 请出来的，而 `shell.yml` 没有这一句。于是壳的改动从补丁落地后一次都没被编成 zip，能双击的那份永远比 main 旧；真机验收拿到的要么是旧包，要么得自己在 Windows 上编。现在 `patch-apply.yml` 在补丁动了 `shell/`、`windows/`、`Sources/brain/` 时，也把 `shell.yml` 请一次。
-同一轮还补了一处：托盘「试一下手」加了单次守卫（`selfcheck.rs` 的 `BUSY`），连点两下不会开两条线程去抢同一个记事本，第二下只说「上一次还在走」。12-21 17:56 UTC 核过新包：15,306,039 B，`tako-shell.exe` 里 `试一下手`、`上一次还在走`、`Tako 到 Windows 了` 三串都在，能双击的那份终于等于 main。
+同一轮还补了一处：托盘「试一下手」加了单次守卫（`selfcheck.rs` 的 `BUSY`），连点两下不会开两条线程去抢同一个记事本，第二下只说「上一次还在走」。12-20 17:56 UTC 核过当时的包：15,306,039 B，`tako-shell.exe` 里 `试一下手`、`上一次还在走`、`Tako 到 Windows 了` 三串都在，能双击的那份终于等于 main。
 
 ## 12-21 补记之二：自检能自己跑了，也让 `fill` 的假成功现了形
 
@@ -147,3 +147,5 @@ Python sidecar 与网关在 12-17 之前已通（面板回复截图在 `pkg-r19`
 2. **`fill` 是假成功。** 点是真的（光标停在正文里，行 2、列 34），字一个没进。`reach.rs` 的 `post_text` 只能答「投递了、`verified: false`」，而自检只看了 `ok`，于是打出「16 个字填进去了」—— 记事本状态栏还是 2,576 个字符。现在自检用 UIA 的 TextPattern 读回正文，前后长度一比：`手卡在第 3 步：圈画了、点中了，字投递出去但正文里没有（这个窗口不吃后台投递）`。判词改了，测试也跟着改了（`a_fill_that_was_posted_but_never_landed_is_not_a_working_hand`）。
 
 真机这一轮的结论按 `ACCEPTANCE.md` 记：`click` 与 `point` 已经过（圈落在正文上、点落下去了），`fill` 仍是「一半」—— 而且现在它自己会说「一半」，不再冒充「能用」。
+
+重建后的包（12-21 03:19 CST，15,294,124 B）里 `Tako self-check:` 与「字投递出去但正文里没有」都在，能双击的那份现在等于 `51b5787`。
