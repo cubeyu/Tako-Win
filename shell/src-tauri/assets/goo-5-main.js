@@ -167,7 +167,10 @@
       attached = !!stuck;
     },
     set: function (state) { setState(state); },
-    state: function () { return current; }
+    state: function () { return current; },
+    // Dress-up axis #1: call with nothing to read the current colours, with a subset
+    // (`{ ink: "#1b1b22" }`) to swap them. Unknown keys and blank values are ignored.
+    palette: function (patch) { return applyPalette(patch); }
   };
 
   // Drag: the page hands the window to the system through the existing `drag_start` command.
