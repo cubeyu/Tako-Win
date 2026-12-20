@@ -45,7 +45,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     WM_LBUTTONDOWN, WM_LBUTTONUP,
 };
 
-use crate::hands::{locate, needs_front, resolve, Steps, Win};
+use crate::hands::{document_text, locate, needs_front, resolve, Steps, Win};
 
 /// Quiet time before real input. One second is what the Mac app uses; the
 /// point is that a person who is working never has to notice us.
@@ -385,17 +385,82 @@ fn fill(win: &Win, rect: RECT, text: &str, clear: bool, gate: &mut Gate) -> Valu
     let x = (rect.left + rect.right) / 2;
     let y = (rect.top + rect.bottom) / 2;
     let focused = post_click(win, x, y, 1).is_some();
+    let mut dropped = false;
     if focused {
+        // What the document holds before the characters go in. A window whose text cannot be read
+        // leaves nothing to compare against, and that answer stays the proposal it always was.
+        let before = document_text(win);
         if let Some(done) = post_text(win, text) {
-            return done;
+            let after = match &before {
+                Some(_) => document_text(win),
+                None => None,
+            };
+            match (&before, &after) {
+                (Some(before), Some(after)) => match grew_by(before, after) {
+                    // The document moved: this is a fill that happened, not one that was delivered.
+                    Some(grew) => return verified(done, grew),
+                    // The frame took the characters and the document did not move — Win11's
+                    // Notepad does exactly this with `WM_CHAR`. Same rule as above: go on to the
+                    // real keys instead of calling the delivery a fill.
+                    None => dropped = true,
+                },
+                _ => return done,
+            }
         }
     }
-    // Either the click or the characters were refused: act for real.
+    // Either the click or the characters were refused, or the document did not move: act for real.
     let clicked = real_click(win, x, y, 1, gate);
     if clicked.get("ok").and_then(|v| v.as_bool()) != Some(true) {
-        return clicked;
+        return marked(clicked, dropped);
     }
-    real_text(win, text, clear, gate)
+    marked(real_text(win, text, clear, gate), dropped)
+}
+
+/// How many characters the document gained, or `None` when it did not grow.
+///
+/// Counted in characters, not bytes: the line this types is Chinese, and a byte count would call a
+/// document that took one character a document that took three.
+fn grew_by(before: &str, after: &str) -> Option<usize> {
+    let before = before.chars().count();
+    let after = after.chars().count();
+    (after > before).then(|| after - before)
+}
+
+/// The `postMessage` answer, now that the document has been read back.
+fn verified(mut done: Value, grew: usize) -> Value {
+    if let Some(map) = done.as_object_mut() {
+        map.insert("verified".to_string(), json!(true));
+        map.insert("grewBy".to_string(), json!(grew));
+        map.insert(
+            "note".to_string(),
+            json!("字符已投递，正文读回核实：比投递前多了这么多字"),
+        );
+    }
+    done
+}
+
+/// Say why the real keys are being asked for, when the background route reported success and the
+/// document disagreed.
+///
+/// What comes back is the real-input answer (`needsFront` almost always), and this adds the reason:
+/// not "the hands are shy" but "this window dropped what was posted".
+fn marked(mut value: Value, dropped: bool) -> Value {
+    if !dropped {
+        return value;
+    }
+    if let Some(map) = value.as_object_mut() {
+        map.insert("postDropped".to_string(), json!(true));
+        let why = map
+            .get("error")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_string();
+        map.insert(
+            "error".to_string(),
+            json!(format!("后台投递被这个窗口丢了（Win11 记事本不吃 WM_CHAR）；{}", why)),
+        );
+    }
+    value
 }
 
 /// Entry point from the hands' dispatch. `name` is `"click"` or `"fill"`.
@@ -505,5 +570,38 @@ mod tests {
     #[test]
     fn a_zero_span_axis_does_not_divide_by_zero() {
         assert_eq!(absolute_axis(100, 0, 0), 0);
+    }
+
+    #[test]
+    fn a_document_that_did_not_grow_did_not_take_the_text() {
+        // Win11 记事本收下 WM_CHAR 又丢掉：正文一字未动，这时不能算填进去了
+        assert_eq!(grew_by("正文", "正文"), None);
+        assert_eq!(grew_by("正文", "正文Tako 到 Windows 了"), Some(16));
+        // 按字算不按字节：这 16 个字符里有 4 个不是 ASCII
+        assert_eq!(grew_by("", "Tako 到 Windows 了"), Some(16));
+        assert_eq!(grew_by("", ""), None);
+    }
+
+    #[test]
+    fn a_dropped_post_says_why_the_real_keys_are_asked_for() {
+        let answer = marked(
+            json!({
+                "ok": false,
+                "needsFront": true,
+                "why": "not_front",
+                "error": "这一步后台做不了：要真键鼠，notepad 不在前台",
+            }),
+            true,
+        );
+        assert_eq!(
+            answer.get("postDropped").and_then(|v| v.as_bool()),
+            Some(true)
+        );
+        let error = answer.get("error").and_then(|v| v.as_str()).unwrap_or("");
+        assert!(error.contains("WM_CHAR"), "{error}");
+        assert!(error.contains("notepad 不在前台"), "{error}");
+        // 没被丢的时候原样返回，不往答案里塞假线索
+        let plain = json!({ "ok": true });
+        assert_eq!(marked(plain.clone(), false), plain);
     }
 }
