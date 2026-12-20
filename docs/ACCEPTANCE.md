@@ -44,12 +44,12 @@ Mac 那边的应答方是 `Sources/native/Operate.swift` + `Hands.swift`；Windo
 | `windows` | 列出开着的窗口 | **能用**：EnumWindows + DWM，跳过 cloaked、工具窗、自己的窗 |
 | `resolve` | 把一句话里的窗口认成具体那个 | **能用**：按 app / 标题匹配 |
 | `look` | 读窗口里的控件名和值 | **能用**：UI Automation RawViewWalker，深度 40 / 节点 6000 / 2.5 秒三道上限 |
-| `point` | 找到那句话并画墨圈 | **一半**：找得到、滚得到、算得出相对窗口的坐标，也回报窗口在不在前台；**屏幕上不画圈**（画圈是 Mac 上 Swift 那侧干的），所以模型说「标好了」时实际什么也没出现 |
+| `point` | 找到那句话并画墨圈 | **一半**：找得到、滚得到、算得出相对窗口的坐标，也回报窗口在不在前台；**墨圈已实现**（`show_marker`：`UpdateLayeredWindow` 画圆角轮廓，`WS_EX_LAYERED \| TRANSPARENT \| NOACTIVATE \| TOOLWINDOW`，900 ms 自毁；画不出来返回「找到了位置，但画不出来」，不谎报 `marked`），但**一次真机都没看到过** |
 | `bringForward` | 把窗口提到最上层 | **能用**：`SetWindowPos` + `SWP_NOACTIVATE`，不调 `SetForegroundWindow`，不动指针 |
 | `isBack` | 主人在不在这个窗口前 | **能用**：前台窗口 + `GetLastInputInfo`，1 秒内有键鼠就算「手不空」 |
 | `titles` | 一次读回所有窗口标题（给聊天窗口用的那串标题） | **没有**：占位，返回 `ok:false` 和空列表。它要的是窗口里的文字，Windows 这边还没有截取和识别，理由写在 `shell/NOTES.md` |
-| `step` | 点一下 | **没有**：回「Windows 上还没有这条命令」 |
-| `fill` | 往输入框里填字 | **没有**：同上 |
+| `step` | 点一下 | **一半**：`reach.rs` 已接（`hands.rs:545` 把 `"click" \| "fill"` 分发过去），`PostMessage` 打客户区坐标 → 目标不必前台、不动真指针；不行才退 `SendInput`，且要求「已前台 + 主人静默 900 ms」，否则返回 `needsFront`。**一次真机都没跑过** |
+| `fill` | 往输入框里填字 | **一半**：逐 UTF-16 单元发 `WM_CHAR`，每 4 字查一次主人是否接手（`stoppedBy: "user"` + 剩余文字）；`clear` 走 Ctrl+A + Delete。**一次真机都没跑过** |
 | `script` | 用脚本操作 Office / iWork / 浏览器 | **没有**：AppleScript 没有对应物 |
 | `openDocument` / `closeDocument` / `closeFileChooser` | 开、关文档和文件选择框 | **没有** |
 | `followTo` / `followDone` | 把结果交到另一件事的窗口 | **没有** |
@@ -57,7 +57,7 @@ Mac 那边的应答方是 `Sources/native/Operate.swift` + `Hands.swift`；Windo
 | `listenStart` / `listenStop` | 听这个窗口的声音 | **没有** |
 | `openChat` / `chatMessages` | 读微信 / 钉钉的当前对话 | **没有** |
 
-这一栏是下一步的主战场：`step` 和 `fill` 补上，「能点能填」才算成立；`point` 的墨圈补上，「圈给你看」才算成立。
+这一栏是下一步的主战场。**代码这一层已经没有欠账**：`step` / `fill` 在 `reach.rs`，`point` 的墨圈在 `hands.rs::show_marker`。剩下的全部是「在真机上跑过一次」——按这份清单的口径，没跑过就还是「一半」，不因为 CI 绿就升成「能用」。
 
 ## 四、大脑（没改的那部分，不等于没风险）
 

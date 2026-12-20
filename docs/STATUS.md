@@ -2,7 +2,7 @@
 
 > 一眼看「现在到哪了」。缝什么、按什么顺序缝在 [`ROADMAP.md`](./ROADMAP.md)；验收三档在 [`ACCEPTANCE.md`](./ACCEPTANCE.md)；流水账在 [`PROGRESS.md`](./PROGRESS.md)（**还是 Mac 时代的记录，尚未迁过来**）。
 > 本文件只回答三件事：版本是多少、每个模块真到哪一步、还差什么才算「能用」。
-> 最后核对：2026-12-20 01:20 CST。
+> 最后核对：2026-12-20 11:45 CST。
 
 ## 一句话
 
@@ -34,6 +34,7 @@
    - run `50514607020`：它返回 `BOOL` 不是 `Result`，`.is_err()` 改成 `.0 == 0`。
 10. **建了一条常驻的补丁通道**：`patch/*.patch` 推上去，`patch-apply.yml` 应用、提交、删 patch，然后**显式 `gh workflow run check.yml`**——`GITHUB_TOKEN` 的 push 不会被重放成触发器，不 dispatch 就没人编译它。
 11. **编译全绿**（run `50515130784`）：**40 passed / 0 failed**。
+12. **心跳第一次跑，校正了三处文档漂移**：`ACCEPTANCE.md` 写着 `point`「屏幕上不画圈」、`step` / `fill`「没有」，`STATUS.md` 跟着复述了一遍。但 main 里的代码不是这样：`hands.rs::show_marker` 一直在画圈（`UpdateLayeredWindow`），`hands.rs:545` 早已把 `"click" | "fill"` 分发给 `reach.rs`。三处改成「代码在、未真机」。
 
 ## 模块到哪了
 
@@ -49,7 +50,7 @@
 
 | 动作 | 状态 |
 |---|---|
-| `point` / `look` / `windows` / `resolve` / `bringForward` | 有；**`point` 不画圈**（Mac 那侧是 Swift 画的） |
+| `point` / `look` / `windows` / `resolve` / `bringForward` | 有；`point` 的墨圈也已实现（`show_marker`：`UpdateLayeredWindow` 圆角轮廓 + click-through + 900 ms 自毁），**未真机** |
 | `click` | 有（`reach.rs`）：`PostMessage` 打客户区坐标 → 不必前台、不动真指针；退 `SendInput` 时要求「已前台 + 主人静默 900 ms」，否则返回 `needsFront` |
 | `fill` | 有：逐 UTF-16 单元发 `WM_CHAR`，每 4 字查一次主人是否接手（`stoppedBy: "user"` + 剩余文字）；`clear` 用 Ctrl+A + Delete |
 | 礼让 | `GetLastInputInfo` tick + 光标位移 > 2 px，**排除自己发的输入**（`own_age > age + 40`），100 ms 轮询，等不到就放弃 |
@@ -88,12 +89,12 @@ Python sidecar 与网关在 12-17 之前已通（面板回复截图在 `pkg-r19`
 按 [`ACCEPTANCE.md`](./ACCEPTANCE.md) 的三档，现在「手」全部停在**一半**：
 
 - `click` / `fill`：代码绿了，但没在任何真窗口上跑过
-- `point`：算得出坐标，屏幕上不画圈（ACCEPTANCE 原话：「圈给你看才算成立」）
+- `point`：圈画得出来（`hands.rs::show_marker`），但没人在真机上亲眼见过一次
 - 章鱼「会说话」：只有面板，没有就地气泡
 
 ## 下一步
 
-见 [`ROADMAP.md`](./ROADMAP.md)。最近的顺序是：**真机验 `click`/`fill` → 墨圈 → 气泡与新手提示**。
+见 [`ROADMAP.md`](./ROADMAP.md)。最近的顺序是：**真机验 `click`/`fill` 与墨圈 → 气泡与新手提示**。0.4.x 已经没有任何代码欠账，剩下的只是没上过真机。
 
 ## 验收口径
 
