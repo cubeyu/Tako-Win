@@ -22,6 +22,7 @@ mod dress;
 mod goo;
 mod hands;
 mod hints;
+mod ink;
 mod nap;
 mod palette;
 mod reach;
@@ -248,6 +249,9 @@ fn main() {
                         let _ = webview.eval(&text);
                     }
                 }
+                // The ring's page may finish loading after the first mark was already asked for;
+                // drawing the stored ring again costs nothing and covers that gap.
+                ("ink", PageLoadEvent::Finished) => ink::repaint(webview.app_handle()),
                 _ => {}
             }
         })
@@ -284,6 +288,8 @@ fn main() {
         .setup(|app| {
             let handle = app.handle().clone();
             goo::start(handle.clone());
+            // The hands thread runs off the UI thread, so the ring's window gets its handle here.
+            ink::attach(handle.clone());
 
             // The goo does not grab focus when tapped; the panel does, because
             // its input box has to take the keyboard.
@@ -296,6 +302,10 @@ fn main() {
                 }
                 if let Some(goo) = app.get_webview_window("goo") {
                     no_activate(&goo);
+                }
+                // The ring is above everything; it must never take the keyboard from what it marks.
+                if let Some(ink) = app.get_webview_window("ink") {
+                    no_activate(&ink);
                 }
             }
 

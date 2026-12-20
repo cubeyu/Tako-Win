@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tako</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    overflow: hidden;
+    /* The ring is the only thing drawn; the window itself must stay invisible. */
+  }
+  canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: transparent;
+  }
+</style>
+</head>
+<body>
+<canvas id="ring"></canvas>
+<script>
+  // The shell owns when and where: it sizes and parks the window, then calls
+  // `window.takoRing(w, h, radius, stroke)` in *physical* pixels and hides the window itself
+  // `HOLD_MS` later. This page only draws, so the two never disagree about the lifetime.
+  (function () {
+    var canvas = document.getElementById("ring");
+    var ctx = canvas.getContext("2d");
+    var INK = "#0E0E0F"; // the same ink the body is drawn with
+    var last = null;
+
+    function paint() {
+      if (!last) return;
+      var s = window.devicePixelRatio || 1;
+      var w = Math.max(1, Math.round(last.w));   // physical pixels, as the window was sized
+      var h = Math.max(1, Math.round(last.h));
+      canvas.width = w;
+      canvas.height = h;
+      // Work in CSS pixels: the backing store is physical, the geometry reads better unscaled.
+      var cw = w / s;
+      var ch = h / s;
+      ctx.setTransform(s, 0, 0, s, 0, 0);
+      ctx.clearRect(0, 0, cw, ch);
+
+      var lw = last.stroke / s;
+      // Half a stroke in from the edge, plus half a pixel, so a 2.5 px line is not clipped.
+      var inset = lw / 2 + 0.5;
+      var r = Math.min(last.radius / s, (cw - inset * 2) / 2, (ch - inset * 2) / 2);
+
+      ctx.beginPath();
+      if (ctx.roundRect) {
+        ctx.roundRect(inset, inset, cw - inset * 2, ch - inset * 2, Math.max(0, r));
+      } else {
+        // Older WebView2: a square outline on a rectangle-shaped element still marks the spot.
+        ctx.rect(inset, inset, cw - inset * 2, ch - inset * 2);
+      }
+      ctx.lineWidth = lw;
+      ctx.strokeStyle = INK;
+      ctx.stroke();
+    }
+
+    window.takoRing = function (w, h, radius, stroke) {
+      last = { w: w, h: h, radius: radius, stroke: stroke };
+      paint();
+    };
+
+    // The window is resized before the next `takoRing` arrives; redrawing on resize keeps a stale
+    // outline from the previous element on screen for that gap.
+    window.addEventListener("resize", paint);
+  })();
+</script>
+</body>
+</html>
