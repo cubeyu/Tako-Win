@@ -28,6 +28,7 @@ mod palette;
 mod reach;
 mod recorder;
 mod say;
+mod selfcheck;
 mod timeline;
 
 // The recorder's own files still speak of `crate::capture`, `crate::api` and the
@@ -266,6 +267,7 @@ fn main() {
                 timeline::set_paused(!paused);
                 sync_tray(app);
             }
+            "hands-check" => hands::ask_self_check(app.clone()),
             "show-panel" => show_panel(app),
             "quit" => {
                 agent::stop();
@@ -313,6 +315,9 @@ fn main() {
             // The left click shows the panel; the right click opens this menu.
             let ambient = CheckMenuItemBuilder::with_id("ambient", "屏幕智能捕捉：已关闭").build(app)?;
             let record = MenuItemBuilder::with_id("record", "屏幕记录：开始").build(app)?;
+            // The one press that proves the hands with no model in the loop: Notepad found, ringed,
+            // clicked, filled — and a bubble that says which of the three worked.
+            let hands_check = MenuItemBuilder::with_id("hands-check", "试一下手").build(app)?;
             // Not `show_panel`: that name is the function this tray item calls.
             let panel_item = MenuItemBuilder::with_id("show-panel", "显示面板").build(app)?;
             let quit = MenuItemBuilder::with_id("quit", "退出").build(app)?;
@@ -323,7 +328,7 @@ fn main() {
                 *slot = Some(record.clone());
             }
             let menu = MenuBuilder::new(app)
-                .items(&[&ambient, &record, &PredefinedMenuItem::separator(app)?, &panel_item, &quit])
+                .items(&[&ambient, &record, &PredefinedMenuItem::separator(app)?, &hands_check, &panel_item, &quit])
                 .build()?;
 
             let mut tray = TrayIconBuilder::with_id("tako-tray")

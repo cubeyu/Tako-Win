@@ -57,7 +57,7 @@ Mac 那边的应答方是 `Sources/native/Operate.swift` + `Hands.swift`；Windo
 | `listenStart` / `listenStop` | 听这个窗口的声音 | **没有** |
 | `openChat` / `chatMessages` | 读微信 / 钉钉的当前对话 | **没有** |
 
-这一栏是下一步的主战场。**代码这一层已经没有欠账**：`step` / `fill` 在 `reach.rs`，`point` 的墨圈在 `ink.rs` + `assets/ink.html`（`hands.rs::show_marker` 只剩委托）。剩下的全部是「在真机上跑过一次」——按这份清单的口径，没跑过就还是「一半」，不因为 CI 绿就升成「能用」。
+这一栏是下一步的主战场。**代码这一层已经没有欠账**：`step` / `fill` 在 `reach.rs`，`point` 的墨圈在 `ink.rs` + `assets/ink.html`（`hands.rs::show_marker` 只剩委托）。**验收入口也有了**：托盘「试一下手」（`selfcheck.rs`）不经过模型，自己找记事本、圈它的正文、点一下、填一行「Tako 到 Windows 了」，再在气泡里说哪一步过、哪一步没过——只追加不清空、不按发送键。剩下的全部是「在真机上跑过一次」——按这份清单的口径，没跑过就还是「一半」，不因为 CI 绿就升成「能用」。
 
 ## 四、大脑（没改的那部分，不等于没风险）
 
