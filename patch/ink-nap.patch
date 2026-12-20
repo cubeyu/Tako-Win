@@ -1,0 +1,156 @@
+diff --git a/shell/src-tauri/src/nap.rs b/shell/src-tauri/src/nap.rs
+index eaf2619..fc5ab03 100644
+--- a/shell/src-tauri/src/nap.rs
++++ b/shell/src-tauri/src/nap.rs
+@@ -1,8 +1,8 @@
+-//! Drowsiness: the body dozes off when nobody has touched it for a while, and stirs now and then
+-//! while it is still awake.
++//! Drowsiness: the body dozes off when nobody has touched it for a while, stirs now and then while it
++//! is still awake, and spits a small blot of ink when it has been still even longer.
+ //!
+ //! The goo's window is click-through for its whole life, so the page never hears a mouse; the one
+ //! trustworthy "someone is touching it" signal is the pointer sitting inside the body's rectangle,
+ //! which `goo::mouse_loop` already reads every 30 ms for the drag. This module is only the clock over
+ //! that signal, kept out of the thread so it can be tested without a desktop.
+ 
+@@ -11,12 +11,16 @@ use std::time::{Duration, Instant};
+ /// Two minutes untouched reads as "it fell asleep" and still happens inside one sitting.
+ pub const NAP_AFTER: Duration = Duration::from_secs(120);
+ 
+ /// Forty seconds untouched and it pokes one arm out for a moment, then pulls it back in.
+ pub const STIR_AFTER: Duration = Duration::from_secs(40);
+ 
++/// Ninety seconds untouched and it spits one small blot on the floor, holds it, then takes it back.
++/// Rarer than a stir: two idle gestures at the same cadence read as a tic, not as an animal.
++pub const INK_AFTER: Duration = Duration::from_secs(90);
++
+ /// What a call decided, so the caller knows whether the page needs telling anything.
+ #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+ pub enum Turn {
+     /// Nothing changed; stay quiet.
+     Quiet,
+     /// It just dozed off: tell the page `sleeping`.
+@@ -26,33 +30,38 @@ pub enum Turn {
+ }
+ 
+ /// The nap clock. One per body.
+ pub struct Drowse {
+     after: Duration,
+     stir_after: Duration,
++    ink_after: Duration,
+     last_touch: Instant,
+     last_stir: Instant,
++    last_ink: Instant,
+     asleep: bool,
+ }
+ 
+ impl Drowse {
+-    pub fn new(after: Duration, stir_after: Duration, now: Instant) -> Self {
++    pub fn new(after: Duration, stir_after: Duration, ink_after: Duration, now: Instant) -> Self {
+         Self {
+             after,
+             stir_after,
++            ink_after,
+             last_touch: now,
+             last_stir: now,
++            last_ink: now,
+             asleep: false,
+         }
+     }
+ 
+     /// The pointer is on the body, or the body is being dragged: it is being touched.
+     pub fn touch(&mut self, now: Instant) -> Turn {
+         self.last_touch = now;
+-        // A touch restarts the stir clock too: a body being petted has no reason to stretch.
++        // A touch restarts the idle gestures too: a body being petted has no reason to stretch or to sulk.
+         self.last_stir = now;
++        self.last_ink = now;
+         if self.asleep {
+             self.asleep = false;
+             Turn::Woke
+         } else {
+             Turn::Quiet
+         }
+@@ -77,24 +86,40 @@ impl Drowse {
+         if now.duration_since(quiet_since) < self.stir_after {
+             return false;
+         }
+         self.last_stir = now;
+         true
+     }
++
++    /// The third question on the same tick: has it been still long enough to spit a blot of ink? True once
++    /// per `ink_after` stretch of stillness, and never while it sleeps. A stir and a squirt can land on the
++    /// same tick in principle; the page drops the squirt in that case, and it comes round again a cycle
++    /// later, which is cheaper than teaching this clock about the other gesture.
++    pub fn squirt(&mut self, now: Instant) -> bool {
++        if self.asleep {
++            return false;
++        }
++        let quiet_since = self.last_touch.max(self.last_ink);
++        if now.duration_since(quiet_since) < self.ink_after {
++            return false;
++        }
++        self.last_ink = now;
++        true
++    }
+ }
+ 
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+ 
+     fn at(base: Instant, secs: u64) -> Instant {
+         base + Duration::from_secs(secs)
+     }
+ 
+     fn clock(t0: Instant) -> Drowse {
+-        Drowse::new(NAP_AFTER, STIR_AFTER, t0)
++        Drowse::new(NAP_AFTER, STIR_AFTER, INK_AFTER, t0)
+     }
+ 
+     #[test]
+     fn quiet_right_until_the_threshold() {
+         let t0 = Instant::now();
+         let mut d = clock(t0);
+@@ -177,7 +202,40 @@ mod tests {
+         let t0 = Instant::now();
+         let mut d = clock(t0);
+         assert_eq!(d.poll(at(t0, 120)), Turn::FellAsleep);
+         assert!(!d.stir(at(t0, 121)));
+         assert!(!d.stir(at(t0, 600)));
+     }
++
++    #[test]
++    fn it_spits_once_the_longer_stillness_is_met() {
++        let t0 = Instant::now();
++        let mut d = clock(t0);
++        assert!(!d.squirt(at(t0, 0)));
++        assert!(!d.squirt(at(t0, 89)));
++        assert!(d.squirt(at(t0, 90)));
++        // The same stillness must not fire again on the next tick, and a stir in between changes nothing.
++        assert!(d.stir(at(t0, 100)));
++        assert!(!d.squirt(at(t0, 101)));
++        assert!(!d.squirt(at(t0, 179)));
++        assert!(d.squirt(at(t0, 180)));
++    }
++
++    #[test]
++    fn a_touch_restarts_the_ink_clock() {
++        let t0 = Instant::now();
++        let mut d = clock(t0);
++        assert_eq!(d.touch(at(t0, 80)), Turn::Quiet);
++        assert!(!d.squirt(at(t0, 90)));
++        assert!(!d.squirt(at(t0, 169)));
++        assert!(d.squirt(at(t0, 170)));
++    }
++
++    #[test]
++    fn a_sleeping_body_never_spits() {
++        let t0 = Instant::now();
++        let mut d = clock(t0);
++        assert_eq!(d.poll(at(t0, 120)), Turn::FellAsleep);
++        assert!(!d.squirt(at(t0, 121)));
++        assert!(!d.squirt(at(t0, 900)));
++    }
+ }
