@@ -59,8 +59,8 @@ use windows::Win32::UI::Accessibility::{
     UIA_ButtonControlTypeId, UIA_CheckBoxControlTypeId, UIA_ComboBoxControlTypeId, UIA_DataItemControlTypeId,
     UIA_DocumentControlTypeId, UIA_EditControlTypeId, UIA_HyperlinkControlTypeId, UIA_ImageControlTypeId,
     UIA_ListItemControlTypeId, UIA_MenuItemControlTypeId, UIA_PaneControlTypeId, UIA_RadioButtonControlTypeId,
-    UIA_ScrollItemPatternId, UIA_SliderControlTypeId, UIA_SplitButtonControlTypeId, UIA_TabItemControlTypeId,
-    UIA_TextControlTypeId, UIA_ValueValuePropertyId,
+    IUIAutomationTextPattern, UIA_ScrollItemPatternId, UIA_SliderControlTypeId, UIA_SplitButtonControlTypeId,
+    UIA_TabItemControlTypeId, UIA_TextControlTypeId, UIA_TextPatternId, UIA_ValueValuePropertyId,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -897,7 +897,45 @@ pub(crate) fn locate_document(win: &Win) -> Result<RECT, Value> {
         .iter()
         .filter(|node| is_text_area(node.role))
         .filter_map(|node| node.rect);
-    widest(areas).ok_or_else(|| json!({ "ok": false, "error": "这个窗口里没有能打字的地方" }))
+    widest(areas).ok_or_else(|| {
+        // Where it looked, when it found nothing: a window that answers at all but shows no typing
+        // area is usually a shell whose real content lives in a child HWND the walk did not enter,
+        // and "0 controls" and "88 controls, none of them typed into" need different next steps.
+        let typed = nodes.iter().filter(|node| is_text_area(node.role)).count();
+        json!({ "ok": false, "error": format!("这个窗口里没有能打字的地方（走了 {} 个控件，其中 {} 个是能打字的但没给出位置）", nodes.len(), typed) })
+    })
+}
+
+/// What the window's typing area holds right now.
+///
+/// The one honest answer to "did the fill land". A posting path can only say the characters were
+/// delivered (`verified: false`); on Win11's Notepad the posting goes to a frame that passes it to
+/// nobody, so `ok` alone reads as success while the document is untouched. UIA's text pattern is
+/// what the owner's own screen shows; when there is no typing area, or no pattern to read it with,
+/// the answer is `None` and nothing may claim the text arrived.
+pub(crate) fn document_text(win: &Win) -> Option<String> {
+    let (automation, root) = uia_root(win.hwnd).ok()?;
+    let walker = unsafe { automation.RawViewWalker() }.ok()?;
+    let mut nodes: Vec<UiaNode> = Vec::new();
+    let mut visited = 0i32;
+    walk_tree(&walker, &root, 0, &mut visited, Instant::now(), &mut nodes);
+
+    let area = nodes
+        .iter()
+        .filter(|node| is_text_area(node.role))
+        .max_by_key(|node| {
+            node.rect
+                .map(|rect| (rect.right - rect.left) as i64 * (rect.bottom - rect.top) as i64)
+                .unwrap_or(-1)
+        })?;
+    let pattern = unsafe {
+        area.element
+            .GetCurrentPatternAs::<IUIAutomationTextPattern>(UIA_TextPatternId)
+    }
+    .ok()?;
+    let range = unsafe { pattern.DocumentRange() }.ok()?;
+    let text = unsafe { range.GetText(-1) }.ok()?;
+    Some(bstr_string(text))
 }
 
 /// Whether a role is something the owner types into.

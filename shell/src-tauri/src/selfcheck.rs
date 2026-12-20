@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 use tauri::AppHandle;
 
-use crate::hands::{locate_document, resolve, Steps, Win};
+use crate::hands::{document_text, locate_document, resolve, Steps, Win};
 use crate::ink;
 
 /// The line the check types: short, harmless, and unmistakable in the window afterwards.
@@ -67,6 +67,17 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
         Ok(win) => win,
         Err(line) => return say(app, &line),
     };
+    // Which window it settled on, before asking it anything: "no typing area" reads very
+    // differently for the Notepad the owner had open and for a 1x1 helper window of the same
+    // process, and the log has to say which one it was looking at.
+    eprintln!(
+        "Tako self-check: 记事本 hwnd={} app={} title={:?} {}x{}",
+        win.hwnd.0 as isize,
+        win.app,
+        win.title,
+        win.rect.right - win.rect.left,
+        win.rect.bottom - win.rect.top
+    );
     let area = match locate_document(&win) {
         Ok(rect) => rect,
         Err(error) => return say(app, &format!("手这次没出去：{}", reason(&error))),
@@ -75,6 +86,7 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
     // The ring goes up first: the click below is the one it marked, not a second guess at the same
     // rect. `ink::show` answers false when there is no window to draw in, and that is the answer the
     // bubble repeats rather than a mark nobody can see.
+    let typed_before = document_text(&win);
     let ringed = ink::show(ink::Rect {
         x: area.left,
         y: area.top,
@@ -100,7 +112,15 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
         &json!({ "command": "fill", "window": id, "at": at, "value": LINE, "clear": false }),
         steps,
     );
-    say(app, &verdict(ringed, &click, &fill));
+    // Whether the sentence is in the document now. `fill` can only say it delivered the
+    // characters — on Win11's Notepad that delivery is accepted by the frame and dropped, and the
+    // document is untouched — so the check reads the text back instead of believing the answer.
+    let typed_after = document_text(&win);
+    let landed = match (&typed_before, &typed_after) {
+        (Some(before), Some(after)) => after.len() > before.len(),
+        _ => false,
+    };
+    say(app, &verdict(ringed, &click, &fill, landed));
 }
 
 /// Notepad, running or started here.
@@ -109,22 +129,32 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
 /// is, not on a stage built for the occasion. Only when none is open is one started, and starting
 /// Notepad writes nothing to disk.
 fn notepad() -> Result<Win, String> {
-    if let Some(win) = find_notepad() {
+    if let Some(win) = find_ready() {
         return Ok(win);
     }
     let _ = std::process::Command::new("notepad.exe").spawn();
     let began = Instant::now();
     while began.elapsed() < Duration::from_millis(LAUNCH_WAIT_MS) {
         std::thread::sleep(Duration::from_millis(LAUNCH_STEP_MS));
-        if let Some(win) = find_notepad() {
+        if let Some(win) = find_ready() {
             return Ok(win);
         }
     }
     Err("手这次没出去：没找到记事本，自己开一个也没等它出来".to_string())
 }
 
-fn find_notepad() -> Option<Win> {
-    KEYS.iter().find_map(|key| resolve(&json!({ "window": key })).ok())
+/// A Notepad that can be typed into *this* moment: the frame is up and the document inside it has
+/// been built.
+///
+/// A window that has just appeared answers UIA with an empty shell for a few hundred milliseconds —
+/// the frame exists, the typing area in it does not yet — and the check used to call that
+/// "这个窗口里没有能打字的地方" on a Notepad it had started itself, four seconds after it said it
+/// would wait. Waiting on the window alone was not the same as waiting on the thing words go into.
+fn find_ready() -> Option<Win> {
+    KEYS.iter().find_map(|key| {
+        let win = resolve(&json!({ "window": key })).ok()?;
+        locate_document(&win).ok().map(|_| win)
+    })
 }
 
 /// Put one sentence in the bubble, from the main thread: this runs on a thread of its own and the
@@ -156,7 +186,12 @@ fn reason(value: &Value) -> String {
 }
 
 /// What the bubble says. Wording is a function so it can be tested instead of watched.
-fn verdict(ringed: bool, click: &Value, fill: &Value) -> String {
+///
+/// `landed` is the read-back: the words were found in the document afterwards. A `fill` that
+/// reports `ok` while the document did not grow is the failure this check exists to catch — the
+/// characters were delivered to a frame that dropped them, and calling that a working hand is how
+/// a broken fill stays "green" for months.
+fn verdict(ringed: bool, click: &Value, fill: &Value, landed: bool) -> String {
     if !ringed {
         return "手卡在第 1 步：位置找到了，圈没画出来".to_string();
     }
@@ -165,6 +200,9 @@ fn verdict(ringed: bool, click: &Value, fill: &Value) -> String {
     }
     if !ok(fill) {
         return format!("手卡在第 3 步：圈画了、点中了，字没进去（{}）", reason(fill));
+    }
+    if !landed {
+        return "手卡在第 3 步：圈画了、点中了，字投递出去但正文里没有（这个窗口不吃后台投递）".to_string();
     }
     let chars = fill.get("chars").and_then(|v| v.as_u64()).unwrap_or(0);
     if fill.get("stoppedBy").and_then(|v| v.as_str()) == Some("user") {
@@ -181,7 +219,7 @@ mod tests {
     fn a_finished_check_names_all_three_and_the_line_it_wrote() {
         let click = json!({ "ok": true, "method": "postMessage" });
         let fill = json!({ "ok": true, "chars": 9, "stoppedBy": null });
-        let line = verdict(true, &click, &fill);
+        let line = verdict(true, &click, &fill, true);
         assert!(line.starts_with("手过得去："), "{line}");
         assert!(line.contains("圈画了"), "{line}");
         assert!(line.contains("9 个字"), "{line}");
@@ -192,24 +230,34 @@ mod tests {
     fn a_check_the_owner_took_over_says_so_instead_of_claiming_success() {
         let click = json!({ "ok": true });
         let fill = json!({ "ok": true, "chars": 4, "stoppedBy": "user" });
-        let line = verdict(true, &click, &fill);
+        let line = verdict(true, &click, &fill, true);
         assert!(line.contains("你接手了"), "{line}");
         assert!(line.contains("4 个字"), "{line}");
     }
 
     #[test]
+    fn a_fill_that_was_posted_but_never_landed_is_not_a_working_hand() {
+        let click = json!({ "ok": true, "method": "postMessage" });
+        // The posting path's own answer: the characters were delivered, `verified: false`.
+        let fill = json!({ "ok": true, "method": "postMessage", "chars": 16, "verified": false });
+        let line = verdict(true, &click, &fill, false);
+        assert!(line.contains("第 3 步"), "{line}");
+        assert!(!line.contains("手过得去"), "{line}");
+        assert!(line.contains("正文里没有"), "{line}");
+    }
+    #[test]
     fn each_failed_step_names_itself_and_carries_the_reason() {
         let good = json!({ "ok": true });
-        let no_ring = verdict(false, &good, &good);
+        let no_ring = verdict(false, &good, &good, true);
         assert!(no_ring.contains("第 1 步"), "{no_ring}");
         assert!(!no_ring.contains("手过得去"), "{no_ring}");
 
         let refused = json!({ "ok": false, "error": "没找到窗口“记事本”" });
-        let no_click = verdict(true, &refused, &good);
+        let no_click = verdict(true, &refused, &good, false);
         assert!(no_click.contains("第 2 步"), "{no_click}");
         assert!(no_click.contains("没找到窗口"), "{no_click}");
 
-        let no_fill = verdict(true, &good, &refused);
+        let no_fill = verdict(true, &good, &refused, false);
         assert!(no_fill.contains("第 3 步"), "{no_fill}");
         assert!(no_fill.contains("没找到窗口"), "{no_fill}");
     }

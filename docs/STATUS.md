@@ -2,7 +2,7 @@
 
 > 一眼看「现在到哪了」。缝什么、按什么顺序缝在 [`ROADMAP.md`](./ROADMAP.md)；验收三档在 [`ACCEPTANCE.md`](./ACCEPTANCE.md)；流水账在 [`PROGRESS.md`](./PROGRESS.md)（**还是 Mac 时代的记录，尚未迁过来**）。
 > 本文件只回答三件事：版本是多少、每个模块真到哪一步、还差什么才算「能用」。
-> 最后核对：2026-12-21 09:51 CST。
+> 最后核对：2026-12-21 03:11 CST（真机上跑过自检，见文末第二段补记）。
 > 0.4.x 的验收也搬回来了：托盘「试一下手」（`selfcheck.rs`）不经模型，自己找记事本、圈正文、点一下、填一行，再在气泡里报哪一步过、哪一步没过。
 
 ## 一句话
@@ -71,15 +71,16 @@
 | 拖拽中让开 follow | `f744c75` |
 | 真机观感 | 只到 12-17 的 `pkg-r19` |
 
-### 手（`hands.rs` 42,236 B + `reach.rs` 18,553 B + `ink.rs` 7,690 B + `selfcheck.rs` 9,432 B）
+### 手（`hands.rs` 44,183 B + `reach.rs` 18,553 B + `ink.rs` 7,690 B + `selfcheck.rs` 12,200 B）
 
 | 动作 | 状态 |
 |---|---|
 | `point` / `look` / `windows` / `resolve` / `bringForward` | 有；`point` 的墨圈在 `ink.rs` + `assets/ink.html` 里画（独立透明窗：无边框 / 置顶 / 不进任务栏 / click-through，`set_ignore_cursor_events(true)`，900 ms 后自己隐藏），`hands.rs::show_marker` 只剩委托，**未真机** |
 | `click` | 有（`reach.rs`）：`PostMessage` 打客户区坐标 → 不必前台、不动真指针；退 `SendInput` 时要求「已前台 + 主人静默 900 ms」，否则返回 `needsFront` |
-| `fill` | 有：逐 UTF-16 单元发 `WM_CHAR`，每 4 字查一次主人是否接手（`stoppedBy: "user"` + 剩余文字）；`clear` 用 Ctrl+A + Delete |
+| `fill` | 有，但**真机上投不进 Win11 记事本**：逐 UTF-16 单元发 `WM_CHAR` 给顶层窗，WinUI3 的记事本收下就丢，正文一个字没进（12-21 真机实测，点确实点中了，光标停在正文里）。`reach.rs` 的回答只能到「已投递、未核实」。`selfcheck` 现在读回正文，不再把投递当成功 |
 | 礼让 | `GetLastInputInfo` tick + 光标位移 > 2 px，**排除自己发的输入**（`own_age > age + 40`），100 ms 轮询，等不到就放弃 |
 | 每步前后帧 | 接上了 |
+| 自检入口 | `tako-shell.exe --self-check`：与托盘「试一下手」同一条路，不必有人去点托盘；判词进 stderr，也能自己跑（12-21 加） |
 | **未验** | `PostMessage` 对 Electron / 微信是否 no-op；`SendInput` 的 DPI / 多屏；中文输入法开着时标点会不会被吞 |
 
 ### freefall（`agent.rs`，18,486 B）
@@ -121,7 +122,7 @@ Python sidecar 与网关在 12-17 之前已通（面板回复截图在 `pkg-r19`
 
 ## 下一步
 
-- 先跑这一遍：托盘「试一下手」，看圈落不落在记事本正文上、字进不进得去。
+- `fill` 走真键鼠那一条：后台投递被 WinUI3 记事本吃掉时，按 `needsFront` 的设计请一次前台（或让自检把记事本提到前台再打），打完仍用 `document_text` 读回核实。这是 0.4.x 现在唯一的硬缺口 —— 圈和点已经过真机，就差最后这一个字。
 
 见 [`ROADMAP.md`](./ROADMAP.md)。`0.4.x` 的代码已经齐了，卡在没上过真机；`0.5` 的 1、2 两条代码都已落地（`say` 窗 + `place()` + 逐字浮现 + 提示去重）；`0.5.x` 第 3 条**打扮轴**的第一步也落了（颜色收进 `PALETTE` + `window.tako.palette()`），但要让「换装」真的到人手里，还缺 Rust 那条命令和落盘——先不急着补。第 4 条**懒散动作**的前半截也落了：`nap.rs` 量着「指针多久没碰过身体」，`NAP_AFTER = 120 s` 一到它就自己睡、再一碰就醒（真机上要这么长还是更短，等一次亲眼看，改一个数的事）。第 4 条的三个懒散动作全落了（睡、伸、喷墨）；第 3 条**打扮轴**的第二截也落了：`palette_set` 命令 + `palette.json` 落盘 + 页面加载完就还原，换过的颜色重启还在。配饰的家已经落好（`dress.rs` + `dress.json`，重启还戴着）。下一小步是这一轴剩下的最后一截：面板里选颜色 / 选配饰的界面（面板 UI 在 Python sidecar 里，`assets/index.html` 只是占位）——界面一有，「换装」才算到人手里。
 
@@ -135,3 +136,14 @@ Python sidecar 与网关在 12-17 之前已通（面板回复截图在 `pkg-r19`
 
 预览包停在 12-20 15:50 那次构建上。原因不是 shell 编不过——这次改动 `check.yml` 是绿的（96 passed）。真正的原因是搬运方式：`patch/*.patch` 落地的提交带的是 `GITHUB_TOKEN`，GitHub 不会把它当成触发事件，`check.yml` 是 `patch-apply.yml` 里显式 `gh workflow run` 请出来的，而 `shell.yml` 没有这一句。于是壳的改动从补丁落地后一次都没被编成 zip，能双击的那份永远比 main 旧；真机验收拿到的要么是旧包，要么得自己在 Windows 上编。现在 `patch-apply.yml` 在补丁动了 `shell/`、`windows/`、`Sources/brain/` 时，也把 `shell.yml` 请一次。
 同一轮还补了一处：托盘「试一下手」加了单次守卫（`selfcheck.rs` 的 `BUSY`），连点两下不会开两条线程去抢同一个记事本，第二下只说「上一次还在走」。12-21 17:56 UTC 核过新包：15,306,039 B，`tako-shell.exe` 里 `试一下手`、`上一次还在走`、`Tako 到 Windows 了` 三串都在，能双击的那份终于等于 main。
+
+## 12-21 补记之二：自检能自己跑了，也让 `fill` 的假成功现了形
+
+托盘那一格从来只有人的手能按到，于是「手到底成不成」这件事一直悬在「等一眼」上。现在 `tako-shell.exe --self-check` 走的是同一条路（`selfcheck::run` → `reach::run` → `ink::show`），判词用 `eprintln!` 落进 stderr，脚本也能读。
+
+第一次在真机上跑出来的东西，比预期值钱：
+
+1. **刚开的记事本会说「没有能打字的地方」。** 自检自己拉起 `notepad.exe`，窗口出来了、正文控件还在长，`resolve` 只等窗口不看控件，于是 4 秒的等待实际等了个空壳。现在 `find_ready()` 等的是「窗口在、打字区在」，同一台机器上不再复现。
+2. **`fill` 是假成功。** 点是真的（光标停在正文里，行 2、列 34），字一个没进。`reach.rs` 的 `post_text` 只能答「投递了、`verified: false`」，而自检只看了 `ok`，于是打出「16 个字填进去了」—— 记事本状态栏还是 2,576 个字符。现在自检用 UIA 的 TextPattern 读回正文，前后长度一比：`手卡在第 3 步：圈画了、点中了，字投递出去但正文里没有（这个窗口不吃后台投递）`。判词改了，测试也跟着改了（`a_fill_that_was_posted_but_never_landed_is_not_a_working_hand`）。
+
+真机这一轮的结论按 `ACCEPTANCE.md` 记：`click` 与 `point` 已经过（圈落在正文上、点落下去了），`fill` 仍是「一半」—— 而且现在它自己会说「一半」，不再冒充「能用」。

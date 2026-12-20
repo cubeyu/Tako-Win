@@ -10,6 +10,7 @@
 use std::io::{BufRead, BufReader};
 use std::process::{Child, Command, Stdio};
 use std::sync::Mutex;
+use std::time::Duration;
 
 use tauri::menu::{CheckMenuItem, CheckMenuItemBuilder, MenuBuilder, MenuItem, MenuItemBuilder, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -350,6 +351,20 @@ fn main() {
             })
             .build(app)?;
 
+            // `tako-shell.exe --self-check`: the same three steps the tray item runs, asked for
+            // from the command line. The tray icon is the only other way in, and nothing outside
+            // the app can reach a tray icon — which is why "does it really click and fill that
+            // Notepad?" waited on somebody's hand being on the mouse.
+            if wants_self_check(std::env::args()) {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || {
+                    // The ring's window is dressed a moment after setup returns; asking before
+                    // that finds no ink window and the mark would go nowhere.
+                    std::thread::sleep(Duration::from_millis(1500));
+                    hands::ask_self_check(handle);
+                });
+            }
+
             let brain = std::env::current_exe()
                 .ok()
                 .and_then(|exe| exe.parent().map(|dir| dir.join("brain").join("Tako.exe")));
@@ -432,4 +447,33 @@ fn main() {
                 stop_brain();
             }
         });
+}
+
+/// Whether this run was asked to prove the hands on its own, the way the tray's "试一下手" does.
+///
+/// Only the arguments after the exe's own path are read, so a copy of the shell living in a
+/// folder with an odd name is never mistaken for an instruction.
+fn wants_self_check(args: impl Iterator<Item = String>) -> bool {
+    args.skip(1).any(|arg| arg == "--self-check")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::wants_self_check;
+
+    fn argv(rest: &[&str]) -> std::vec::IntoIter<String> {
+        let mut all = vec!["tako-shell.exe".to_string()];
+        all.extend(rest.iter().map(|part| part.to_string()));
+        all.into_iter()
+    }
+
+    #[test]
+    fn the_self_check_flag_is_read_only_after_the_exe() {
+        assert!(!wants_self_check(argv(&[])));
+        assert!(wants_self_check(argv(&["--self-check"])));
+        // Near misses are not the flag, and argv[0] itself never counts.
+        assert!(!wants_self_check(argv(&["--self-chec"])));
+        assert!(!wants_self_check(argv(&["--self-check=1"])));
+        assert!(!wants_self_check(std::iter::once("--self-check".to_string())));
+    }
 }
