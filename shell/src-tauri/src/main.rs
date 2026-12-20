@@ -20,6 +20,7 @@ mod agent;
 mod bridge;
 mod goo;
 mod hands;
+mod hints;
 mod reach;
 mod recorder;
 mod say;

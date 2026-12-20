@@ -86,6 +86,11 @@ pub fn start(app: AppHandle) {
     // Follow thread: while stuck, keep the goo on the held window's right edge.
     let follow_app = app.clone();
     std::thread::spawn(move || follow_loop(follow_app));
+
+    // The first launch says hello and every later one stays quiet; the record is `hints.json`. Hung
+    // here rather than in the shell's setup because this is the first moment there is a body on the
+    // desktop to speak beside.
+    crate::hints::greet(app.clone());
 }
 
 /// The brain answers at this base with this token: what the body tells it about where it is stuck (`/stuck`, `/desktop`).
