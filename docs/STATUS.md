@@ -2,7 +2,7 @@
 
 > 一眼看「现在到哪了」。缝什么、按什么顺序缝在 [`ROADMAP.md`](./ROADMAP.md)；验收三档在 [`ACCEPTANCE.md`](./ACCEPTANCE.md)；流水账在 [`PROGRESS.md`](./PROGRESS.md)（**还是 Mac 时代的记录，尚未迁过来**）。
 > 本文件只回答三件事：版本是多少、每个模块真到哪一步、还差什么才算「能用」。
-> 最后核对：2026-12-21 01:32 CST。
+> 最后核对：2026-12-21 09:51 CST。
 > 0.4.x 的验收也搬回来了：托盘「试一下手」（`selfcheck.rs`）不经模型，自己找记事本、圈正文、点一下、填一行，再在气泡里报哪一步过、哪一步没过。
 
 ## 一句话
@@ -71,7 +71,7 @@
 | 拖拽中让开 follow | `f744c75` |
 | 真机观感 | 只到 12-17 的 `pkg-r19` |
 
-### 手（`hands.rs` 42,236 B + `reach.rs` 18,553 B + `ink.rs` 7,690 B + `selfcheck.rs` 8,345 B）
+### 手（`hands.rs` 42,236 B + `reach.rs` 18,553 B + `ink.rs` 7,690 B + `selfcheck.rs` 9,432 B）
 
 | 动作 | 状态 |
 |---|---|
@@ -130,3 +130,8 @@ Python sidecar 与网关在 12-17 之前已通（面板回复截图在 `pkg-r19`
 ## 验收口径
 
 **CI 绿**和**`get_file_contents` 能看到文件**必须同时满足。只信 CI 绿，会被 tarball 那类链路骗过去。任何「从外部 URL 拿文件覆盖仓库」的通道（tarball、sync-goo）都属于这一类，用之前先问：它会不会把仓库拉回去。
+
+## 12-21 补记：补丁落了，没人构建它
+
+预览包停在 12-20 15:50 那次构建上。原因不是 shell 编不过——这次改动 `check.yml` 是绿的（96 passed）。真正的原因是搬运方式：`patch/*.patch` 落地的提交带的是 `GITHUB_TOKEN`，GitHub 不会把它当成触发事件，`check.yml` 是 `patch-apply.yml` 里显式 `gh workflow run` 请出来的，而 `shell.yml` 没有这一句。于是壳的改动从补丁落地后一次都没被编成 zip，能双击的那份永远比 main 旧；真机验收拿到的要么是旧包，要么得自己在 Windows 上编。现在 `patch-apply.yml` 在补丁动了 `shell/`、`windows/`、`Sources/brain/` 时，也把 `shell.yml` 请一次。
+同一轮还补了一处：托盘「试一下手」加了单次守卫（`selfcheck.rs` 的 `BUSY`），连点两下不会开两条线程去抢同一个记事本，第二下只说「上一次还在走」。

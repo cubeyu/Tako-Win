@@ -15,6 +15,7 @@
 //! on `reach.rs`'s own terms: background `PostMessage` first, the real input path only when that is
 //! refused and the owner has left the mouse and keyboard alone.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
@@ -36,8 +37,32 @@ const LAUNCH_STEP_MS: u64 = 250;
 /// 「无标题 - 记事本」), then the executable name, which is `notepad` on every Windows.
 const KEYS: [&str; 2] = ["记事本", "notepad"];
 
+/// Whether a check is walking right now. The tray can be clicked again while the first one is still
+/// waiting out Notepad, and two threads looking for the same window to click would fight over it.
+static BUSY: AtomicBool = AtomicBool::new(false);
+
+/// Take the one slot; false when someone else holds it.
+fn begin() -> bool {
+    BUSY
+        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+        .is_ok()
+}
+
+fn end() {
+    BUSY.store(false, Ordering::Release);
+}
+
 /// Run the check once. Called from a thread of its own, never from the polling thread.
 pub(crate) fn run(app: &AppHandle, steps: &mut Steps) {
+    if !begin() {
+        return say(app, "上一次还在走，等它说完再按");
+    }
+    walk(app, steps);
+    end();
+}
+
+/// The check itself, so the slot is given back however it ends.
+fn walk(app: &AppHandle, steps: &mut Steps) {
     let win = match notepad() {
         Ok(win) => win,
         Err(line) => return say(app, &line),
@@ -196,5 +221,14 @@ mod tests {
         assert!(said.contains("前台"), "{said}");
         assert!(!said.contains("needsFront"), "{said}");
         assert_eq!(reason(&json!({ "ok": false })), "没有说为什么");
+    }
+
+    #[test]
+    fn a_second_press_while_one_walks_does_nothing() {
+        assert!(begin(), "the first press takes the slot");
+        assert!(!begin(), "a second press while it walks does not");
+        end();
+        assert!(begin(), "after it has reported, the next press goes again");
+        end();
     }
 }
