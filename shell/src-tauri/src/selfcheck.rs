@@ -114,6 +114,14 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
         &json!({ "command": "click", "window": id, "at": at, "clicks": 1 }),
         steps,
     );
+    // The window that is open is usually the owner's own document — the thing they were writing
+    // when the octopus was asked to try its hands. `clear: false` keeps it from being emptied, which
+    // is not the same as keeping it untouched: a line appended here dirties their file, and one save
+    // afterwards writes the line into it. The ring and the click cost nothing and prove two of the
+    // three steps, so they stand; the typing does not happen at all.
+    if let Some(words) = typed_before.as_deref().map(str::trim).filter(|it| !it.is_empty()) {
+        return say(app, &not_ours(words.chars().count()));
+    }
     // Long enough for the owner to read the ring and click Notepad, and not so long that a check
     // pressed by mistake leaves the bubble waiting.
     if !crate::reach::wait_front(&win, FRONT_WAIT_MS) {
@@ -195,6 +203,16 @@ fn reason(value: &Value) -> String {
         return "这一步要真键鼠，记事本得在前台".to_string();
     }
     "没有说为什么".to_string()
+}
+
+/// What the bubble says when the window already holds the owner's words.
+///
+/// A document whose text could not be read at all is not this case: `None` is "no idea", and the
+/// check goes on to fill the way it always did — `fill`'s own read-back is what reports that window.
+fn not_ours(chars: usize) -> String {
+    format!(
+        "手停在第 3 步之前：圈画了、点中了，但这个记事本里已经有 {chars} 个字，那是你自己的东西，就不往里填了——开一个空白记事本，再按一次「试一下手」"
+    )
 }
 
 /// Whether the line is in the document, by `fill`'s own read-back and, failing that, by this
@@ -285,6 +303,15 @@ mod tests {
         assert!(!line.contains("手过得去"), "{line}");
         assert!(line.contains("正文里没有"), "{line}");
     }
+    #[test]
+    fn a_document_that_already_has_words_is_not_typed_into() {
+        let line = not_ours(2576);
+        assert!(line.contains("2576"), "says how much is there: {line}");
+        assert!(line.contains("就不往里填了"), "{line}");
+        assert!(line.contains("空白记事本"), "says what to open instead: {line}");
+        assert!(!line.contains("手过得去"), "and does not call it a pass: {line}");
+    }
+
     #[test]
     fn a_landed_line_is_judged_by_fills_own_read_back() {
         // Real keys went in, `fill` read the document back and found the line. This check's own
