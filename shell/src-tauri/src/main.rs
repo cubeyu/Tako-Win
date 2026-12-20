@@ -22,6 +22,7 @@ mod goo;
 mod hands;
 mod reach;
 mod recorder;
+mod say;
 mod timeline;
 
 // The recorder's own files still speak of `crate::capture`, `crate::api` and the
@@ -215,6 +216,7 @@ fn main() {
             bridge::open_panel,
             bridge::fold_panel,
             bridge::panel_width,
+            say::say_text,
             agent::freefall_ask,
             agent::freefall_ready
         ])
@@ -272,6 +274,11 @@ fn main() {
             // its input box has to take the keyboard.
             #[cfg(target_os = "windows")]
             {
+                // The bubble belongs to the body it floats beside, so it gets the same dress: never
+                // take the keyboard, and let the page's own per-pixel alpha do the compositing.
+                if let Some(say) = app.get_webview_window("say") {
+                    no_activate(&say);
+                }
                 if let Some(goo) = app.get_webview_window("goo") {
                     no_activate(&goo);
                 }
