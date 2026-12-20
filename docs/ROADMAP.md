@@ -78,9 +78,9 @@ WASAPI 采集 → PCM16 16k 单声道 → sidecar 解码
 
 采集放 sidecar 更省事：Python 的 `sounddevice` 比 Rust 绑 WASAPI 快得多。
 
-### 3 打扮：先把颜色参数化
+### 3 打扮：颜色参数化 → `axes` 与配饰
 
-`goo-1-core.js` 里的颜色已经收成 `PALETTE` 表（6 个 token：`ink` / `gloss` / `shadow` / `eyeWhite` / `recDot` / `cover`），`window.tako.palette()` 换一个 key，下一帧就换色——页面这一侧已经完成。还缺两截：Rust 侧没有命令、配色不落盘（重启回默认色），以及 `axes` 结构与配饰；另外 `goo-4-face.js` 里还有十四个白色字面量没走 palette，换深色皮肤会露馅。两截都补上，「装扮」才从「一半」变成「能用」。
+`PALETTE` 六个 token（`ink` / `gloss` / `shadow` / `eyeWhite` / `recDot` / `cover`）+ `window.tako.palette()` + `palette_set` 命令 + `palette.json` 落盘：换一个 token，下一帧就换色，重启还在。第二样是「穿什么」：`AXES`（轴 → 允许值表）/ `DRESS`（当前值）+ `window.tako.dress()` + 第一件配饰（头顶蝴蝶结），默认 `none`，不戴时渲染与上一版逐字节相同。还缺三样：配饰落盘（`dress.json`，与 `hints.json` 同一写法）、面板里选颜色 / 选配饰的界面（现在只能从 JS 调）、更多配饰。
 
 ### 8 IME：判定只加在 `SendInput` 那条路上
 
