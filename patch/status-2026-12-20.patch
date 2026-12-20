@@ -1,0 +1,33 @@
+--- a/docs/STATUS.md
++++ b/docs/STATUS.md
+@@ -2,11 +2,11 @@
+ 
+ > 一眼看「现在到哪了」。缝什么、按什么顺序缝在 [`ROADMAP.md`](./ROADMAP.md)；验收三档在 [`ACCEPTANCE.md`](./ACCEPTANCE.md)；流水账在 [`PROGRESS.md`](./PROGRESS.md)（**还是 Mac 时代的记录，尚未迁过来**）。
+ > 本文件只回答三件事：版本是多少、每个模块真到哪一步、还差什么才算「能用」。
+-> 最后核对：2026-12-20 11:45 CST。
++> 最后核对：2026-12-20 12:38 CST。
+ 
+ ## 一句话
+ 
+-版本 **0.4.0**，手长出来了：`click` / `fill` 进了 main（`reach.rs`），先 `PostMessage`（目标不必在前台、不动真指针），不行才 `SendInput`，主人一动就让位。**对 checkout 的编译与测试已经全绿：40 passed / 0 failed（run `50515130784`，`TEST_EXIT=0 / EXIT=0`）**。但它一次真机都没跑过——按 ACCEPTANCE 的口径，这叫「一半」，不叫「能用」。语音、记录器 loop 仍是空的。
++版本 **0.4.0**，手长出来了：`click` / `fill` 进了 main（`reach.rs`），先 `PostMessage`（目标不必在前台、不动真指针），不行才 `SendInput`，主人一动就让位。**对 checkout 的编译与测试已经全绿：40 passed / 0 failed（run `50576745342`，`TEST_EXIT=0 / EXIT=0`）**。但它一次真机都没跑过——按 ACCEPTANCE 的口径，这叫「一半」，不叫「能用」。语音、记录器 loop 仍是空的。
+ 
+ ## 版本
+ 
+@@ -35,6 +35,7 @@
+ 10. **建了一条常驻的补丁通道**：`patch/*.patch` 推上去，`patch-apply.yml` 应用、提交、删 patch，然后**显式 `gh workflow run check.yml`**——`GITHUB_TOKEN` 的 push 不会被重放成触发器，不 dispatch 就没人编译它。
+ 11. **编译全绿**（run `50515130784`）：**40 passed / 0 failed**。
+ 12. **心跳第一次跑，校正了三处文档漂移**：`ACCEPTANCE.md` 写着 `point`「屏幕上不画圈」、`step` / `fill`「没有」，`STATUS.md` 跟着复述了一遍。但 main 里的代码不是这样：`hands.rs::show_marker` 一直在画圈（`UpdateLayeredWindow`），`hands.rs:545` 早已把 "click" | "fill" 分发给 `reach.rs`。三处改成「代码在、未真机」。
++13. **把「真机验收为什么不能远程代跑」查清了**：命令只有一条路进得来——brain 的 `Hands.native()` 把命令放进 `outbox`，tauri 侧长轮询 `/native/next` 取走、执行、回 `/native/result`（`hands.rs:87` 的 `serve` 就是这个循环）。`?t=` 那个 token 在进程里生成，外部脚本拿不到，所以 `click` / `fill` / 墨圈只能由一次真实对话触发，没有旁路可以替跑。顺手把 `tauri.conf.json` 的 `version` 从 `0.3.20` 对齐到 `0.4.0`，跟 `VERSION` 一致——之前这两个数一直不是一回事。
+ 
+ ## 模块到哪了
+ 
+@@ -96,6 +97,8 @@
+ 
+ 见 [`ROADMAP.md`](./ROADMAP.md)。最近的顺序是：**真机验 `click`/`fill` 与墨圈 → 气泡与新手提示**。0.4.x 已经没有任何代码欠账，剩下的只是没上过真机。
+ 
++真机验收一次跑完三件事就算过，判据只有三条：让它对记事本做「找按钮 → 点 → 填一行字」——① 墨圈落在目标上，约 900 ms 后自己消失；② 记事本里确实出现那行字，且它没有代按发送；③ 中途一动鼠标，它立刻停手并说清差哪一步。三条都中，`click` / `fill` / `point` 才从「一半」升到「能用」；中不了就照失败的那一条回去改，不靠 CI 绿抬分数。
++
+ ## 验收口径
+ 
+ **CI 绿**和**`get_file_contents` 能看到文件**必须同时满足。只信 CI 绿，会被 tarball 那类链路骗过去。任何「从外部 URL 拿文件覆盖仓库」的通道（tarball、sync-goo）都属于这一类，用之前先问：它会不会把仓库拉回去。
