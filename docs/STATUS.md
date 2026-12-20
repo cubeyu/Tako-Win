@@ -2,11 +2,11 @@
 
 > 一眼看「现在到哪了」。缝什么、按什么顺序缝在 [`ROADMAP.md`](./ROADMAP.md)；验收三档在 [`ACCEPTANCE.md`](./ACCEPTANCE.md)；流水账在 [`PROGRESS.md`](./PROGRESS.md)（**还是 Mac 时代的记录，尚未迁过来**）。
 > 本文件只回答三件事：版本是多少、每个模块真到哪一步、还差什么才算「能用」。
-> 最后核对：2026-12-20 13:40 CST。
+> 最后核对：2026-12-20 13:52 CST。
 
 ## 一句话
 
-版本 **0.4.0**，手长出来了：`click` / `fill` 进了 main（`reach.rs`），先 `PostMessage`（目标不必在前台、不动真指针），不行才 `SendInput`，主人一动就让位。**对 checkout 的编译与测试已经全绿：40 passed / 0 failed（run `50582271196`，`TEST_EXIT=0 / EXIT=0`）**。但它一次真机都没跑过——按 ACCEPTANCE 的口径，这叫「一半」，不叫「能用」。0.5 的第一小块已开工：`say` 窗口与气泡定位（`say.rs`，5 条单测）。语音、记录器 loop 仍是空的。
+版本 **0.4.0**，手长出来了：`click` / `fill` 进了 main（`reach.rs`），先 `PostMessage`（目标不必在前台、不动真指针），不行才 `SendInput`，主人一动就让位。**对 checkout 的编译与测试已经全绿：45 passed / 0 failed（run `50587239003`，`TEST_EXIT=0 / EXIT=0`）**。但它一次真机都没跑过——按 ACCEPTANCE 的口径，这叫「一半」，不叫「能用」。0.5 的第一小块已开工：`say` 窗口与气泡定位（`say.rs`，5 条单测）。语音、记录器 loop 仍是空的。
 
 ## 版本
 
@@ -36,7 +36,7 @@
 11. **编译全绿**（run `50515130784`）：**40 passed / 0 failed**。
 12. **心跳第一次跑，校正了三处文档漂移**：`ACCEPTANCE.md` 写着 `point`「屏幕上不画圈」、`step` / `fill`「没有」，`STATUS.md` 跟着复述了一遍。但 main 里的代码不是这样：`hands.rs::show_marker` 一直在画圈（`UpdateLayeredWindow`），`hands.rs:545` 早已把 `"click" | "fill"` 分发给 `reach.rs`。三处改成「代码在、未真机」。
 13. **把「真机验收为什么不能远程代跑」查清了**：命令只有一条路进得来——brain 的 `Hands.native()` 把命令放进 `outbox`，tauri 侧长轮询 `/native/next` 取走、执行、回 `/native/result`（`hands.rs:87` 的 `serve` 就是这个循环）。`?t=` 那个 token 在进程里生成，外部脚本拿不到，所以 `click` / `fill` / 墨圈只能由一次真实对话触发，没有旁路可以替跑。顺手把 `tauri.conf.json` 的 `version` 从 `0.3.20` 对齐到 `0.4.0`，跟 `VERSION` 一致——之前这两个数一直不是一回事。
-14. **0.5 开工：气泡的窗口与定位**（`say`，第三个窗口）。`tauri.conf.json` 加 `say` 窗：320×92、透明、无边框、置顶、不进任务栏、`focus:false`、`visible:false`；`main.rs` 给它套上和章鱼同一件外衣（`no_activate`：`WS_EX_NOACTIVATE | WS_EX_LAYERED`），并注册 `say_text` 命令；新增 `say.rs` 与 `assets/say.html`。有正确答案的那一半是 `place()`：默认在章鱼正上方居中，上方放不下就翻到下方，都不行就贴屏幕上沿，左右夹进当前屏幕——`Rect` 自带原点，所以第二块屏（x=1920）不会被夹回第一块。**5 条单测覆盖这四种情形 + 第二屏原点。** 到点自动收起（`HOLD_MS = 3000`，是隐藏不是淡出）；逐字浮现、新手提示去重都还没写；窗口跑起来长什么样**未真机**。
+14. **0.5 开工：气泡的窗口与定位**（`say`，第三个窗口）。`tauri.conf.json` 加 `say` 窗：320×92、透明、无边框、置顶、不进任务栏、`focus:false`、`visible:false`；`main.rs` 给它套上和章鱼同一件外衣（`no_activate`：`WS_EX_NOACTIVATE | WS_EX_LAYERED`），并注册 `say_text` 命令；新增 `say.rs` 与 `assets/say.html`。有正确答案的那一半是 `place()`：默认在章鱼正上方居中，上方放不下就翻到下方，都不行就贴屏幕上沿，左右夹进当前屏幕——`Rect` 自带原点，所以第二块屏（x=1920）不会被夹回第一块。**5 条单测覆盖这四种情形 + 第二屏原点；CI 全绿：run `50587239003`，45 passed（本轮新增 5 条）。** 到点自动收起（`HOLD_MS = 3000`，是隐藏不是淡出）；逐字浮现、新手提示去重都还没写；窗口跑起来长什么样**未真机**。
 
 ## 模块到哪了
 
