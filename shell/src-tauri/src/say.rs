@@ -4,7 +4,8 @@
 //! growing that window would move the body and drag the docking geometry along with it. This is a
 //! third window instead: frameless, transparent, always on top, out of the taskbar, never focused.
 //!
-//! `place` is the only part with a right answer, so it is the only part with tests.
+//! `place` and `hold_ms_for` are the only parts with a right answer, so they are the only parts
+//! with tests.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -17,8 +18,23 @@ const SAY_H: i32 = 92;
 /// Clear space between the body's window and the bubble.
 const GAP: i32 = 8;
 
-/// How long a sentence stays up before it fades away, unless a newer one replaces it.
-const HOLD_MS: u64 = 3000;
+/// How long a sentence stays up at the very least, unless a newer one replaces it.
+const HOLD_BASE_MS: u64 = 3000;
+
+/// Time the bubble needs to reach the end of a sentence. These two numbers are the ones
+/// `say.html` writes with (`REVEAL_MS`, `PAUSE_MS`); the card is hidden on this side, so the shell
+/// has to know how long the writing takes instead of being told.
+const REVEAL_PER_CHAR_MS: u64 = 55;
+const PAUSE_MS: u64 = 180;
+
+/// The same punctuation `say.html` takes a breath after.
+const BREAKS: &str = "，。！？；：、…—,.!?;:";
+
+/// Left over after the last character lands, so the sentence is readable rather than snatched away.
+const TAIL_MS: u64 = 1600;
+
+/// Ceiling, so a pasted paragraph does not park a card on the desktop for a minute.
+const HOLD_MAX_MS: u64 = 12_000;
 
 /// A rectangle in physical pixels, origin at the desktop's top-left — the same shape the Win32
 /// calls this crate already speaks hand back.
@@ -59,6 +75,22 @@ pub(crate) fn place(goo: Rect, size: (i32, i32), screen: Rect) -> (i32, i32) {
     y = y.clamp(screen.y, max_y);
 
     (x, y)
+}
+
+/// How long to leave the bubble up for `text`: as long as it takes to write it, plus a tail.
+///
+/// Derived rather than guessed — a fixed three seconds cuts a long line off half-written. The whole
+/// sentence is charged, including the part the card's three-line clamp will never show, because the
+/// writing does not stop there either.
+pub(crate) fn hold_ms_for(text: &str) -> u64 {
+    let mut reveal = 0;
+    for ch in text.chars() {
+        reveal += REVEAL_PER_CHAR_MS;
+        if BREAKS.contains(ch) {
+            reveal += PAUSE_MS;
+        }
+    }
+    (reveal + TAIL_MS).clamp(HOLD_BASE_MS, HOLD_MAX_MS)
 }
 
 /// Bumped on every sentence, so the timer from an older one cannot hide a newer one.
@@ -123,7 +155,7 @@ pub(crate) fn show(app: &AppHandle, text: &str, hold_ms: u64) {
 pub(crate) fn say_text(app: AppHandle, text: String) -> bool {
     let there = app.get_webview_window("say").is_some();
     if there {
-        show(&app, &text, HOLD_MS);
+        show(&app, &text, hold_ms_for(&text));
     }
     there
 }
@@ -194,5 +226,39 @@ mod tests {
         };
         let (x, _) = place(body_at(2600, 600), SIZE, second);
         assert_eq!(x, 2600 + 90 - SAY_W / 2);
+    }
+
+    #[test]
+    fn short_sentences_get_the_floor() {
+        assert_eq!(hold_ms_for(""), HOLD_BASE_MS);
+        assert_eq!(hold_ms_for("好"), HOLD_BASE_MS);
+        // Three characters write in 165 ms, well under the floor.
+        assert_eq!(hold_ms_for("我在这"), HOLD_BASE_MS);
+    }
+
+    #[test]
+    fn hold_covers_writing_time() {
+        let text = "这是一段用来测试逐字浮现速度的话。它应当按字推进，并在标点之后停半拍，然后再继续。";
+        let chars = text.chars().count() as u64;
+        let pauses = text.chars().filter(|c| BREAKS.contains(*c)).count() as u64;
+        let writing = chars * REVEAL_PER_CHAR_MS + pauses * PAUSE_MS;
+        assert_eq!(hold_ms_for(text), writing + TAIL_MS);
+        assert!(hold_ms_for(text) > writing);
+    }
+
+    #[test]
+    fn punctuation_buys_time() {
+        // Above the floor, a comma is worth a beat more than a plain character.
+        let plain = "字".repeat(60);
+        let with_pause = format!("{}，{}", "字".repeat(30), "字".repeat(29));
+        assert_eq!(with_pause.chars().count(), 60);
+        assert_eq!(hold_ms_for(&with_pause) - hold_ms_for(&plain), PAUSE_MS);
+    }
+
+    #[test]
+    fn long_sentences_stop_at_the_ceiling() {
+        assert_eq!(hold_ms_for(&"字".repeat(10_000)), HOLD_MAX_MS);
+        // The ceiling is far above anything the three-line card can show.
+        assert_eq!(hold_ms_for(&"字".repeat(70)), 70 * REVEAL_PER_CHAR_MS + TAIL_MS);
     }
 }
