@@ -1,0 +1,10 @@
+diff --git a/docs/STATUS.md b/docs/STATUS.md
+index dfe5aea..37a8c07 100644
+--- a/docs/STATUS.md
++++ b/docs/STATUS.md
+@@ -43,3 +43,5 @@
+ 16. **新手提示只说一次**（`hints.rs`，新文件）。已说过的 id 存在 app 数据目录的 `hints.json`——一个 JSON 数组，最旧在前，截到最近 64 条——不用 `localStorage`：WebView2 的数据目录被清，存储跟着一起走，同一个人就会被重新当成第一次。`say_once()` **先起气泡、再落盘**：先落盘的话，一次没显示出来的提示就永久没了；反过来最坏只是多听一遍。挂载点是 `goo::start` 的末尾，不是 shell 的 `setup`：那是第一个「桌面上已经有身体、可以贴着说话」的时刻，等 1.5 s 让章鱼先画出来，气泡才量得准位置。**7 条单测**（新 id、重复 id、两个 id 的次序、截断后最旧的可以再说、写入读回、坏文件当没说过、空数组）在本机用 cargo 跑过；**另用 stub 的 `tauri` + 真文件系统跑了 2 条端到端**：第一次说并写出 `["hello"]`，第二次一声不响；`say` 窗不在时既不说也不写。**CI 全绿：run `50597627851`，56 passed（49 + 7）。** 不过这句「第一次见面」**还没人在真机上听过**。
+ 
++17. **打扮轴第一步：颜色不再写死在绘制里**。场景一共 6 个颜色 token（`ink` / `gloss` / `shadow` / `eyeWhite` / `recDot` / `cover`），全部收进 `goo-1-core.js` 的 `PALETTE`；`goo-4-face.js` 那 14 处 `#ffffff` / `rgba(255,255,255,…)` 改成 `COVER` 与 `withAlpha(COVER, α)`——脸上那些细节是画在身体上的，身体变浅色时它们得跟着变深，这就是它单独成 token 的理由。入口是 `window.tako.palette()`：不带参数读当前颜色（返回副本，改返回值不影响真实配色），带一个子集就换（`{ ink: "#1b2430", cover: "#d8e4ef" }`）；未知 key、非字符串、空串一律忽略——一次手滑不能把章鱼画成「undefined」或者干脆画没。`withAlpha` 只吃 `#rrggbb`，别的（自带 alpha 的颜色、颜色名）原样返回，不猜。**本机验证分两半**：①把原版五个脚本和改后五个脚本放进同一个假 canvas 沙箱，跑同一串状态（12 个状态 × 3 帧，共 789 次 `fillStyle`/`strokeStyle` 赋值），两次序列**逐字节相同**——默认配色下渲染没有任何变化；②换 `ink` + `cover` 后下一帧的赋值里旧颜色消失、新颜色出现，坏输入被挡住。**CI 全绿：run `50603102628`，56 passed / `EXIT=0`**（JS 不在 cargo test 覆盖里，这部分的证据就是上面那 789 次对照）。还差的：Rust 侧没有命令去调 `palette()`，配色不落盘（重启回默认），`axes` 结构、配饰都还没建——所以这条在 ACCEPTANCE 里只能算「一半」的下半截。
++
+ ## 模块到哪了
