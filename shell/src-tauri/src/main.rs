@@ -21,6 +21,7 @@ mod bridge;
 mod goo;
 mod hands;
 mod hints;
+mod nap;
 mod reach;
 mod recorder;
 mod say;
