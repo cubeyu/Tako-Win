@@ -1,13 +1,13 @@
-commit:   014acdda365144bcd88afa35561a7f83dbaee82a
+commit:   9fbff007879280fbd44ebd2a203bd7922771b76c
 ref:      main
-run:      50582271196
-when:     2026-12-20 04:44:52 UTC
+run:      50587239003
+when:     2026-12-20 05:42:26 UTC
 rustc:    rustc 1.100.1 (20ddd0171 2026-11-25)
 cargo:    cargo 1.100.1 (3acc79c0c 2026-11-05)
 source:   the checkout, no tarball
 src/agent.rs : CEC7102690212E87591547923164B824BE55A2BC475229AD9F4FA9941EA3E6E9
 src/hands.rs : AFE8C58BCD8CC519362F432BB65CFDD5D99FA88AA3F70B076DE5C4526846AAFC
-src/main.rs : FB930EE6AF32DB6BFF6EEADA2C5DE6B8ED0F4C42E503139FA0BB6C72981F9A60
+src/main.rs : 2097E0B2421D6250DC3FD77884A8AE47830A6A6A98DFE80359FF692D644B5BD6
 src/goo.rs : 2F5BE2D85CC8ECA47CE53703E5328C720E120AA86C9A75D44ACDBA8BA9574361
 recorder/runner.rs : 2C834AA107F3C3244DA0409A4FA1151F4300C2AB7C826EE30D2E121B07E0B8EC
 recorder/capture.rs : 4E68B067265297335BA0C9D92C6F2726BA94EFFE99701E8E2558F4C085C87DFB
@@ -47,10 +47,10 @@ recorder/mod.rs : E1D12B6BE4FF70BAFBA79C99E04C3CB21DA1A7AFCE00C542D1BB60ADC8F113
    Compiling tauri-winres v0.3.7
    Compiling tao v0.38.0
    Compiling ureq v2.12.1
-   Compiling tauri-runtime v2.13.1
-   Compiling tauri-runtime-wry v2.14.0
    Compiling tauri-codegen v2.8.1
    Compiling tauri-build v2.8.1
+   Compiling tauri-runtime v2.13.1
+   Compiling tauri-runtime-wry v2.14.0
    Compiling tauri v2.13.1
    Compiling tauri-macros v2.8.1
    Compiling tako-shell v0.1.0 (D:\a\Tako-Win\Tako-Win\shell\src-tauri)
@@ -509,18 +509,18 @@ warning: method `path` is never used
     |            ^^^^
 
 warning: `tako-shell` (bin "tako-shell" test) generated 50 warnings
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 52.51s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 47.84s
      Running unittests src\main.rs (shell\src-tauri\target\x86_64-pc-windows-msvc\debug\build\tako-shell/264e90839101c4f4\out\tako_shell-264e90839101c4f4.exe)
 
-running 40 tests
-test agent::tests::mapped_states_are_page_states ... ok
+running 45 tests
 test agent::tests::exit_code_decides_the_resting_face ... ok
 test agent::tests::every_printed_line_maps_to_a_state_the_page_has ... ok
+test agent::tests::mapped_states_are_page_states ... ok
 test agent::tests::a_failed_session_leaves_a_note_behind ... ok
 test agent::tests::the_flag_is_what_hands_reads ... ok
 test agent::tests::the_request_is_background_on_one_named_app_with_yes_and_nothing_else ... ok
-test hands::tests::a_step_carries_its_pair_of_shots_and_its_index ... ok
 test hands::tests::the_task_tier_starts_on_without_the_ambient_one ... ok
+test hands::tests::a_step_carries_its_pair_of_shots_and_its_index ... ok
 test hands::tests::a_step_that_never_acted_says_the_after_half_is_missing ... ok
 test reach::tests::a_client_point_packs_y_above_x ... ok
 test reach::tests::a_virtual_axis_maps_both_ends_to_the_full_range ... ok
@@ -531,13 +531,13 @@ test recorder::api::tests::limits_are_clamped ... ok
 test recorder::capture::tests::a_zero_sized_frame_still_makes_a_valid_file ... ok
 test recorder::capture::tests::crop_keeps_the_asked_window_and_the_labels ... ok
 test recorder::capture::tests::the_bmp_header_describes_the_frame ... ok
-test recorder::api::tests::text_is_chunked_by_chars_not_bytes ... ok
 test recorder::capture::tests::the_pixels_are_written_bottom_up ... ok
-test recorder::event::tests::error_lines_never_look_like_frames ... ok
+test recorder::api::tests::text_is_chunked_by_chars_not_bytes ... ok
 test recorder::event::tests::quote_escapes_what_json_requires ... ok
+test recorder::event::tests::error_lines_never_look_like_frames ... ok
 test recorder::phash::tests::first_frame_always_counts ... ok
-test recorder::phash::tests::hex_round_trips ... ok
 test recorder::phash::tests::flat_frames_hash_the_same ... ok
+test recorder::phash::tests::hex_round_trips ... ok
 test recorder::policy::tests::blacklist_wins_over_everything_else ... ok
 test recorder::policy::tests::default_is_closed_and_paused ... ok
 test recorder::policy::tests::enabling_does_not_start_looking ... ok
@@ -548,13 +548,18 @@ test agent::tests::no_client_means_no_session ... ok
 test recorder::runner::tests::args_refuse_a_typo_instead_of_ignoring_it ... ok
 test recorder::runner::tests::privacy_off_costs_nothing_and_says_so ... ok
 test recorder::runner::tests::shot_urls_are_local_paths_not_images ... ok
-test recorder::store::tests::ring_evicts_oldest_first ... ok
 test recorder::runner::tests::a_frame_that_cannot_be_written_is_not_reported_as_evidence ... ok
+test recorder::store::tests::ring_evicts_oldest_first ... ok
 test recorder::store::tests::ring_honours_the_byte_ceiling_too ... ok
+test say::tests::does_not_hang_off_a_side ... ok
+test say::tests::flips_below_when_the_top_is_too_close ... ok
+test say::tests::respects_a_second_monitor_origin ... ok
+test say::tests::sits_centred_above_the_body ... ok
+test say::tests::stays_inside_when_neither_side_fits ... ok
 test recorder::runner::tests::a_refused_capture_becomes_capture_unavailable_with_the_reason ... ok
 test recorder::runner::tests::one_action_takes_exactly_two_frames_in_order_and_writes_both ... ok
 
-test result: ok. 40 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+test result: ok. 45 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
 
 TEST_EXIT=0
 
@@ -1171,7 +1176,7 @@ warning: method `path` is never used
     |            ^^^^
 
 warning: `tako-shell` (bin "tako-shell") generated 77 warnings
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 9.76s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 8.39s
 
 EXIT=0
 
