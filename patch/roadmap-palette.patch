@@ -1,0 +1,13 @@
+diff --git a/docs/ROADMAP.md b/docs/ROADMAP.md
+index 280838d..0c775d9 100644
+--- a/docs/ROADMAP.md
++++ b/docs/ROADMAP.md
+@@ -81,5 +81,5 @@ WASAPI 采集 → PCM16 16k 单声道 → sidecar 解码
+ ### 3 打扮：先把颜色参数化
+-
++
+-`goo-2-body.js` 现在把颜色写死在 canvas 绘制里。改成从 `window.tako.palette()` 读一组 token，`axes` 的第一个轴就是 palette。做完这一步，「装扮」就从「没有」变成「一半」。
++`goo-1-core.js` 里的颜色已经收成 `PALETTE` 表（6 个 token：`ink` / `gloss` / `shadow` / `eyeWhite` / `recDot` / `cover`），`window.tako.palette()` 换一个 key，下一帧就换色——页面这一侧已经完成。还缺两截：Rust 侧没有命令、配色不落盘（重启回默认色），以及 `axes` 结构与配饰；另外 `goo-4-face.js` 里还有十四个白色字面量没走 palette，换深色皮肤会露馅。两截都补上，「装扮」才从「一半」变成「能用」。
+-
++
+ ### 8 IME：判定只加在 `SendInput` 那条路上
