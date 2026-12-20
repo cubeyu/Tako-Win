@@ -39,10 +39,43 @@
 <body>
 <div id="bubble"><div id="line"></div></div>
 <script>
-  // The shell calls this through eval, with the sentence already escaped into a JS string literal.
-  window.takoSay = function (text) {
-    document.getElementById("line").textContent = String(text == null ? "" : text);
-  };
+  // One character at a time, so a sentence arrives the way speech does instead of appearing as a
+  // block. The shell decides when to hide the window; this only decides how fast the text fills.
+  (function () {
+    var REVEAL_MS = 55;   // per character — faster than reading, slower than a blink
+    var PAUSE_MS = 180;   // the half-beat a speaker takes after punctuation
+    var BREAK = "，。！？；：、…—,.!?;:";
+
+    var line = document.getElementById("line");
+    var timer = 0;
+    var queue = [];
+    var at = 0;
+    var shown = "";
+
+    function step() {
+      timer = 0;
+      if (at >= queue.length) return;
+      var ch = queue[at++];
+      shown += ch;
+      line.textContent = shown;
+      if (at >= queue.length) return;  // nothing left to write, so no trailing tick
+      var wait = REVEAL_MS;
+      if (BREAK.indexOf(ch) >= 0) wait += PAUSE_MS;
+      timer = setTimeout(step, wait);
+    }
+
+    // The shell calls this through eval, with the sentence already escaped into a JS string literal.
+    // A newer sentence cancels the one still arriving; it does not queue behind it.
+    window.takoSay = function (text) {
+      if (timer) clearTimeout(timer);
+      timer = 0;
+      shown = "";
+      at = 0;
+      line.textContent = "";
+      queue = Array.from(String(text == null ? "" : text));
+      if (queue.length) step();
+    };
+  })();
 </script>
 </body>
 </html>
