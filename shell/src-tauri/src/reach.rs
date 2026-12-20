@@ -202,6 +202,25 @@ fn key_input(vk: VIRTUAL_KEY, scan: u16, flags: KEYBD_EVENT_FLAGS) -> INPUT {
     }
 }
 
+/// Wait for `win` to come to the front, up to `limit_ms`. False means it never did.
+///
+/// The real keys only act on a window that is already in front, and the click that starts a check
+/// (the tray button) is exactly what takes the front away from the window being checked. A caller
+/// that has already said what it is about to do can wait here, instead of failing on the thing the
+/// owner was going to do next anyway. This waits; it never takes the foreground itself.
+pub(crate) fn wait_front(win: &Win, limit_ms: u64) -> bool {
+    let start = Instant::now();
+    loop {
+        if is_front(win) {
+            return true;
+        }
+        if start.elapsed() >= Duration::from_millis(limit_ms) {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(POLL_MS));
+    }
+}
+
 fn is_front(win: &Win) -> bool {
     unsafe { GetForegroundWindow() }.0 == win.hwnd.0
         && unsafe { IsWindowVisible(win.hwnd) }.0 != 0

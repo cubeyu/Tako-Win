@@ -33,6 +33,13 @@ const LAUNCH_WAIT_MS: u64 = 4000;
 /// Between looks while that Notepad comes up.
 const LAUNCH_STEP_MS: u64 = 250;
 
+/// How long the check waits for the owner to put Notepad back in front before the fill step.
+///
+/// The press that starts the check is what takes the front away from Notepad, and the fill's
+/// real-key route only acts on a window that is already in front. Waiting here is the difference
+/// between failing on the button press and failing on the hands.
+const FRONT_WAIT_MS: u64 = 6000;
+
 /// Which window counts as Notepad, in the order tried: the title first (a Chinese Windows calls it
 /// 「无标题 - 记事本」), then the executable name, which is `notepad` on every Windows.
 const KEYS: [&str; 2] = ["记事本", "notepad"];
@@ -107,6 +114,14 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
         &json!({ "command": "click", "window": id, "at": at, "clicks": 1 }),
         steps,
     );
+    // Long enough for the owner to read the ring and click Notepad, and not so long that a check
+    // pressed by mistake leaves the bubble waiting.
+    if !crate::reach::wait_front(&win, FRONT_WAIT_MS) {
+        return say(
+            app,
+            "手卡在第 3 步：圈画了、点中了，但这几秒里记事本没到前台（真键鼠只对已在前台的窗口动手）。点一下记事本，再按一次「试一下手」",
+        );
+    }
     let fill = crate::reach::run(
         "fill",
         &json!({ "command": "fill", "window": id, "at": at, "value": LINE, "clear": false }),
