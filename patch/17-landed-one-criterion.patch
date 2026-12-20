@@ -1,0 +1,107 @@
+diff --git a/shell/src-tauri/src/selfcheck.rs b/shell/src-tauri/src/selfcheck.rs
+index a78cd75..acdebef 100644
+--- a/shell/src-tauri/src/selfcheck.rs
++++ b/shell/src-tauri/src/selfcheck.rs
+@@ -129,10 +129,7 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
+     );
+-    // Whether the sentence is in the document now. `fill` can only say it delivered the
+-    // characters — on Win11's Notepad that delivery is accepted by the frame and dropped, and the
+-    // document is untouched — so the check reads the text back instead of believing the answer.
++    // Whether the sentence is in the document now. `fill` reads the document back itself and puts
++    // that answer in `verified`; believing a bare `ok` is what let a dropped fill stay green for
++    // months, and reading it a second time here is what lets the two answers disagree.
+     let typed_after = document_text(&win);
+-    let landed = match (&typed_before, &typed_after) {
+-        (Some(before), Some(after)) => after.len() > before.len(),
+-        _ => false,
+-    };
++    let landed = landed(&fill, &typed_before, &typed_after);
+     say(app, &verdict(ringed, &click, &fill, landed));
+@@ -202,2 +199,21 @@ fn reason(value: &Value) -> String {
++/// Whether the line is in the document, by `fill`'s own read-back and, failing that, by this
++/// check's.
++///
++/// Two criteria used to live here: `fill` counted characters and said `verified`, and this check
++/// compared byte lengths and said nothing. On a window whose text one of the two reads returns
++/// empty they could disagree — the hands reporting a landed line, the bubble reporting a window
++/// that dropped it — and the bubble is the one the owner reads. One read, one answer: `fill` typed
++/// the words, so its read-back is the verdict, and this check only reads for itself when `fill`
++/// could not read at all (`verified` absent).
++fn landed(fill: &Value, before: &Option<String>, after: &Option<String>) -> bool {
++    if let Some(verified) = fill.get("verified").and_then(|v| v.as_bool()) {
++        return verified;
++    }
++    match (before, after) {
++        (Some(before), Some(after)) => after.chars().count() > before.chars().count(),
++        _ => false,
++    }
++}
++
+ /// What the bubble says. Wording is a function so it can be tested instead of watched.
+ ///
+ /// `landed` is the read-back: the words were found in the document afterwards. A `fill` that
+ /// reports `ok` while the document did not grow is the failure this check exists to catch — the
+ /// characters were delivered to a frame that dropped them, and calling that a working hand is how
+ /// a broken fill stays "green" for months.
+@@ -219,3 +237,14 @@ fn verdict(ringed: bool, click: &Value, fill: &Value, landed: bool) -> String {
+     }
+     if !landed {
+-        return "手卡在第 3 步：圈画了、点中了，字投递出去但正文里没有（这个窗口不吃后台投递）".to_string();
++        // `fill` knows which route it took — a dropped `WM_CHAR`, or real keys the window did not
++        // take — and says so in `note`. Repeating that beats guessing "it dropped the post" about a
++        // fill that was never posted.
++        return match fill.get("note").and_then(|v| v.as_str()) {
++            Some(note) => format!("手卡在第 3 步：圈画了、点中了，字没进去（{}）", note),
++            None => {
++                "手卡在第 3 步：圈画了、点中了，字投递出去但正文里没有（这个窗口不吃后台投递）"
++                    .to_string()
++            }
++        };
+     }
+     let chars = fill.get("chars").and_then(|v| v.as_u64()).unwrap_or(0);
+     if fill.get("stoppedBy").and_then(|v| v.as_str()) == Some("user") {
+@@ -260,0 +290,35 @@ mod tests {
++    #[test]
++    fn a_landed_line_is_judged_by_fills_own_read_back() {
++        // Real keys went in, `fill` read the document back and found the line. This check's own
++        // read came back empty — believing that instead is how a working fill gets called broken.
++        let fill = json!({ "ok": true, "method": "sendInput", "chars": 16, "verified": true });
++        let landed = landed(&fill, &Some("旧的正文".to_string()), &None);
++        assert!(landed, "fill read it back itself");
++        let line = verdict(true, &json!({ "ok": true }), &fill, landed);
++        assert!(line.starts_with("手过得去："), "{line}");
++    }
++
++    #[test]
++    fn a_real_typing_the_window_refused_is_reported_in_fills_words() {
++        let note = "真键鼠打完了，正文和打之前一样——这个窗口没吃进去";
++        let fill = json!({
++            "ok": true,
++            "method": "sendInput",
++            "chars": 16,
++            "verified": false,
++            "note": note,
++        });
++        let landed = landed(&fill, &Some("旧的正文".to_string()), &Some("旧的正文".to_string()));
++        assert!(!landed);
++        let line = verdict(true, &json!({ "ok": true }), &fill, landed);
++        assert!(line.contains("第 3 步"), "{line}");
++        assert!(line.contains("没吃进去"), "fill's own words: {line}");
++        assert!(
++            !line.contains("不吃后台投递"),
++            "nothing was posted, so the drop is not the post's: {line}"
++        );
++    }
++
++    #[test]
++    fn a_fill_that_could_not_read_back_falls_back_to_this_checks_read() {
++        let fill = json!({ "ok": true, "method": "sendInput", "chars": 16 });
++        let before = Some("旧的正文".to_string());
++        assert!(landed(&fill, &before, &Some("旧的正文Tako 到 Windows 了".to_string())));
++        assert!(!landed(&fill, &before, &before));
++        assert!(!landed(&fill, &before, &None));
++    }
++
+     #[test]
+     fn each_failed_step_names_itself_and_carries_the_reason() {
+#
