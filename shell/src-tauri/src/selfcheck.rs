@@ -1,0 +1,200 @@
+//! One press from the tray, and the hands answer for themselves.
+//!
+//! 0.4.x asks for three things on a real desktop: a ring on the right spot, a click that lands, a
+//! line that reaches the field. Until now the only way to ask was to say something and let the model
+//! decide to use the hands — so a missing provider, a bad key or a model that would rather explain
+//! itself held the whole check hostage. None of that is a property of the hands.
+//!
+//! This asks the same three questions with nothing between the question and the hands: find Notepad,
+//! ring its own text area, click it, fill one line, and say in the bubble which of the three worked.
+//! It goes through `reach::run` and `ink::show`, the same two the brain's commands go through — a
+//! check on a private path would prove nothing about the path that matters.
+//!
+//! What it will not do: clear what the window already holds (`clear: false`, so an unsaved Notepad is
+//! never emptied), press any send key, or take the foreground by itself. The pointer is only touched
+//! on `reach.rs`'s own terms: background `PostMessage` first, the real input path only when that is
+//! refused and the owner has left the mouse and keyboard alone.
+
+use std::time::{Duration, Instant};
+
+use serde_json::{json, Value};
+use tauri::AppHandle;
+
+use crate::hands::{locate_document, resolve, Steps, Win};
+use crate::ink;
+
+/// The line the check types: short, harmless, and unmistakable in the window afterwards.
+pub(crate) const LINE: &str = "Tako 到 Windows 了";
+
+/// How long to wait for a Notepad this check started itself.
+const LAUNCH_WAIT_MS: u64 = 4000;
+
+/// Between looks while that Notepad comes up.
+const LAUNCH_STEP_MS: u64 = 250;
+
+/// Which window counts as Notepad, in the order tried: the title first (a Chinese Windows calls it
+/// 「无标题 - 记事本」), then the executable name, which is `notepad` on every Windows.
+const KEYS: [&str; 2] = ["记事本", "notepad"];
+
+/// Run the check once. Called from a thread of its own, never from the polling thread.
+pub(crate) fn run(app: &AppHandle, steps: &mut Steps) {
+    let win = match notepad() {
+        Ok(win) => win,
+        Err(line) => return say(app, &line),
+    };
+    let area = match locate_document(&win) {
+        Ok(rect) => rect,
+        Err(error) => return say(app, &format!("手这次没出去：{}", reason(&error))),
+    };
+
+    // The ring goes up first: the click below is the one it marked, not a second guess at the same
+    // rect. `ink::show` answers false when there is no window to draw in, and that is the answer the
+    // bubble repeats rather than a mark nobody can see.
+    let ringed = ink::show(ink::Rect {
+        x: area.left,
+        y: area.top,
+        w: area.right - area.left,
+        h: area.bottom - area.top,
+    });
+
+    // Window coordinates, the way `reach` reads `at`: the same rect that was rung.
+    let at = [
+        area.left - win.rect.left,
+        area.top - win.rect.top,
+        area.right - area.left,
+        area.bottom - area.top,
+    ];
+    let id = win.id().to_string();
+    let click = crate::reach::run(
+        "click",
+        &json!({ "command": "click", "window": id, "at": at, "clicks": 1 }),
+        steps,
+    );
+    let fill = crate::reach::run(
+        "fill",
+        &json!({ "command": "fill", "window": id, "at": at, "value": LINE, "clear": false }),
+        steps,
+    );
+    say(app, &verdict(ringed, &click, &fill));
+}
+
+/// Notepad, running or started here.
+///
+/// A window the owner already has comes first: 0.4.x is about the hands working on the desktop as it
+/// is, not on a stage built for the occasion. Only when none is open is one started, and starting
+/// Notepad writes nothing to disk.
+fn notepad() -> Result<Win, String> {
+    if let Some(win) = find_notepad() {
+        return Ok(win);
+    }
+    let _ = std::process::Command::new("notepad.exe").spawn();
+    let began = Instant::now();
+    while began.elapsed() < Duration::from_millis(LAUNCH_WAIT_MS) {
+        std::thread::sleep(Duration::from_millis(LAUNCH_STEP_MS));
+        if let Some(win) = find_notepad() {
+            return Ok(win);
+        }
+    }
+    Err("手这次没出去：没找到记事本，自己开一个也没等它出来".to_string())
+}
+
+fn find_notepad() -> Option<Win> {
+    KEYS.iter().find_map(|key| resolve(&json!({ "window": key })).ok())
+}
+
+/// Put one sentence in the bubble, from the main thread: this runs on a thread of its own and the
+/// bubble is a window.
+fn say(app: &AppHandle, text: &str) {
+    eprintln!("Tako self-check: {text}");
+    let handle = app.clone();
+    let line = text.to_string();
+    let _ = app.run_on_main_thread(move || {
+        let hold = crate::say::hold_ms_for(&line);
+        crate::say::show(&handle, &line, hold);
+    });
+}
+
+/// Whether a `reach` answer says the step happened.
+fn ok(value: &Value) -> bool {
+    value.get("ok").and_then(|v| v.as_bool()) == Some(true)
+}
+
+/// The one thing to tell the owner about an answer that failed.
+fn reason(value: &Value) -> String {
+    if let Some(error) = value.get("error").and_then(|v| v.as_str()) {
+        return error.to_string();
+    }
+    if value.get("needsFront").and_then(|v| v.as_bool()) == Some(true) {
+        return "这一步要真键鼠，记事本得在前台".to_string();
+    }
+    "没有说为什么".to_string()
+}
+
+/// What the bubble says. Wording is a function so it can be tested instead of watched.
+fn verdict(ringed: bool, click: &Value, fill: &Value) -> String {
+    if !ringed {
+        return "手卡在第 1 步：位置找到了，圈没画出来".to_string();
+    }
+    if !ok(click) {
+        return format!("手卡在第 2 步：圈画出来了，点没落下去（{}）", reason(click));
+    }
+    if !ok(fill) {
+        return format!("手卡在第 3 步：圈画了、点中了，字没进去（{}）", reason(fill));
+    }
+    let chars = fill.get("chars").and_then(|v| v.as_u64()).unwrap_or(0);
+    if fill.get("stoppedBy").and_then(|v| v.as_str()) == Some("user") {
+        return format!("手过得去：圈画了、点中了，{} 个字填进去后你接手了", chars);
+    }
+    format!("手过得去：圈画了、点中了、{} 个字填进去了。记事本里该多一行“{}”", chars, LINE)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_finished_check_names_all_three_and_the_line_it_wrote() {
+        let click = json!({ "ok": true, "method": "postMessage" });
+        let fill = json!({ "ok": true, "chars": 9, "stoppedBy": null });
+        let line = verdict(true, &click, &fill);
+        assert!(line.starts_with("手过得去："), "{line}");
+        assert!(line.contains("圈画了"), "{line}");
+        assert!(line.contains("9 个字"), "{line}");
+        assert!(line.contains(LINE), "the owner is told what to look for: {line}");
+    }
+
+    #[test]
+    fn a_check_the_owner_took_over_says_so_instead_of_claiming_success() {
+        let click = json!({ "ok": true });
+        let fill = json!({ "ok": true, "chars": 4, "stoppedBy": "user" });
+        let line = verdict(true, &click, &fill);
+        assert!(line.contains("你接手了"), "{line}");
+        assert!(line.contains("4 个字"), "{line}");
+    }
+
+    #[test]
+    fn each_failed_step_names_itself_and_carries_the_reason() {
+        let good = json!({ "ok": true });
+        let no_ring = verdict(false, &good, &good);
+        assert!(no_ring.contains("第 1 步"), "{no_ring}");
+        assert!(!no_ring.contains("手过得去"), "{no_ring}");
+
+        let refused = json!({ "ok": false, "error": "没找到窗口“记事本”" });
+        let no_click = verdict(true, &refused, &good);
+        assert!(no_click.contains("第 2 步"), "{no_click}");
+        assert!(no_click.contains("没找到窗口"), "{no_click}");
+
+        let no_fill = verdict(true, &good, &refused);
+        assert!(no_fill.contains("第 3 步"), "{no_fill}");
+        assert!(no_fill.contains("没找到窗口"), "{no_fill}");
+    }
+
+    #[test]
+    fn a_needs_front_answer_is_explained_without_the_key_name() {
+        let blocked = json!({ "ok": false, "needsFront": true, "why": "not_front" });
+        let said = reason(&blocked);
+        assert!(said.contains("前台"), "{said}");
+        assert!(!said.contains("needsFront"), "{said}");
+        assert_eq!(reason(&json!({ "ok": false })), "没有说为什么");
+    }
+}
