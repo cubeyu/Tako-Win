@@ -18,6 +18,7 @@ use tauri::{AppHandle, Manager, RunEvent, Url};
 
 mod agent;
 mod bridge;
+mod dress;
 mod goo;
 mod hands;
 mod hints;
@@ -220,6 +221,7 @@ fn main() {
             bridge::fold_panel,
             bridge::panel_width,
             palette::palette_set,
+            dress::dress_set,
             say::say_text,
             agent::freefall_ask,
             agent::freefall_ready
@@ -236,10 +238,13 @@ fn main() {
                     let _ = webview.eval("setFloating(true); setOpen(true);");
                 }
                 // The body's page is up and its own scripts have run: put back the skin chosen
-                // last time. Told any earlier, the first frame would paint in the default colours
-                // and then jump.
+                // last time, then the outfit. Told any earlier, the first frame would paint bare
+                // and in the default colours, then jump.
                 ("goo", PageLoadEvent::Finished) => {
                     if let Some(text) = palette::restore(webview.app_handle()) {
+                        let _ = webview.eval(&text);
+                    }
+                    if let Some(text) = dress::restore(webview.app_handle()) {
                         let _ = webview.eval(&text);
                     }
                 }
