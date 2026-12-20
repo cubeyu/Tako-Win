@@ -2,11 +2,11 @@
 
 > 一眼看「现在到哪了」。缝什么、按什么顺序缝在 [`ROADMAP.md`](./ROADMAP.md)；验收三档在 [`ACCEPTANCE.md`](./ACCEPTANCE.md)；流水账在 [`PROGRESS.md`](./PROGRESS.md)（**还是 Mac 时代的记录，尚未迁过来**）。
 > 本文件只回答三件事：版本是多少、每个模块真到哪一步、还差什么才算「能用」。
-> 最后核对：2026-12-20 15:47 CST。
+> 最后核对：2026-12-20 16:43 CST。
 
 ## 一句话
 
-版本 **0.4.0**，手长出来了：`click` / `fill` 进了 main（`reach.rs`），先 `PostMessage`（目标不必在前台、不动真指针），不行才 `SendInput`，主人一动就让位。**对 checkout 的编译与测试已经全绿：56 passed / 0 failed（run `50597627851`，`TEST_EXIT=0 / EXIT=0`）**。但它一次真机都没跑过——按 ACCEPTANCE 的口径，这叫「一半」，不叫「能用」。0.5 的两条已落地：`say` 窗口与气泡定位（`say.rs::place`）、逐字浮现与停留时长（`say.html` + `say.rs::hold_ms_for`），以及新手提示只出现一次（`hints.rs` + `hints.json`）。语音、记录器 loop 仍是空的。
+版本 **0.4.0**，手长出来了：`click` / `fill` 进了 main（`reach.rs`），先 `PostMessage`（目标不必在前台、不动真指针），不行才 `SendInput`，主人一动就让位。**对 checkout 的编译与测试已经全绿：56 passed / 0 failed（run `50603102628`，`TEST_EXIT=0 / EXIT=0`）**。但它一次真机都没跑过——按 ACCEPTANCE 的口径，这叫「一半」，不叫「能用」。0.5 的两条已落地：`say` 窗口与气泡定位（`say.rs::place`）、逐字浮现与停留时长（`say.html` + `say.rs::hold_ms_for`），以及新手提示只出现一次（`hints.rs` + `hints.json`）。0.5.x 第一条也开了头：场景里的颜色都收进 `goo-1-core.js` 的 `PALETTE`，`window.tako.palette()` 换一个 token，下一帧就换色。语音、记录器 loop 仍是空的。
 
 ## 版本
 
