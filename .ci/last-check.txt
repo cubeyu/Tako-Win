@@ -1,7 +1,7 @@
-commit:   03d171e1a0373e2f05afa111c41c0214ade654e7
+commit:   ad6f4f391961d6110f8f75b51b28e2650647f095
 ref:      main
-run:      50854389599
-when:     2026-12-21 17:09:51 UTC
+run:      50861256152
+when:     2026-12-21 17:45:39 UTC
 rustc:    rustc 1.100.1 (20ddd0171 2026-11-25)
 cargo:    cargo 1.100.1 (3acc79c0c 2026-11-05)
 source:   the checkout, no tarball
@@ -27,7 +27,7 @@ src/recorder/runner.rs : D850DA2DA0A4C9407217F017E073755EC532D82E56C32DAE909C1D4
 src/recorder/store.rs : E7F7CF5C10B116FD0F0D9A3BED323DA6E0BA2E9750CB53F7F65240265D69A634
 src/recorder/text.rs : FF414CC1A2058E6D9FA8B07E10392D1E8A62F1DCB99AD314C29895655905BFE3
 src/recorder/win_capture.rs : 5D4823A6674347B30BD6CA0D992ADE2BCCE68C4243C7D2D6823DE4FB3BC5D0EF
-src/say.rs : 79786024017C1C02EA5C6BE11E12600811D9F72495A13FDA6F9D083253579B6B
+src/say.rs : A4E673BAEA8E203CFF1F8F96BA904DAD89B59A88E3B3A9E37CBF0B395C8B0548
 src/selfcheck.rs : 28622B7E51AE0315736F4114687340D7027F2A671771CF9EDC68AA84886C5DF4
 src/timeline.rs : 7AA0980F3BA86F6D051C0DC8431153BB57FBD3B3DFD9CCD6B5C7820375F82999
 
@@ -50,28 +50,28 @@ src/timeline.rs : 7AA0980F3BA86F6D051C0DC8431153BB57FBD3B3DFD9CCD6B5C7820375F829
    Compiling icu_normalizer v2.4.0
    Compiling parking_lot v0.12.5
    Compiling idna_adapter v1.2.2
-   Compiling cssparser v0.38.0
+   Compiling idna v1.1.0
    Compiling string_cache v0.11.0
    Compiling web_atoms v0.3.0
-   Compiling idna v1.1.0
    Compiling url v2.5.9
    Compiling markup5ever v0.40.0
+   Compiling cssparser v0.38.0
    Compiling html5ever v0.40.1
-   Compiling selectors v0.41.0
    Compiling urlpattern v0.6.0
-   Compiling dom_query v0.30.1
+   Compiling selectors v0.41.0
    Compiling schemars v0.8.22
-   Compiling tauri-utils v2.11.1
+   Compiling dom_query v0.30.1
    Compiling vswhom-sys v0.1.3
    Compiling vswhom v0.1.0
+   Compiling tauri-utils v2.11.1
    Compiling embed-resource v3.0.12
    Compiling tauri-winres v0.3.7
    Compiling tao v0.38.0
    Compiling tokio v1.55.0
    Compiling ureq v2.12.1
    Compiling tauri-runtime v2.13.1
-   Compiling tauri-codegen v2.8.1
    Compiling tauri-build v2.8.1
+   Compiling tauri-codegen v2.8.1
    Compiling tauri-runtime-wry v2.14.0
    Compiling tauri v2.13.1
    Compiling tauri-macros v2.8.1
@@ -531,38 +531,38 @@ warning: method `path` is never used
     |            ^^^^
 
 warning: `tako-shell` (bin "tako-shell" test) generated 50 warnings
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 09s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 14s
      Running unittests src\main.rs (shell\src-tauri\target\x86_64-pc-windows-msvc\debug\build\tako-shell/c3deb7a7c6003072\out\tako_shell-c3deb7a7c6003072.exe)
 
-running 130 tests
-test agent::tests::exit_code_decides_the_resting_face ... ok
-test agent::tests::a_failed_session_leaves_a_note_behind ... ok
+running 133 tests
 test agent::tests::mapped_states_are_page_states ... ok
+test agent::tests::a_failed_session_leaves_a_note_behind ... ok
+test agent::tests::exit_code_decides_the_resting_face ... ok
 test agent::tests::every_printed_line_maps_to_a_state_the_page_has ... ok
 test agent::tests::the_flag_is_what_hands_reads ... ok
 test agent::tests::the_request_is_background_on_one_named_app_with_yes_and_nothing_else ... ok
 test dress::tests::a_listed_value_is_kept ... ok
-test dress::tests::a_damaged_file_reads_as_nothing_worn ... ok
 test dress::tests::a_patch_leaves_the_axes_it_does_not_name_alone ... ok
+test dress::tests::a_damaged_file_reads_as_nothing_worn ... ok
 test dress::tests::a_value_the_page_would_refuse_is_dropped ... ok
 test dress::tests::an_empty_outfit_says_nothing_to_the_page ... ok
 test dress::tests::an_empty_outfit_is_still_a_json_object ... ok
 test dress::tests::an_unknown_axis_is_dropped ... ok
 test dress::tests::the_script_names_the_axis_and_what_is_on_it ... ok
 test dress::tests::what_is_written_is_what_is_read ... ok
-test hands::tests::a_step_that_never_acted_says_the_after_half_is_missing ... ok
 test hands::tests::a_step_carries_its_pair_of_shots_and_its_index ... ok
+test hands::tests::a_step_that_never_acted_says_the_after_half_is_missing ... ok
 test hands::tests::the_document_is_the_biggest_thing_to_type_in ... ok
 test hands::tests::the_task_tier_starts_on_without_the_ambient_one ... ok
-test hints::tests::a_new_id_is_remembered ... ok
 test hints::tests::a_damaged_file_reads_as_nothing_said ... ok
+test hints::tests::a_new_id_is_remembered ... ok
+test agent::tests::no_client_means_no_session ... ok
 test hints::tests::a_second_id_does_not_displace_the_first ... ok
 test hints::tests::an_empty_record_is_still_a_json_array ... ok
-test agent::tests::no_client_means_no_session ... ok
 test hints::tests::each_answer_names_itself_the_hint_and_the_file ... ok
+test hints::tests::old_ids_fall_off_the_front ... ok
 test dress::tests::an_outfit_survives_the_file ... ok
 test hints::tests::the_same_id_is_not_said_twice ... ok
-test hints::tests::old_ids_fall_off_the_front ... ok
 test hints::tests::what_is_written_is_what_is_read ... ok
 test ink::tests::a_caret_gets_no_ring ... ok
 test ink::tests::a_finished_mark_leaves_nothing_to_repaint ... ok
@@ -595,8 +595,8 @@ test nap::tests::touch_while_awake_is_quiet ... ok
 test palette::tests::a_damaged_file_reads_as_no_colours ... ok
 test palette::tests::a_known_colour_is_kept ... ok
 test palette::tests::a_patch_leaves_the_other_tokens_alone ... ok
-test palette::tests::a_value_that_is_not_a_colour_is_dropped ... ok
 test palette::tests::an_empty_skin_is_still_a_json_object ... ok
+test palette::tests::a_value_that_is_not_a_colour_is_dropped ... ok
 test palette::tests::an_empty_skin_says_nothing_to_the_page ... ok
 test palette::tests::an_unknown_token_is_dropped ... ok
 test palette::tests::the_script_names_every_chosen_token ... ok
@@ -617,14 +617,14 @@ test recorder::capture::tests::a_zero_sized_frame_still_makes_a_valid_file ... o
 test recorder::capture::tests::crop_keeps_the_asked_window_and_the_labels ... ok
 test recorder::capture::tests::the_bmp_header_describes_the_frame ... ok
 test recorder::capture::tests::the_pixels_are_written_bottom_up ... ok
-test recorder::api::tests::text_is_chunked_by_chars_not_bytes ... ok
 test recorder::event::tests::error_lines_never_look_like_frames ... ok
+test recorder::api::tests::text_is_chunked_by_chars_not_bytes ... ok
 test recorder::event::tests::quote_escapes_what_json_requires ... ok
 test recorder::phash::tests::first_frame_always_counts ... ok
-test recorder::phash::tests::hex_round_trips ... ok
 test recorder::phash::tests::flat_frames_hash_the_same ... ok
-test recorder::policy::tests::blacklist_wins_over_everything_else ... ok
+test recorder::phash::tests::hex_round_trips ... ok
 test recorder::policy::tests::default_is_closed_and_paused ... ok
+test recorder::policy::tests::blacklist_wins_over_everything_else ... ok
 test recorder::policy::tests::enabling_does_not_start_looking ... ok
 test recorder::policy::tests::pausing_survives_being_turned_on_again ... ok
 test recorder::runner::tests::a_blacklisted_window_is_not_looked_at ... ok
@@ -643,9 +643,12 @@ test say::tests::respects_a_second_monitor_origin ... ok
 test say::tests::short_sentences_get_the_floor ... ok
 test say::tests::sits_centred_above_the_body ... ok
 test say::tests::stays_inside_when_neither_side_fits ... ok
+test say::tests::the_logged_writing_time_is_what_the_hold_was_built_from ... ok
+test say::tests::the_page_takes_its_breath_after_the_same_characters ... ok
+test say::tests::long_sentences_stop_at_the_ceiling ... ok
+test say::tests::the_page_writes_at_the_speed_the_shell_waits_for ... ok
 test selfcheck::tests::a_blank_notepad_wins_over_the_one_holding_the_owners_words ... ok
 test selfcheck::tests::a_body_is_printed_by_code_point_so_one_extra_character_can_be_named ... ok
-test say::tests::long_sentences_stop_at_the_ceiling ... ok
 test selfcheck::tests::a_check_the_owner_took_over_says_so_instead_of_claiming_success ... ok
 test selfcheck::tests::a_document_holding_nothing_but_our_own_line_is_ours ... ok
 test selfcheck::tests::a_document_that_already_has_words_is_not_typed_into ... ok
@@ -666,7 +669,7 @@ test tests::the_self_check_flag_is_read_only_after_the_exe ... ok
 test recorder::runner::tests::a_refused_capture_becomes_capture_unavailable_with_the_reason ... ok
 test recorder::runner::tests::one_action_takes_exactly_two_frames_in_order_and_writes_both ... ok
 
-test result: ok. 130 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+test result: ok. 133 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
 
 TEST_EXIT=0
 
@@ -1293,8 +1296,14 @@ warning: method `path` is never used
 141 |     pub fn path(&self) -> &Path {
     |            ^^^^
 
-warning: `tako-shell` (bin "tako-shell") generated 78 warnings
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.07s
+warning: constant `PAGE` is never used
+  --> src\say.rs:41:7
+   |
+41 | const PAGE: &str = include_str!("../assets/say.html");
+   |       ^^^^
+
+warning: `tako-shell` (bin "tako-shell") generated 79 warnings
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.79s
 
 EXIT=0
 
