@@ -24,6 +24,11 @@ const STROKE: f32 = 2.5;
 /// disappears by itself, so this number is part of the promise.
 pub(crate) const HOLD_MS: u64 = 900;
 
+/// How long past the requested hold a queued paint is still waited for. The window is asked for on
+/// the UI thread, and during `point` that thread has other work; this is the grace for that queue,
+/// not for a window that will never paint.
+const SHOW_WAIT_MS: u64 = 400;
+
 /// A rectangle in physical pixels, origin at the desktop's top-left — the shape the Win32 calls in
 /// `hands.rs` hand back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,11 +80,16 @@ static LAST: Mutex<Option<Ring>> = Mutex::new(None);
 /// "there" without a screenshot.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Shot {
+    /// Which mark this answer belongs to. Without it a shot cannot be told apart from the previous
+    /// mark's, and a hold would start counting from a ring nobody asked for any more.
+    pub serial: u64,
     pub visible: bool,
     pub x: i32,
     pub y: i32,
     pub w: i32,
     pub h: i32,
+    /// When the window answered. This is the instant the hold counts from.
+    pub at: Instant,
 }
 
 static SHOWN: Mutex<Option<Shot>> = Mutex::new(None);
@@ -91,6 +101,10 @@ static SHOWN: Mutex<Option<Shot>> = Mutex::new(None);
 pub(crate) struct Gone {
     pub visible: bool,
     pub after_ms: u64,
+    /// How long the ring was on screen, when its paint was read back at all. `after_ms` counts from
+    /// the request and this counts from the window; the difference is however long the UI thread
+    /// took to get to the paint, which is exactly the part a request-time number would hide.
+    pub held_ms: Option<u64>,
 }
 
 static GONE: Mutex<Option<Gone>> = Mutex::new(None);
@@ -141,6 +155,27 @@ impl Marks {
             self.until = None;
         }
     }
+
+    /// Whether this mark is still open: it owns the window and nobody has ended it. A paint queued
+    /// before the mark finished must not show the window again, because no timer would be left to
+    /// take that ring down — the same stuck ring `repaint` was fixed against, reached another way.
+    fn is_open(&self, serial: u64) -> bool {
+        serial == self.serial && self.until.is_some()
+    }
+
+    /// Which mark owns the window now. Reads 0 before the first one, which no paint can match.
+    fn newest(&self) -> u64 {
+        self.serial
+    }
+
+    /// The ring for `serial` is on screen as of `at`: the hold counts from there, not from the
+    /// request. `paint` is queued, so a busy UI thread would otherwise spend part of the 900 ms
+    /// before the ring existed, and the mark would arrive already half gone.
+    fn up_since(&mut self, serial: u64, at: Instant) {
+        if self.is_newest(serial) {
+            self.until = Some(at + Duration::from_millis(HOLD_MS));
+        }
+    }
 }
 
 static MARKS: Mutex<Marks> = Mutex::new(Marks::new());
@@ -184,7 +219,10 @@ pub(crate) fn show(screen: Rect) -> bool {
 
     let up = app.clone();
     let painter = up.clone();
-    if up.run_on_main_thread(move || paint(&painter, ring)).is_err() {
+    if up
+        .run_on_main_thread(move || paint(&painter, ring, serial, true))
+        .is_err()
+    {
         return false;
     }
 
@@ -193,14 +231,64 @@ pub(crate) fn show(screen: Rect) -> bool {
     let down = app.clone();
     std::thread::spawn(move || {
         let began = Instant::now();
-        std::thread::sleep(Duration::from_millis(HOLD_MS));
-        // How long it really stayed, not the number it was asked for: a sleep overshoots, and the
-        // sentence about this mark should quote the window, not the request.
+        // The hold starts when the ring lands, not when it was asked for. The paint is queued onto
+        // the UI thread, and during this very check that thread is busy: a timer counted from the
+        // request would take down a ring the owner had barely been given.
+        let up_at = wait_for_shot(serial, began);
+        std::thread::sleep(rest_of_hold(up_at, Instant::now()));
         let after_ms = began.elapsed().as_millis() as u64;
+        let held = held_for(serial, began);
         let hider = down.clone();
-        let _ = down.run_on_main_thread(move || hide(&hider, serial, after_ms));
+        let _ = down.run_on_main_thread(move || hide(&hider, serial, after_ms, held));
     });
     true
+}
+
+/// The instant this mark's own ring landed, if it lands before the wait runs out.
+///
+/// The shot carries its serial, so a newer mark's paint cannot be taken for this one's: only the
+/// window's answer to *this* request may start this hold. `None` also covers the mark being taken
+/// over, where the timer is only waiting to be told it is stale.
+fn wait_for_shot(serial: u64, began: Instant) -> Option<Instant> {
+    let deadline = began + Duration::from_millis(HOLD_MS + SHOW_WAIT_MS);
+    loop {
+        if let Some(shot) = shot_for(serial, began) {
+            return Some(shot.at);
+        }
+        // A newer mark owns the window: this one's ending is not worth waiting out.
+        let newest = MARKS
+            .lock()
+            .map(|marks| marks.is_newest(serial))
+            .unwrap_or(false);
+        if !newest || Instant::now() >= deadline {
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// This mark's own read-back of the window, if there is one: the serial has to match, and the shot
+/// has to come from after the request started, so a previous mark's answer cannot pass for it.
+fn shot_for(serial: u64, began: Instant) -> Option<Shot> {
+    SHOWN
+        .lock()
+        .ok()
+        .and_then(|slot| *slot)
+        .filter(|shot| shot.serial == serial && shot.at >= began)
+}
+
+/// How long the ring has been on screen, read from the window just before it was taken down.
+fn held_for(serial: u64, began: Instant) -> Option<u64> {
+    shot_for(serial, began).map(|shot| shot.at.elapsed().as_millis() as u64)
+}
+
+/// How much of the hold is left, once the ring is on screen at `up_at`.
+fn rest_of_hold(up_at: Option<Instant>, now: Instant) -> Duration {
+    match up_at {
+        Some(at) => (at + Duration::from_millis(HOLD_MS)).saturating_duration_since(now),
+        // No paint came to wait for: the window was never seen, so there is nothing to hold up.
+        None => Duration::ZERO,
+    }
 }
 
 /// Draw the last ring again. The page finishes loading after the first mark may already have been
@@ -212,16 +300,20 @@ pub(crate) fn repaint(app: &AppHandle) {
     };
     // A page that loads late must not put a ring back up: past the hold the window is hidden and the
     // mark is over, and no timer is left to take a repainted ring down.
-    let up = MARKS
+    let marks = MARKS
         .lock()
-        .map(|marks| marks.still_up(Instant::now()))
-        .unwrap_or(false);
+        .map(|marks| (marks.newest(), marks.still_up(Instant::now())));
+    let Ok((serial, up)) = marks else {
+        return;
+    };
     if up {
-        paint(app, ring);
+        // `false`: the timer for this mark is already running, so a repaint draws without pushing
+        // the ending out — the one timer that exists would then never agree with `until`.
+        paint(app, ring, serial, false);
     }
 }
 
-fn paint(app: &AppHandle, ring: Ring) {
+fn paint(app: &AppHandle, ring: Ring, serial: u64, anchoring: bool) {
     let Some(window) = app.get_webview_window("ink") else {
         return;
     };
@@ -236,11 +328,15 @@ fn paint(app: &AppHandle, ring: Ring) {
     // The window's own account of itself, taken after `show`: where it landed and whether it is
     // on screen. Everything above is a request; only this part can be reported back.
     let mut shot = Shot {
+        serial,
         visible: window.is_visible().unwrap_or(false),
         x: ring.x,
         y: ring.y,
         w: ring.w,
         h: ring.h,
+        // Taken before the read-back below, so the hold can be counted from no later than the frame
+        // the owner can already see.
+        at: Instant::now(),
     };
     if let Ok(pos) = window.outer_position() {
         shot.x = pos.x;
@@ -252,6 +348,12 @@ fn paint(app: &AppHandle, ring: Ring) {
     }
     if let Ok(mut slot) = SHOWN.lock() {
         *slot = Some(shot);
+    }
+    // The hold counts from here: from the window's own account of being up, not from the request.
+    if anchoring {
+        if let Ok(mut marks) = MARKS.lock() {
+            marks.up_since(serial, shot.at);
+        }
     }
 }
 
@@ -266,7 +368,7 @@ pub(crate) fn last_gone() -> Option<Gone> {
     GONE.lock().ok().and_then(|slot| *slot)
 }
 
-fn hide(app: &AppHandle, serial: u64, after_ms: u64) {
+fn hide(app: &AppHandle, serial: u64, after_ms: u64, held_ms: Option<u64>) {
     // A newer mark took the window over while this one was waiting out its hold: its ring is not
     // this timer's to remove, and the newer one keeps its own ending.
     let newest = MARKS
@@ -286,6 +388,7 @@ fn hide(app: &AppHandle, serial: u64, after_ms: u64) {
     let gone = Gone {
         visible: window.is_visible().unwrap_or(true),
         after_ms,
+        held_ms,
     };
     if let Ok(mut slot) = GONE.lock() {
         *slot = Some(gone);
@@ -396,6 +499,58 @@ mod tests {
         marks.begin(now + Duration::from_millis(HOLD_MS));
         marks.finished(older);
         assert!(marks.still_up(now));
+    }
+
+    #[test]
+    fn a_finished_mark_refuses_late_paints() {
+        let now = Instant::now();
+        let mut marks = Marks::new();
+        assert!(!marks.is_open(0), "no mark has been asked for");
+        let serial = marks.begin(now + Duration::from_millis(HOLD_MS));
+        assert!(marks.is_open(serial));
+        marks.finished(serial);
+        // The window is hidden and its timer has run: a paint arriving now would stand forever.
+        assert!(!marks.is_open(serial));
+    }
+
+    #[test]
+    fn the_hold_starts_when_the_ring_lands() {
+        let now = Instant::now();
+        let mut marks = Marks::new();
+        let serial = marks.begin(now + Duration::from_millis(HOLD_MS));
+        // The paint took 300 ms to reach the UI thread: the mark is due 900 ms from *then*.
+        marks.up_since(serial, now + Duration::from_millis(300));
+        assert!(marks.still_up(now + Duration::from_millis(HOLD_MS)));
+        assert!(marks.still_up(now + Duration::from_millis(1200 - 1)));
+        assert!(!marks.still_up(now + Duration::from_millis(1200)));
+    }
+
+    #[test]
+    fn an_older_ring_cannot_push_the_deadline() {
+        let now = Instant::now();
+        let mut marks = Marks::new();
+        let first = marks.begin(now + Duration::from_millis(HOLD_MS));
+        marks.begin(now + Duration::from_millis(HOLD_MS));
+        // The first mark's paint lands after a second one took the window: the newer deadline stands.
+        marks.up_since(first, now + Duration::from_millis(5000));
+        assert!(!marks.still_up(now + Duration::from_millis(HOLD_MS)));
+    }
+
+    #[test]
+    fn the_hider_waits_only_what_is_left_of_the_hold() {
+        let now = Instant::now();
+        let hold = Duration::from_millis(HOLD_MS);
+        // Freshly on screen: the whole hold is still ahead.
+        assert_eq!(rest_of_hold(Some(now), now), hold);
+        // 300 ms of it already spent: 600 left.
+        assert_eq!(
+            rest_of_hold(Some(now - Duration::from_millis(300)), now),
+            Duration::from_millis(HOLD_MS - 300)
+        );
+        // Already past its hold: nothing left to wait for.
+        assert_eq!(rest_of_hold(Some(now - hold), now), Duration::ZERO);
+        // No paint at all: a window nobody saw is not held up on its behalf.
+        assert_eq!(rest_of_hold(None, now), Duration::ZERO);
     }
 
     #[test]

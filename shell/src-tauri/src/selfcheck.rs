@@ -106,9 +106,16 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
     // a call that returned true.
     std::thread::sleep(Duration::from_millis(120));
     if let Some(shot) = ink::last_shown() {
+        // The age is the point of this line: a shot from six seconds ago is the previous mark's, and
+        // printing its size as if it were this one's would make a ring nobody saw look reported.
         eprintln!(
-            "Tako self-check: 墨圈 {}x{} @ ({}, {}) visible={}",
-            shot.w, shot.h, shot.x, shot.y, shot.visible
+            "Tako self-check: 墨圈 {}x{} @ ({}, {}) visible={} 上屏 {} ms 前",
+            shot.w,
+            shot.h,
+            shot.x,
+            shot.y,
+            shot.visible,
+            shot.at.elapsed().as_millis()
         );
     }
 
@@ -152,10 +159,18 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
     // happening, so by now the window has its own answer to "did it go away" — and a ring still
     // standing over the control it named is the one failure worse than no ring at all.
     if let Some(gone) = ink::last_gone() {
-        eprintln!(
-            "Tako self-check: 墨圈已收 visible={} 停了 {} ms",
-            gone.visible, gone.after_ms
-        );
+        // The number that matters is how long the ring was on screen. The wait before its paint
+        // landed is not part of the mark, and quoting it would credit a ring nobody ever saw.
+        match gone.held_ms {
+            Some(held) => eprintln!(
+                "Tako self-check: 墨圈已收 visible={} 在屏上挂了 {} ms（从请求算 {} ms）",
+                gone.visible, held, gone.after_ms
+            ),
+            None => eprintln!(
+                "Tako self-check: 墨圈已收 visible={} 停了 {} ms（上屏没读回来）",
+                gone.visible, gone.after_ms
+            ),
+        }
     }
     say(app, &verdict(ringed, &click, &fill, landed));
 }
