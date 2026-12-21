@@ -18,7 +18,7 @@ const SAY_W: i32 = 320;
 const SAY_H: i32 = 92;
 
 /// Clear space between the body's window and the bubble.
-const GAP: i32 = 8;
+pub(crate) const GAP: i32 = 8;
 
 /// How long a sentence stays up at the very least, unless a newer one replaces it.
 const HOLD_BASE_MS: u64 = 3000;
@@ -116,6 +116,13 @@ pub(crate) struct Said {
     pub hold_ms: u64,
     /// When the window answered. The hold counts from here.
     pub at: Instant,
+    /// The body rectangle this sentence was placed against, as it was read at that moment. Without
+    /// it "8 px above the octopus" is arithmetic nobody can hold up to the pixels: the card reports
+    /// where it landed, but not what it landed next to.
+    pub body: Option<Rect>,
+    /// The screen that rectangle was measured against, because a clamp to an edge is a decision,
+    /// and a card against the right edge looks misplaced until the screen is quoted too.
+    pub screen: Option<Rect>,
 }
 
 static SAID: Mutex<Option<Said>> = Mutex::new(None);
@@ -158,6 +165,8 @@ pub(crate) fn show(app: &AppHandle, text: &str, hold_ms: u64) {
         .map(|s| (s.width as i32, s.height as i32))
         .unwrap_or((SAY_W, SAY_H));
 
+    let mut body_seen = None;
+    let mut screen_seen = None;
     if let Some(goo) = app.get_webview_window("goo") {
         let pos = goo.outer_position().ok();
         let span = goo.outer_size().ok();
@@ -177,6 +186,8 @@ pub(crate) fn show(app: &AppHandle, text: &str, hold_ms: u64) {
                 w: screen_size.width as i32,
                 h: screen_size.height as i32,
             };
+            body_seen = Some(body);
+            screen_seen = Some(screen);
             let (x, y) = place(body, size, screen);
             let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
         }
@@ -197,6 +208,8 @@ pub(crate) fn show(app: &AppHandle, text: &str, hold_ms: u64) {
         h: size.1,
         hold_ms,
         at,
+        body: body_seen,
+        screen: screen_seen,
     };
     if let Ok(pos) = window.outer_position() {
         read_back.x = pos.x;

@@ -404,6 +404,7 @@ fn report_bubble() {
         said.at.elapsed().as_millis(),
         said.hold_ms
     );
+    report_beside(&said);
     let until = Instant::now() + Duration::from_millis(said.hold_ms + 800);
     while Instant::now() < until {
         if let Some(gone) = crate::say::last_gone() {
@@ -420,6 +421,34 @@ fn report_bubble() {
     eprintln!(
         "Tako self-check: 气泡没自己收（等了 {} ms 还没回话）",
         said.hold_ms + 800
+    );
+}
+
+/// Whether the card really sits where `place` says it should: the gap clear of the body, centred on
+/// it, inside the screen.
+///
+/// The card reports where it landed, but the arithmetic that put it there was invisible — an
+/// 8 px gap in the wrong place and an 8 px gap in the right place read exactly alike. This quotes
+/// the body rectangle the placement used, so the two numbers can be compared afterwards.
+fn report_beside(said: &crate::say::Said) {
+    let (Some(body), Some(screen)) = (said.body, said.screen) else {
+        eprintln!("Tako self-check: 气泡旁边没人（show 没拿到章鱼的矩形）");
+        return;
+    };
+    let gap = crate::say::GAP;
+    let above = body.y - (said.y + said.h);
+    let below = said.y - (body.y + body.h);
+    let off = (said.x + said.w / 2) - (body.x + body.w / 2);
+    let side = if above == gap {
+        format!("上方，缝 {above} px 正好")
+    } else if below == gap {
+        format!("下方，缝 {below} px（上面放不下，翻下来）")
+    } else {
+        format!("没接上：上方缝 {above} px、下方缝 {below} px（应为 {gap}）")
+    };
+    eprintln!(
+        "Tako self-check: 章鱼 {}x{} @ ({}, {})；气泡在它{}，中心偏 {} px；屏 {}x{} @ ({}, {})",
+        body.w, body.h, body.x, body.y, side, off, screen.w, screen.h, screen.x, screen.y
     );
 }
 
