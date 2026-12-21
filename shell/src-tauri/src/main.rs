@@ -18,6 +18,7 @@ use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Manager, RunEvent, Url};
 
 mod agent;
+mod alone;
 mod bridge;
 mod dress;
 mod goo;
@@ -217,6 +218,15 @@ fn no_activate(window: &tauri::WebviewWindow) {
 }
 
 fn main() {
+    // One shell per session: the second double-click steps aside instead of
+    // starting a second tray icon and a second brain. There is no console to
+    // apologise in (`windows_subsystem = "windows"`), so it leaves quietly —
+    // the Tako already on screen is the answer. The claim is held until main
+    // returns.
+    let guard = alone::claim();
+    if matches!(guard, alone::Alone::Already) {
+        return;
+    }
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             bridge::drag_start,

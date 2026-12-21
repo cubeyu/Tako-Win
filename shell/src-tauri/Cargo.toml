@@ -17,6 +17,8 @@ windows = { version = "0.58", features = [
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
+    # `CreateMutexW` sits behind this one: the one-shell guard in `alone.rs`.
+    "Win32_Security",
     "Win32_System_Threading",
     "Win32_UI_Accessibility",
     "Win32_System_Com",
