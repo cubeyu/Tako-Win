@@ -210,18 +210,18 @@ mod tests {
         let at = Path::new("hints.json");
         let said = Once::Said.line("hello", Some(at));
         let already = Once::Already.line("hello", Some(at));
+        let quiet = [
+            Once::NoBubble.line("hello", None),
+            Once::NoStore.line("hello", None),
+        ];
+        // Every answer leads with the id, so a second hint cannot be mistaken for this one.
+        for line in [&said, &already, &quiet[0], &quiet[1]] {
+            assert!(line.starts_with("提示 hello "), "{line}");
+        }
         // The whole point of the log: "said" and "stayed quiet" must not read the same.
         assert_ne!(said, already);
         assert!(said.contains("往后不再说"), "{said}");
         assert!(already.contains("上次说过"), "{already}");
-        for line in [
-            said,
-            already,
-            Once::NoBubble.line("hello", None),
-            Once::NoStore.line("hello", None),
-        ] {
-            assert!(line.starts_with("提示 hello "), "{line}");
-        }
         // Where it is kept is part of the answer, so a person can go and look.
         assert!(said.contains("hints.json"), "{said}");
         assert!(already.contains("hints.json"), "{already}");
