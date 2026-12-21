@@ -6,12 +6,13 @@
 //! border, transparent, always on top, out of the taskbar, click-through, painted by the page so
 //! the shape lives in one place instead of in a per-pixel alpha loop.
 //!
-//! `ring_for` is the only part with a right answer, so it is the only part with tests.
+//! `ring_for` and the two clamps that keep it on a screen are the only parts with a right answer,
+//! so they are the only parts with tests.
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize};
+use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
 
 /// Clear space between the element and the ring's window edge. The outline sits on the element's
 /// own edge; without the pad the half of the stroke outside that edge would be clipped.
@@ -72,8 +73,77 @@ pub(crate) fn ring_for(screen: Rect) -> Option<Ring> {
     })
 }
 
+/// The part of `screen` a person can see inside `room`.
+///
+/// An element taller than the screen has no rectangle that both surrounds it and fits on screen:
+/// the notepad this check ran against was 1080 px tall on a 960 px display, and the ring's bottom
+/// edge landed at 1112, below the desktop, where nothing draws. Marking the part that is on screen
+/// is the honest half of that choice; the other half is a ring nobody can check, because half of it
+/// is not there.
+fn seen(screen: Rect, room: Rect) -> Option<Rect> {
+    let left = screen.x.max(room.x);
+    let top = screen.y.max(room.y);
+    let right = (screen.x + screen.w).min(room.x + room.w);
+    let bottom = (screen.y + screen.h).min(room.y + room.h);
+    if right <= left || bottom <= top {
+        return None;
+    }
+    Some(Rect {
+        x: left,
+        y: top,
+        w: right - left,
+        h: bottom - top,
+    })
+}
+
+/// Shift the ring inside `room`. Its window is `PAD` wider than the element on each side, so an
+/// element whose visible part ends at the screen edge would still hang `PAD` px over it: what has to
+/// stay on screen is the outline, not just the element under it.
+fn fitted(ring: Ring, room: Rect) -> Ring {
+    let x = ring
+        .x
+        .clamp(room.x, (room.x + room.w - ring.w).max(room.x));
+    let y = ring
+        .y
+        .clamp(room.y, (room.y + room.h - ring.h).max(room.y));
+    Ring { x, y, ..ring }
+}
+
+/// The ring for `screen`, kept inside the room a person can see.
+fn in_room(screen: Rect, room: Rect) -> Option<Ring> {
+    let ring = ring_for(seen(screen, room)?)?;
+    Some(fitted(ring, room))
+}
+
+/// The ring for `screen`, inside the work area of the monitor the element is on — the part of the
+/// screen the taskbar leaves alone. The whole element when the platform will not say where that
+/// monitor is, which is what every mark before this one looked like.
+fn placed(screen: Rect, window: &WebviewWindow) -> Option<Ring> {
+    let mid_x = (screen.x + screen.w / 2) as f64;
+    let mid_y = (screen.y + screen.h / 2) as f64;
+    let room = window
+        .monitor_from_point(mid_x, mid_y)
+        .ok()
+        .flatten()
+        .map(|monitor| {
+            let area = monitor.work_area();
+            Rect {
+                x: area.position.x,
+                y: area.position.y,
+                w: area.size.width as i32,
+                h: area.size.height as i32,
+            }
+        });
+    match room {
+        Some(room) => in_room(screen, room),
+        None => ring_for(screen),
+    }
+}
+
 static APP: Mutex<Option<AppHandle>> = Mutex::new(None);
-static LAST: Mutex<Option<Ring>> = Mutex::new(None);
+/// The element the last mark was asked for — the screen rect, not the ring, because the ring is
+/// decided where the monitor is known and a repaint has to make the same decision again.
+static LAST: Mutex<Option<Rect>> = Mutex::new(None);
 
 /// What the last paint actually put on screen. `show` can only answer "queued"; this is the
 /// window's own answer, read back right after it was shown, so a log can tell "asked for" from
@@ -193,9 +263,9 @@ pub(crate) fn attach(app: AppHandle) {
 /// so `point` can say the mark did not happen instead of claiming it did. Whether the paint itself
 /// lands is not knowable from here; it is queued, not awaited.
 pub(crate) fn show(screen: Rect) -> bool {
-    let Some(ring) = ring_for(screen) else {
+    if ring_for(screen).is_none() {
         return false;
-    };
+    }
     let Some(app) = APP.lock().ok().and_then(|slot| slot.clone()) else {
         return false;
     };
@@ -203,7 +273,7 @@ pub(crate) fn show(screen: Rect) -> bool {
         return false;
     }
     if let Ok(mut slot) = LAST.lock() {
-        *slot = Some(ring);
+        *slot = Some(screen);
     }
     // A new mark makes the old one's ending stale: "the last ring" now means this one.
     if let Ok(mut slot) = GONE.lock() {
@@ -220,7 +290,7 @@ pub(crate) fn show(screen: Rect) -> bool {
     let up = app.clone();
     let painter = up.clone();
     if up
-        .run_on_main_thread(move || paint(&painter, ring, serial, true))
+        .run_on_main_thread(move || paint(&painter, screen, serial, true))
         .is_err()
     {
         return false;
@@ -295,7 +365,7 @@ fn rest_of_hold(up_at: Option<Instant>, now: Instant) -> Duration {
 /// asked for; without this the first `point` of a session would show an empty window.
 pub(crate) fn repaint(app: &AppHandle) {
     let last = LAST.lock().ok().and_then(|slot| *slot);
-    let Some(ring) = last else {
+    let Some(screen) = last else {
         return;
     };
     // A page that loads late must not put a ring back up: past the hold the window is hidden and the
@@ -309,12 +379,17 @@ pub(crate) fn repaint(app: &AppHandle) {
     if up {
         // `false`: the timer for this mark is already running, so a repaint draws without pushing
         // the ending out — the one timer that exists would then never agree with `until`.
-        paint(app, ring, serial, false);
+        paint(app, screen, serial, false);
     }
 }
 
-fn paint(app: &AppHandle, ring: Ring, serial: u64, anchoring: bool) {
+fn paint(app: &AppHandle, screen: Rect, serial: u64, anchoring: bool) {
     let Some(window) = app.get_webview_window("ink") else {
+        return;
+    };
+    // Where the ring goes is decided here rather than in `show`: this is the main thread, so the
+    // monitor can be asked without waiting on the thread that is running the check.
+    let Some(ring) = placed(screen, &window) else {
         return;
     };
     let _ = window.set_size(PhysicalSize::new(ring.w.max(1) as u32, ring.h.max(1) as u32));
@@ -559,5 +634,54 @@ mod tests {
         let ring = ring_for(rect(2400, 100, 60, 20)).unwrap();
         assert_eq!(ring.x, 2400 - PAD);
         assert_eq!(ring.y, 100 - PAD);
+    }
+
+    #[test]
+    fn an_element_that_fits_is_marked_where_it_is() {
+        // The clamp must not move a ring that is already on screen: that is every mark before this
+        // one, and none of them may shift by a pixel.
+        let room = rect(0, 0, 1707, 960);
+        let element = rect(100, 200, 120, 40);
+        assert_eq!(in_room(element, room).unwrap(), ring_for(element).unwrap());
+        // A second monitor's room does not start at the origin, and its coordinates stay its own.
+        let second = rect(1920, 0, 1920, 1040);
+        let far = rect(2400, 100, 60, 20);
+        assert_eq!(in_room(far, second).unwrap(), ring_for(far).unwrap());
+    }
+
+    #[test]
+    fn the_part_of_an_element_that_is_on_screen_is_the_part_marked() {
+        // What the check ran against: an 899x1080 notepad on a 960 px screen. The element is cut
+        // to the screen, so the outline's bottom edge lands on the screen edge instead of 152 px
+        // below it, while the top and left edges stay on the element.
+        let room = rect(0, 0, 1707, 960);
+        let element = rect(780, 195, 899, 1080);
+        assert_eq!(seen(element, room).unwrap(), rect(780, 195, 899, 765));
+        let ring = in_room(element, room).expect("the part on screen is a rect");
+        assert_eq!(ring.x, 780 - PAD);
+        // Two pads: one around the ring's window, one pulled back because the window hangs over
+        // the edge of the screen even when the element stops exactly at it.
+        assert_eq!(ring.y, 195 - PAD - PAD);
+        assert_eq!(ring.y + ring.h, 960);
+        assert!(ring.h < 1080, "the part off screen is not marked");
+    }
+
+    #[test]
+    fn an_element_nobody_can_see_gets_no_ring() {
+        // Scrolled away: UIA still knows where it is, and the honest answer is "not on screen",
+        // not a ring at the edge naming a place the element is not.
+        let room = rect(0, 0, 1707, 960);
+        assert!(in_room(rect(100, 1200, 50, 40), room).is_none());
+        assert!(in_room(rect(-400, 100, 380, 40), room).is_none());
+        // A two-pixel sliver is not an element either: the same floor `ring_for` already keeps.
+        assert!(in_room(rect(100, 958, 60, 40), room).is_none());
+    }
+
+    #[test]
+    fn the_work_area_is_the_limit_not_the_screen() {
+        // The taskbar is part of the screen and not part of the room: a ring must not sit under it.
+        let room = rect(0, 0, 1707, 912);
+        let ring = in_room(rect(100, 900, 200, 40), room).unwrap();
+        assert_eq!(ring.y + ring.h, 912);
     }
 }
