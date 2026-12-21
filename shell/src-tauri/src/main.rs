@@ -218,6 +218,12 @@ fn no_activate(window: &tauri::WebviewWindow) {
 }
 
 fn main() {
+    // The check's own second double-click: a child of this program asking whether a shell is
+    // already up. Answered before anything else — a window, a tray or a brain started here would
+    // be the second Tako that the guard below exists to prevent.
+    if wants_alone_probe(std::env::args()) {
+        std::process::exit(alone::probe_exit());
+    }
     // One shell per session: the second double-click steps aside instead of
     // starting a second tray icon and a second brain. There is no console to
     // apologise in (`windows_subsystem = "windows"`), so it leaves quietly —
@@ -473,9 +479,14 @@ fn wants_self_check(args: impl Iterator<Item = String>) -> bool {
     args.skip(1).any(|arg| arg == "--self-check")
 }
 
+/// Whether this start is the probe child of a check rather than a Tako somebody asked for.
+fn wants_alone_probe(args: impl Iterator<Item = String>) -> bool {
+    args.skip(1).any(|arg| arg == alone::PROBE)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::wants_self_check;
+    use super::{wants_alone_probe, wants_self_check};
 
     fn argv(rest: &[&str]) -> std::vec::IntoIter<String> {
         let mut all = vec!["tako-shell.exe".to_string()];
@@ -491,5 +502,19 @@ mod tests {
         assert!(!wants_self_check(argv(&["--self-chec"])));
         assert!(!wants_self_check(argv(&["--self-check=1"])));
         assert!(!wants_self_check(std::iter::once("--self-check".to_string())));
+    }
+
+    #[test]
+    fn the_probe_flag_is_never_the_full_check() {
+        // Both flags leave the guard standing; only one of them also starts a Tako. Read as each
+        // other, `--alone-probe` would run the whole check inside the child, and the child's own
+        // probe would start another child, and on until the desktop is full of them.
+        let probe = argv(&["--alone-probe"]);
+        assert!(wants_alone_probe(probe.clone()));
+        assert!(!wants_self_check(probe));
+        let check = argv(&["--self-check"]);
+        assert!(wants_self_check(check.clone()));
+        assert!(!wants_alone_probe(check));
+        assert!(!wants_alone_probe(argv(&[])));
     }
 }

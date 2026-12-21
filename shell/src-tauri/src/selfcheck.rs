@@ -16,6 +16,7 @@
 //! on `reach.rs`'s own terms: background `PostMessage` first, the real input path only when that is
 //! refused and the owner has left the mouse and keyboard alone.
 
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
@@ -45,6 +46,10 @@ const FRONT_WAIT_MS: u64 = 6000;
 /// 「无标题 - 记事本」), then the executable name, which is `notepad` on every Windows.
 const KEYS: [&str; 2] = ["记事本", "notepad"];
 
+/// How long the probe child gets to answer. It starts, asks for the name and leaves; the wait is
+/// for Windows starting a process, not for anything the child does with a window.
+const PROBE_WAIT_MS: u64 = 8000;
+
 /// Whether a check is walking right now. The tray can be clicked again while the first one is still
 /// waiting out Notepad, and two threads looking for the same window to click would fight over it.
 static BUSY: AtomicBool = AtomicBool::new(false);
@@ -71,6 +76,11 @@ pub(crate) fn run(app: &AppHandle, steps: &mut Steps) {
 
 /// The check itself, so the slot is given back however it ends.
 fn walk(app: &AppHandle, steps: &mut Steps) {
+    // The one question here that is not about the hands. A second double-click should step aside,
+    // and asking that took two hands and two eyes on the tray until now: the check starts a child
+    // of this same program and reads what it leaves with.
+    let alone = ask_alone();
+    eprintln!("Tako self-check: 单实例{}", alone_line(alone));
     let win = match notepad() {
         Ok(win) => win,
         Err(line) => return say(app, &line),
@@ -184,7 +194,59 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
             ),
         }
     }
-    say(app, &verdict(ringed, &click, &fill, landed));
+    say(
+        app,
+        &format!(
+            "{}；单实例{}",
+            verdict(ringed, &click, &fill, landed),
+            alone_line(alone)
+        ),
+    );
+}
+
+/// Start this same program again and see whether it steps aside.
+///
+/// The child is the second double-click, minus the hand: it reaches `claim` the same way any start
+/// does, finds the name this shell is holding, and leaves with [`crate::alone::PROBE_ASIDE`]. A
+/// child that leaves with anything else took the name too — the two trays, two brains case — and
+/// one that never leaves is asked to stop, so the check cannot end holding a Tako nobody wanted.
+/// `None` is that last case, and it is reported as not answered rather than as either answer.
+fn ask_alone() -> Option<i32> {
+    let exe = std::env::current_exe().ok()?;
+    let mut child = Command::new(exe)
+        .arg(crate::alone::PROBE)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let until = Instant::now() + Duration::from_millis(PROBE_WAIT_MS);
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return Some(status.code().unwrap_or(-1)),
+            Ok(None) => {}
+            Err(_) => return None,
+        }
+        if Instant::now() >= until {
+            let _ = child.kill();
+            let _ = child.wait();
+            return None;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// What the bubble says about the probe, after 「单实例」.
+///
+/// Only the exit code that means "it found the name taken" is worded as a pass. A child that took
+/// the name is the failure this question exists for, and a child that had to be stopped is neither.
+fn alone_line(code: Option<i32>) -> String {
+    match code {
+        Some(crate::alone::PROBE_ASIDE) => "：第二下双击自己退了".to_string(),
+        Some(0) => "没过：第二份也拿到了名字，会多一个托盘、多一份大脑（退出码 0）".to_string(),
+        Some(code) => format!("没过：第二份退得不对（退出码 {code}）"),
+        None => format!("没问成：第二份 {} ms 内没退（或起不来）", PROBE_WAIT_MS),
+    }
 }
 
 /// The empty file handed to Notepad, so the document the check types into is really empty.
@@ -771,5 +833,17 @@ mod tests {
         end();
         assert!(begin(), "after it has reported, the next press goes again");
         end();
+    }
+
+    #[test]
+    fn only_the_aside_answer_is_called_a_second_double_click() {
+        let aside = alone_line(Some(crate::alone::PROBE_ASIDE));
+        assert!(aside.contains("自己退了"), "{aside}");
+        let took = alone_line(Some(0));
+        assert!(!took.contains("自己退了"), "a second shell is not a pass: {took}");
+        assert!(took.contains("退出码 0"), "says which code came back: {took}");
+        let stuck = alone_line(None);
+        assert!(!stuck.contains("自己退了"), "a child with no answer is not a pass: {stuck}");
+        assert!(stuck.contains("没问成"), "{stuck}");
     }
 }

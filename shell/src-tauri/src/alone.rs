@@ -8,6 +8,29 @@
 //! (`binitialowner: false`); closing the handle on the way out is the whole
 //! release, and the tests below are what say so on a real Windows.
 
+/// The argument that asks a second copy of this program one question and leaves: is somebody
+/// already holding the name?
+///
+/// Double-clicking twice is two hands and two eyes on the tray. This is the same question asked
+/// from a child of the running shell, so `--self-check` can answer it with one hand and say so.
+pub const PROBE: &str = "--alone-probe";
+
+/// What the probe child leaves with when the name was taken: it stepped aside, the way a second
+/// double-click does.
+pub const PROBE_ASIDE: i32 = 3;
+
+/// The probe child's whole life: ask for the name, answer in the exit code, leave.
+///
+/// [`PROBE_ASIDE`] means another shell holds it. Anything else is the guard not doing its job —
+/// the name was free (`0`), so a second Tako would have opened — and the check has to show that as
+/// the failure it is instead of as a pass.
+pub fn probe_exit() -> i32 {
+    match claim() {
+        Alone::Already => PROBE_ASIDE,
+        _ => 0,
+    }
+}
+
 /// What the shell found when it asked for the name.
 #[cfg_attr(not(windows), allow(dead_code))]
 pub enum Alone {
