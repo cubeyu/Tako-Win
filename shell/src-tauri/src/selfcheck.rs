@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 use tauri::AppHandle;
 
-use crate::hands::{document_text, locate_document, resolve, Steps, Win};
+use crate::hands::{document_text, enumerate, locate_document, Steps, Win};
 use crate::ink;
 
 /// The line the check types: short, harmless, and unmistakable in the window afterwards.
@@ -143,38 +143,116 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
     say(app, &verdict(ringed, &click, &fill, landed));
 }
 
-/// Notepad, running or started here.
+/// Notepad, blank: one already open comes first, and one is started when the only Notepads open
+/// hold the owner's own words.
 ///
-/// A window the owner already has comes first: 0.4.x is about the hands working on the desktop as it
-/// is, not on a stage built for the occasion. Only when none is open is one started, and starting
-/// Notepad writes nothing to disk.
+/// A window the owner already has still comes first — 0.4.x is about the hands working on the
+/// desktop as it is, not on a stage built for the occasion. What it does not do is type into the
+/// document that was open: that is the file they were writing, `clear: false` only keeps it from
+/// being emptied, and one appended line dirtied it. Starting Notepad writes nothing to disk, so a
+/// fresh window is the one thing worth typing into. When even that fails the check settles on a
+/// window it will not type into, so the bubble can say what is in it.
 fn notepad() -> Result<Win, String> {
-    if let Some(win) = find_ready() {
+    if let Some(win) = target() {
         return Ok(win);
     }
     let _ = std::process::Command::new("notepad.exe").spawn();
     let began = Instant::now();
     while began.elapsed() < Duration::from_millis(LAUNCH_WAIT_MS) {
         std::thread::sleep(Duration::from_millis(LAUNCH_STEP_MS));
-        if let Some(win) = find_ready() {
+        if let Some(win) = target() {
             return Ok(win);
         }
+    }
+    if let Some(win) = fallback() {
+        return Ok(win);
     }
     Err("手这次没出去：没找到记事本，自己开一个也没等它出来".to_string())
 }
 
-/// A Notepad that can be typed into *this* moment: the frame is up and the document inside it has
-/// been built.
+/// The Notepad this check may type into: the widest one that is empty, or — when none is empty —
+/// the widest one whose text could not be read. A document holding the owner's words is never this.
+fn target() -> Option<Win> {
+    let ready = ready();
+    let seen: Vec<(Option<&str>, i64)> = ready
+        .iter()
+        .map(|(text, win)| (text.as_deref(), area(win)))
+        .collect();
+    pick(&seen, false).map(|index| ready[index].1.clone())
+}
+
+/// The widest ready Notepad, words or not: what the bubble describes when nothing blank came up.
+fn fallback() -> Option<Win> {
+    let ready = ready();
+    let seen: Vec<(Option<&str>, i64)> = ready
+        .iter()
+        .map(|(text, win)| (text.as_deref(), area(win)))
+        .collect();
+    pick(&seen, true).map(|index| ready[index].1.clone())
+}
+
+/// Notepads on screen whose typing area has been built, with the text read out of each.
 ///
 /// A window that has just appeared answers UIA with an empty shell for a few hundred milliseconds —
 /// the frame exists, the typing area in it does not yet — and the check used to call that
 /// "这个窗口里没有能打字的地方" on a Notepad it had started itself, four seconds after it said it
 /// would wait. Waiting on the window alone was not the same as waiting on the thing words go into.
-fn find_ready() -> Option<Win> {
-    KEYS.iter().find_map(|key| {
-        let win = resolve(&json!({ "window": key })).ok()?;
-        locate_document(&win).ok().map(|_| win)
-    })
+fn ready() -> Vec<(Option<String>, Win)> {
+    notepads()
+        .into_iter()
+        .filter(|win| locate_document(win).is_ok())
+        .map(|win| (document_text(&win), win))
+        .collect()
+}
+
+/// Every window on screen that answers to [`KEYS`], matched the way `resolve` matches a name.
+fn notepads() -> Vec<Win> {
+    let keys: Vec<String> = KEYS.iter().map(|key| key.to_lowercase()).collect();
+    enumerate(true)
+        .into_iter()
+        .filter(|win| {
+            let app = win.app.to_lowercase();
+            let bundle = win.bundle.to_lowercase();
+            let title = win.title.to_lowercase();
+            keys.iter().any(|key| {
+                let key = key.as_str();
+                app.contains(key) || bundle.contains(key) || title.contains(key)
+            })
+        })
+        .collect()
+}
+
+/// Which of `candidates` to work in, as an index: empty first, then a document whose text could not
+/// be read, then the owner's own words; widest first inside each, so the ring lands in the window
+/// the owner would be looking at. `may_hold_words` is what keeps the owner's document out of the
+/// typing path at all.
+fn pick(candidates: &[(Option<&str>, i64)], may_hold_words: bool) -> Option<usize> {
+    candidates
+        .iter()
+        .enumerate()
+        .filter(|(_, (words, _))| may_hold_words || !holds_words(words))
+        .min_by_key(|(_, (words, area))| (rank(words), -area))
+        .map(|(index, _)| index)
+}
+
+/// Whether a document holds words that are somebody's own: empty is empty, `None` is "no idea".
+fn holds_words(words: &Option<&str>) -> bool {
+    matches!(words, Some(text) if !text.trim().is_empty())
+}
+
+/// Empty, then unknown, then the owner's own words.
+fn rank(words: &Option<&str>) -> u8 {
+    if holds_words(words) {
+        2
+    } else if words.is_none() {
+        1
+    } else {
+        0
+    }
+}
+
+fn area(win: &Win) -> i64 {
+    (win.rect.right - win.rect.left) as i64 * (win.rect.bottom - win.rect.top) as i64
 }
 
 /// Put one sentence in the bubble, from the main thread: this runs on a thread of its own and the
@@ -310,6 +388,33 @@ mod tests {
         assert!(line.contains("就不往里填了"), "{line}");
         assert!(line.contains("空白记事本"), "says what to open instead: {line}");
         assert!(!line.contains("手过得去"), "and does not call it a pass: {line}");
+    }
+
+    #[test]
+    fn a_blank_notepad_wins_over_the_one_holding_the_owners_words() {
+        // What the check used to do: take the widest Notepad, which is the 881x911 window of the
+        // file the owner had open, and tell them to open a blank one it would never pick.
+        let candidates = [(Some("_说明.txt 的正文"), 802_071), (Some(""), 480_000)];
+        assert_eq!(pick(&candidates, false), Some(1));
+    }
+
+    #[test]
+    fn a_document_that_could_not_be_read_comes_before_the_owners_words() {
+        let candidates = [(Some("_说明.txt 的正文"), 802_071), (None, 300_000)];
+        assert_eq!(pick(&candidates, false), Some(1), "unknown beats the owner's file");
+    }
+
+    #[test]
+    fn when_every_notepad_holds_words_nothing_is_offered_for_typing() {
+        let candidates = [(Some("_说明.txt 的正文"), 802_071)];
+        assert_eq!(pick(&candidates, false), None);
+        assert_eq!(pick(&candidates, true), Some(0), "but it is still what the bubble names");
+    }
+
+    #[test]
+    fn the_widest_blank_notepad_wins() {
+        let candidates = [(Some(""), 480_000), (Some("  \n"), 900_000)];
+        assert_eq!(pick(&candidates, false), Some(1));
     }
 
     #[test]

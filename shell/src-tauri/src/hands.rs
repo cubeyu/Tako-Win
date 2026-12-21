@@ -314,7 +314,7 @@ fn from_hwnd(hwnd: HWND, on_screen_only: bool) -> Option<Win> {
 
 /// Top-level windows. `on_screen_only` = the first pass; the second pass keeps
 /// hidden/cloaked windows but drops empty titles later, like `Operate.swift`.
-fn enumerate(on_screen_only: bool) -> Vec<Win> {
+pub(crate) fn enumerate(on_screen_only: bool) -> Vec<Win> {
     struct EnumCtx {
         list: Vec<Win>,
         on_screen: bool,
