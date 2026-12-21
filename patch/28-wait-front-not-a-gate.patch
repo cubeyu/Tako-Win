@@ -1,0 +1,24 @@
+diff --git a/shell/src-tauri/src/selfcheck.rs b/shell/src-tauri/src/selfcheck.rs
+index 289ff5c..bd81f1d 100644
+--- a/shell/src-tauri/src/selfcheck.rs
++++ b/shell/src-tauri/src/selfcheck.rs
+@@ -122,14 +122,11 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
+     if let Some(words) = typed_before.as_deref().map(str::trim).filter(|it| !it.is_empty()) {
+         return say(app, &not_ours(words.chars().count()));
+     }
+-    // Long enough for the owner to read the ring and click Notepad, and not so long that a check
+-    // pressed by mistake leaves the bubble waiting.
+-    if !crate::reach::wait_front(&win, FRONT_WAIT_MS) {
+-        return say(
+-            app,
+-            "手卡在第 3 步：圈画了、点中了，但这几秒里记事本没到前台（真键鼠只对已在前台的窗口动手）。点一下记事本，再按一次「试一下手」",
+-        );
+-    }
++    // Not a gate any more: `fill` tries the window's own value pattern first, and that writes
++    // with the window behind everything else. Waiting in front of it turned the one route that
++    // asks nothing of the owner's attention into the same wall as the real keys; the wait stays
++    // as a courtesy to that last route, and `fill` is the one that says whether it could act.
++    let _ = crate::reach::wait_front(&win, FRONT_WAIT_MS);
+     let fill = crate::reach::run(
+         "fill",
+         &json!({ "command": "fill", "window": id, "at": at, "value": LINE, "clear": false }),
