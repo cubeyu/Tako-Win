@@ -2,12 +2,12 @@
 
 > 一眼看「现在到哪了」。缝什么、按什么顺序缝在 [`ROADMAP.md`](./ROADMAP.md)；验收三档在 [`ACCEPTANCE.md`](./ACCEPTANCE.md)；流水账在 [`PROGRESS.md`](./PROGRESS.md)（**还是 Mac 时代的记录，尚未迁过来**）。
 > 本文件只回答三件事：版本是多少、每个模块真到哪一步、还差什么才算「能用」。
-> 最后核对：2026-12-21 13:47 CST（同一个 12:50 的事实，外加这一轮：墨圈窗口两端都会自己报——`ink::last_shown()` 说「上屏了没、落在哪」，`ink::last_gone()` 说「收了没、停了多久」；自检日志里多两行，肉眼那一眼仍等真机截屏）。
+> 最后核对：2026-12-21 14:43 CST（同一个 12:50 的事实，外加两轮：墨圈窗口两端都会自己报——`ink::last_shown()` 说「上屏了没、落在哪」，`ink::last_gone()` 说「收了没、停了多久」；这一轮再收一处：那块窗只归最新一次 `point`，旧的定时器撤不掉新圈、晚到的页面重载也扶不起已经收掉的圈。自检日志里多两行，肉眼那一眼仍等真机截屏）。
 > 0.4.x 的验收也搬回来了：托盘「试一下手」（`selfcheck.rs`）不经模型，自己找记事本、圈正文、点一下、填一行，再在气泡里报哪一步过、哪一步没过。
 
 ## 一句话
 
-版本 **0.4.0**，手长出来了：`click` / `fill` 进了 main（`reach.rs`），先 `PostMessage`（目标不必在前台、不动真指针），不行才 `SendInput`，主人一动就让位。**对 checkout 的编译与测试已经全绿：113 passed / 0 failed（run `50727456768`，`TEST_EXIT=0 / EXIT=0`）**；真机也过了：12-21 12:47 在空白记事本上「圈画了、点中了、16 个字填进去了」，正文用 UIA 读回核过，磁盘文件仍是 0 字节——按 ACCEPTANCE 的口径这就叫「能用」，不是「一半」。0.5 的两条已落地：`say` 窗口与气泡定位（`say.rs::place`）、逐字浮现与停留时长（`say.html` + `say.rs::hold_ms_for`），以及新手提示只出现一次（`hints.rs` + `hints.json`）。0.5.x 第一条也开了头：场景里的颜色都收进 `goo-1-core.js` 的 `PALETTE`，`window.tako.palette()` 换一个 token，下一帧就换色；Rust 侧也补上了命令（`palette_set`）和落盘（`palette.json`），换过的颜色重启回来还在；`axes` 与第一件配饰（头顶蝴蝶结）也进了页面，`window.tako.dress()` 换得动，不戴时一帧不差，换过的配饰也存得下来（`dress_set` + `dress.json`），重启回来还戴着。0.5.x 第 4 条三个懒散动作全了：指针两分钟没碰它，它自己睡着，碰一下就醒；闲着四十秒，它从右腰偷偷伸出一只手再收回（`nap.rs` 的 `stir()` + `goo-2-body.js::drawStretchArm`）；闲着九十秒，它从脚边喷一小摊墨、停一会儿再吸回去（`squirt()` + `drawInkSpill`）。语音、记录器 loop 仍是空的。0.4.x 第 2 条也推进了一段：`point` 的墨圈不再由 `hands.rs` 里那段 GDI 代码直接在服务大脑的线程上画（那条路上还要 `sleep` 900 ms），改名搬进自己的窗（`ink.rs` + `assets/ink.html`：无边框、透明、置顶、不进任务栏、click-through），自检日志里从这一轮起能看到它自己报的 `visible` 与窗口**实际**落点/尺寸（`ink::last_shown()`，读的是 `is_visible` / `outer_position` / `inner_size`，不是算出来的期望值），但**肉眼那一眼还没截过屏**。
+版本 **0.4.0**，手长出来了：`click` / `fill` 进了 main（`reach.rs`），先 `PostMessage`（目标不必在前台、不动真指针），不行才 `SendInput`，主人一动就让位。**对 checkout 的编译与测试已经全绿：117 passed / 0 failed（run `50744728243`，`TEST_EXIT=0 / EXIT=0`）**；真机也过了：12-21 12:47 在空白记事本上「圈画了、点中了、16 个字填进去了」，正文用 UIA 读回核过，磁盘文件仍是 0 字节——按 ACCEPTANCE 的口径这就叫「能用」，不是「一半」。0.5 的两条已落地：`say` 窗口与气泡定位（`say.rs::place`）、逐字浮现与停留时长（`say.html` + `say.rs::hold_ms_for`），以及新手提示只出现一次（`hints.rs` + `hints.json`）。0.5.x 第一条也开了头：场景里的颜色都收进 `goo-1-core.js` 的 `PALETTE`，`window.tako.palette()` 换一个 token，下一帧就换色；Rust 侧也补上了命令（`palette_set`）和落盘（`palette.json`），换过的颜色重启回来还在；`axes` 与第一件配饰（头顶蝴蝶结）也进了页面，`window.tako.dress()` 换得动，不戴时一帧不差，换过的配饰也存得下来（`dress_set` + `dress.json`），重启回来还戴着。0.5.x 第 4 条三个懒散动作全了：指针两分钟没碰它，它自己睡着，碰一下就醒；闲着四十秒，它从右腰偷偷伸出一只手再收回（`nap.rs` 的 `stir()` + `goo-2-body.js::drawStretchArm`）；闲着九十秒，它从脚边喷一小摊墨、停一会儿再吸回去（`squirt()` + `drawInkSpill`）。语音、记录器 loop 仍是空的。0.4.x 第 2 条也推进了一段：`point` 的墨圈不再由 `hands.rs` 里那段 GDI 代码直接在服务大脑的线程上画（那条路上还要 `sleep` 900 ms），改名搬进自己的窗（`ink.rs` + `assets/ink.html`：无边框、透明、置顶、不进任务栏、click-through），自检日志里从这一轮起能看到它自己报的 `visible` 与窗口**实际**落点/尺寸（`ink::last_shown()`，读的是 `is_visible` / `outer_position` / `inner_size`，不是算出来的期望值），但**肉眼那一眼还没截过屏**。（这一轮把窗口的归属定清楚了：`serial` 决定谁能撤，截止时间决定还该不该画。）
 
 ## 版本
 
@@ -122,7 +122,7 @@ Python sidecar 与网关在 12-17 之前已通（面板回复截图在 `pkg-r19`
 
 ## 下一步
 
-- `point` 墨圈的肉眼那一眼：0.4.x 第 ① 条（`click` / `fill`）已在真机上过了，剩下第 ② 条。此前它只能报「调用排队了」；从这一轮起会自己报一次真身——`ink::last_shown()` 记下窗口 `visible` 与**实际**落点/尺寸（`outer_position` / `inner_size` 读回），自检在 `show` 之后停 120 ms 打一行 `Tako self-check: 墨圈 <w>x<h> @ (<x>, <y>) visible=<true|false>`。这一轮补上后半句：收窗那一下也会自己报——`hide()` 之后读回 `is_visible`，并记下从 `show` 到 `hide` 的真实毫秒，自检在判词之前再打一行 `Tako self-check: 墨圈已收 visible=<true|false> 停了 <n> ms`。「看得见」和「自己消失」各有一行自报，下一步：真机上跑一次，对着这两行 + 一张截图确认，不用录像计时。
+- `point` 墨圈的肉眼那一眼：0.4.x 第 ① 条（`click` / `fill`）已在真机上过了，剩下第 ② 条。此前它只能报「调用排队了」；从这一轮起会自己报一次真身——`ink::last_shown()` 记下窗口 `visible` 与**实际**落点/尺寸（`outer_position` / `inner_size` 读回），自检在 `show` 之后停 120 ms 打一行 `Tako self-check: 墨圈 <w>x<h> @ (<x>, <y>) visible=<true|false>`。这一轮补上后半句：收窗那一下也会自己报——`hide()` 之后读回 `is_visible`，并记下从 `show` 到 `hide` 的真实毫秒，自检在判词之前再打一行 `Tako self-check: 墨圈已收 visible=<true|false> 停了 <n> ms`。「看得见」和「自己消失」各有一行自报。这一轮又收掉一个会让那一眼看起来「坏了」的缺口：窗口原来只认「有人要画」，谁都能撤、谁都能再扶起来——第二次 `point` 落在第一次的 900 ms 里，第一个定时器会把刚画出来的圈提前撤掉；页面若在停留期之后才加载完，`repaint` 会把圈重新扶上屏，而那时已经没有定时器管它了（一直挂着）。现在 `Marks { serial, until }`：`begin` 给新圈发序号并记截止时间，`hide` 只撤最新的那一个，`repaint` 只在截止时间之前才画，撤完把截止时间清掉。下一步：真机上跑一次，对着这两行 + 一张截图确认，不用录像计时。
 
 见 [`ROADMAP.md`](./ROADMAP.md)。`0.4.x` 的代码已经齐了，卡在没上过真机；`0.5` 的 1、2 两条代码都已落地（`say` 窗 + `place()` + 逐字浮现 + 提示去重）；`0.5.x` 第 3 条**打扮轴**的第一步也落了（颜色收进 `PALETTE` + `window.tako.palette()`），但要让「换装」真的到人手里，还缺 Rust 那条命令和落盘——先不急着补。第 4 条**懒散动作**的前半截也落了：`nap.rs` 量着「指针多久没碰过身体」，`NAP_AFTER = 120 s` 一到它就自己睡、再一碰就醒（真机上要这么长还是更短，等一次亲眼看，改一个数的事）。第 4 条的三个懒散动作全落了（睡、伸、喷墨）；第 3 条**打扮轴**的第二截也落了：`palette_set` 命令 + `palette.json` 落盘 + 页面加载完就还原，换过的颜色重启还在。配饰的家已经落好（`dress.rs` + `dress.json`，重启还戴着）。下一小步是这一轴剩下的最后一截：面板里选颜色 / 选配饰的界面（面板 UI 在 Python sidecar 里，`assets/index.html` 只是占位）——界面一有，「换装」才算到人手里。
 
@@ -279,3 +279,13 @@ Tako self-check: 墨圈 <w>x<h> @ (<x>, <y>) visible=<true|false>
 - `selfcheck.rs` 在判词之前再打一行 `Tako self-check: 墨圈已收 visible=<true|false> 停了 <n> ms`。放在判词前是故意的：那一行让「圈还挂着」在判词里露出来，而不是被一句「手过得去」盖过去。
 - 补丁 4,231 B（`patch/32-ink-gone-self-report.patch`）：`f8277015`（推，线上字节 sha256 `bd617136…` 与本地逐位相同）→ `f5acc4c6`（apply，补丁在 main 上 404）→ CI run `50736867228`，**113 passed / 0 failed / `TEST_EXIT=0` / `EXIT=0`**。线上 `ink.rs` 10,416 B / sha256 `34b4713f…`、`selfcheck.rs` 25,323 B / `c494f353…`，与本地应用后逐位相同。
 - 这一步不替代截图：它把「看得见」和「自己消失」都变成日志里能被反驳的句子，真机那一次跑完，两条一起看。
+
+- 这一步仍在 0.4.x 第 ② 条的代码侧，不替代截图；它保证真机上看到的那一下就是「最新要的那一下」，且 900 ms 之后确实没有人再把它扶起来。
+
+## 12-21 补记之十四：圈是谁的，得说清楚
+
+- 墨圈现在两头都会说话，但它没说过「这一块窗现在归谁」。`show` 每次都能排一次画，`hide` 的定时器各自跑各自的：第二次 `point` 落在第一次停留期里，第一次的定时器到点就把**刚画出来**的那个圈撤了，自报还会说「收了 visible=false 停了 900 ms」——报告是准的，撤的却是别人的圈。
+- 更难受的是另一头：`repaint` 在页面加载完时把 `LAST` 里的圈再画一遍，而 `repaint` 从不排 `hide`。这份保护本来是为了「第一次 `point` 排在页面就绪之前，窗口空着」，但只要页面是在停留期**之后**才加载完，圈就被重新扶上屏、再没有人管它——一个永远挂在桌面上的墨圈，click-through 所以点不掉，也没有一处日志会说它不该在。
+- 两件事是同一个问题：窗口没有主人。`ink.rs` 加了 `Marks { serial, until }`——`begin()` 给新圈发序号、记下截止时间并返回序号；`is_newest()` 判这个序号还是不是当前那个；`still_up(now)` 判最新的圈是否还在停留期内；`finished(serial)` 在最新那个收掉之后把截止时间清空。`hide` 先问 `is_newest`，不是最新就直接返回（让新圈自己收尾）；`repaint` 先问 `still_up`，过了停留期就什么都不画。
+- 四条测试钉的是这套判断，而不是 `AppHandle`：没开过圈时 `still_up` 为假；停留期内为真、第 `HOLD_MS` 毫秒起为假；第二个圈拿到新序号后第一个不再是最新；旧的 `finished` 清不掉新的截止时间。
+- 补丁 7,084 B（`patch/34-ink-mark-serial.patch`）：`33f71cc6`（推，线上字节 sha256 `412c54b7…` 与本地逐位相同）→ `7e10dbb8`（apply，补丁在 main 上 404）→ CI run `50744728243`，**117 passed / 0 failed / `TEST_EXIT=0` / `EXIT=0`**（113 + 这 4 条）。线上 `ink.rs` 15,238 B / sha256 `80e3d703…`，与本地应用后逐位相同。
