@@ -1,0 +1,199 @@
+diff --git a/shell/src-tauri/src/alone.rs b/shell/src-tauri/src/alone.rs
+index db4c670..0848734 100644
+--- a/shell/src-tauri/src/alone.rs
++++ b/shell/src-tauri/src/alone.rs
+@@ -8,6 +8,29 @@
+ //! (`binitialowner: false`); closing the handle on the way out is the whole
+ //! release, and the tests below are what say so on a real Windows.
+ 
++/// The argument that asks a second copy of this program one question and leaves: is somebody
++/// already holding the name?
++///
++/// Double-clicking twice is two hands and two eyes on the tray. This is the same question asked
++/// from a child of the running shell, so `--self-check` can answer it with one hand and say so.
++pub const PROBE: &str = "--alone-probe";
++
++/// What the probe child leaves with when the name was taken: it stepped aside, the way a second
++/// double-click does.
++pub const PROBE_ASIDE: i32 = 3;
++
++/// The probe child's whole life: ask for the name, answer in the exit code, leave.
++///
++/// [`PROBE_ASIDE`] means another shell holds it. Anything else is the guard not doing its job —
++/// the name was free (`0`), so a second Tako would have opened — and the check has to show that as
++/// the failure it is instead of as a pass.
++pub fn probe_exit() -> i32 {
++    match claim() {
++        Alone::Already => PROBE_ASIDE,
++        _ => 0,
++    }
++}
++
+ /// What the shell found when it asked for the name.
+ #[cfg_attr(not(windows), allow(dead_code))]
+ pub enum Alone {
+diff --git a/shell/src-tauri/src/main.rs b/shell/src-tauri/src/main.rs
+index 22d9102..5bc20d7 100644
+--- a/shell/src-tauri/src/main.rs
++++ b/shell/src-tauri/src/main.rs
+@@ -218,6 +218,12 @@ fn no_activate(window: &tauri::WebviewWindow) {
+ }
+ 
+ fn main() {
++    // The check's own second double-click: a child of this program asking whether a shell is
++    // already up. Answered before anything else — a window, a tray or a brain started here would
++    // be the second Tako that the guard below exists to prevent.
++    if wants_alone_probe(std::env::args()) {
++        std::process::exit(alone::probe_exit());
++    }
+     // One shell per session: the second double-click steps aside instead of
+     // starting a second tray icon and a second brain. There is no console to
+     // apologise in (`windows_subsystem = "windows"`), so it leaves quietly —
+@@ -473,9 +479,14 @@ fn wants_self_check(args: impl Iterator<Item = String>) -> bool {
+     args.skip(1).any(|arg| arg == "--self-check")
+ }
+ 
++/// Whether this start is the probe child of a check rather than a Tako somebody asked for.
++fn wants_alone_probe(args: impl Iterator<Item = String>) -> bool {
++    args.skip(1).any(|arg| arg == alone::PROBE)
++}
++
+ #[cfg(test)]
+ mod tests {
+-    use super::wants_self_check;
++    use super::{wants_alone_probe, wants_self_check};
+ 
+     fn argv(rest: &[&str]) -> std::vec::IntoIter<String> {
+         let mut all = vec!["tako-shell.exe".to_string()];
+@@ -492,4 +503,18 @@ mod tests {
+         assert!(!wants_self_check(argv(&["--self-check=1"])));
+         assert!(!wants_self_check(std::iter::once("--self-check".to_string())));
+     }
++
++    #[test]
++    fn the_probe_flag_is_never_the_full_check() {
++        // Both flags leave the guard standing; only one of them also starts a Tako. Read as each
++        // other, `--alone-probe` would run the whole check inside the child, and the child's own
++        // probe would start another child, and on until the desktop is full of them.
++        let probe = argv(&["--alone-probe"]);
++        assert!(wants_alone_probe(probe.clone()));
++        assert!(!wants_self_check(probe));
++        let check = argv(&["--self-check"]);
++        assert!(wants_self_check(check.clone()));
++        assert!(!wants_alone_probe(check));
++        assert!(!wants_alone_probe(argv(&[])));
++    }
+ }
+diff --git a/shell/src-tauri/src/selfcheck.rs b/shell/src-tauri/src/selfcheck.rs
+index 90116a0..6cf1ffc 100644
+--- a/shell/src-tauri/src/selfcheck.rs
++++ b/shell/src-tauri/src/selfcheck.rs
+@@ -16,6 +16,7 @@
+ //! on `reach.rs`'s own terms: background `PostMessage` first, the real input path only when that is
+ //! refused and the owner has left the mouse and keyboard alone.
+ 
++use std::process::{Command, Stdio};
+ use std::sync::atomic::{AtomicBool, Ordering};
+ use std::time::{Duration, Instant};
+ 
+@@ -45,6 +46,10 @@ const FRONT_WAIT_MS: u64 = 6000;
+ /// 「无标题 - 记事本」), then the executable name, which is `notepad` on every Windows.
+ const KEYS: [&str; 2] = ["记事本", "notepad"];
+ 
++/// How long the probe child gets to answer. It starts, asks for the name and leaves; the wait is
++/// for Windows starting a process, not for anything the child does with a window.
++const PROBE_WAIT_MS: u64 = 8000;
++
+ /// Whether a check is walking right now. The tray can be clicked again while the first one is still
+ /// waiting out Notepad, and two threads looking for the same window to click would fight over it.
+ static BUSY: AtomicBool = AtomicBool::new(false);
+@@ -71,6 +76,11 @@ pub(crate) fn run(app: &AppHandle, steps: &mut Steps) {
+ 
+ /// The check itself, so the slot is given back however it ends.
+ fn walk(app: &AppHandle, steps: &mut Steps) {
++    // The one question here that is not about the hands. A second double-click should step aside,
++    // and asking that took two hands and two eyes on the tray until now: the check starts a child
++    // of this same program and reads what it leaves with.
++    let alone = ask_alone();
++    eprintln!("Tako self-check: 单实例{}", alone_line(alone));
+     let win = match notepad() {
+         Ok(win) => win,
+         Err(line) => return say(app, &line),
+@@ -184,7 +194,59 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
+             ),
+         }
+     }
+-    say(app, &verdict(ringed, &click, &fill, landed));
++    say(
++        app,
++        &format!(
++            "{}；单实例{}",
++            verdict(ringed, &click, &fill, landed),
++            alone_line(alone)
++        ),
++    );
++}
++
++/// Start this same program again and see whether it steps aside.
++///
++/// The child is the second double-click, minus the hand: it reaches `claim` the same way any start
++/// does, finds the name this shell is holding, and leaves with [`crate::alone::PROBE_ASIDE`]. A
++/// child that leaves with anything else took the name too — the two trays, two brains case — and
++/// one that never leaves is asked to stop, so the check cannot end holding a Tako nobody wanted.
++/// `None` is that last case, and it is reported as not answered rather than as either answer.
++fn ask_alone() -> Option<i32> {
++    let exe = std::env::current_exe().ok()?;
++    let mut child = Command::new(exe)
++        .arg(crate::alone::PROBE)
++        .stdin(Stdio::null())
++        .stdout(Stdio::null())
++        .stderr(Stdio::null())
++        .spawn()
++        .ok()?;
++    let until = Instant::now() + Duration::from_millis(PROBE_WAIT_MS);
++    loop {
++        match child.try_wait() {
++            Ok(Some(status)) => return Some(status.code().unwrap_or(-1)),
++            Ok(None) => {}
++            Err(_) => return None,
++        }
++        if Instant::now() >= until {
++            let _ = child.kill();
++            let _ = child.wait();
++            return None;
++        }
++        std::thread::sleep(Duration::from_millis(50));
++    }
++}
++
++/// What the bubble says about the probe, after 「单实例」.
++///
++/// Only the exit code that means "it found the name taken" is worded as a pass. A child that took
++/// the name is the failure this question exists for, and a child that had to be stopped is neither.
++fn alone_line(code: Option<i32>) -> String {
++    match code {
++        Some(crate::alone::PROBE_ASIDE) => "：第二下双击自己退了".to_string(),
++        Some(0) => "没过：第二份也拿到了名字，会多一个托盘、多一份大脑（退出码 0）".to_string(),
++        Some(code) => format!("没过：第二份退得不对（退出码 {code}）"),
++        None => format!("没问成：第二份 {} ms 内没退（或起不来）", PROBE_WAIT_MS),
++    }
+ }
+ 
+ /// The empty file handed to Notepad, so the document the check types into is really empty.
+@@ -772,4 +834,16 @@ mod tests {
+         assert!(begin(), "after it has reported, the next press goes again");
+         end();
+     }
++
++    #[test]
++    fn only_the_aside_answer_is_called_a_second_double_click() {
++        let aside = alone_line(Some(crate::alone::PROBE_ASIDE));
++        assert!(aside.contains("自己退了"), "{aside}");
++        let took = alone_line(Some(0));
++        assert!(!took.contains("自己退了"), "a second shell is not a pass: {took}");
++        assert!(took.contains("退出码 0"), "says which code came back: {took}");
++        let stuck = alone_line(None);
++        assert!(!stuck.contains("自己退了"), "a child with no answer is not a pass: {stuck}");
++        assert!(stuck.contains("没问成"), "{stuck}");
++    }
+ }
