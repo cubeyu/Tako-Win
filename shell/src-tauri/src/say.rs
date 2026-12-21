@@ -26,11 +26,19 @@ const HOLD_BASE_MS: u64 = 3000;
 /// Time the bubble needs to reach the end of a sentence. These two numbers are the ones
 /// `say.html` writes with (`REVEAL_MS`, `PAUSE_MS`); the card is hidden on this side, so the shell
 /// has to know how long the writing takes instead of being told.
+///
+/// Written twice, so `the_page_writes_at_the_speed_the_shell_waits_for` reads them back out of the
+/// page and fails the build when the two drift apart. A card that fills at 55 ms a character while
+/// the shell waits for 70 is hidden mid-word, and nothing else would ever say so.
 const REVEAL_PER_CHAR_MS: u64 = 55;
 const PAUSE_MS: u64 = 180;
 
 /// The same punctuation `say.html` takes a breath after.
 const BREAKS: &str = "，。！？；：、…—,.!?;:";
+
+/// The page, at build time, for the test above. Not loaded at run time — the window loads it from
+/// the bundle; this copy exists so a test can hold the two speeds together.
+const PAGE: &str = include_str!("../assets/say.html");
 
 /// Left over after the last character lands, so the sentence is readable rather than snatched away.
 const TAIL_MS: u64 = 1600;
@@ -79,20 +87,31 @@ pub(crate) fn place(goo: Rect, size: (i32, i32), screen: Rect) -> (i32, i32) {
     (x, y)
 }
 
+/// What a sentence costs to write: characters, punctuation beats, and the milliseconds those two
+/// add up to.
+///
+/// One function, because three places need this arithmetic — the hold, the log line that says how
+/// long the writing takes, and the tests that keep it the same arithmetic — and three copies of it
+/// would disagree the first time a constant moved.
+fn pace(text: &str) -> (u64, u64, u64) {
+    let mut chars = 0;
+    let mut pauses = 0;
+    for ch in text.chars() {
+        chars += 1;
+        if BREAKS.contains(ch) {
+            pauses += 1;
+        }
+    }
+    (chars, pauses, chars * REVEAL_PER_CHAR_MS + pauses * PAUSE_MS)
+}
+
 /// How long to leave the bubble up for `text`: as long as it takes to write it, plus a tail.
 ///
 /// Derived rather than guessed — a fixed three seconds cuts a long line off half-written. The whole
 /// sentence is charged, including the part the card's three-line clamp will never show, because the
 /// writing does not stop there either.
 pub(crate) fn hold_ms_for(text: &str) -> u64 {
-    let mut reveal = 0;
-    for ch in text.chars() {
-        reveal += REVEAL_PER_CHAR_MS;
-        if BREAKS.contains(ch) {
-            reveal += PAUSE_MS;
-        }
-    }
-    (reveal + TAIL_MS).clamp(HOLD_BASE_MS, HOLD_MAX_MS)
+    (pace(text).2 + TAIL_MS).clamp(HOLD_BASE_MS, HOLD_MAX_MS)
 }
 
 /// Bumped on every sentence, so the timer from an older one cannot hide a newer one.
@@ -155,6 +174,15 @@ pub(crate) fn show(app: &AppHandle, text: &str, hold_ms: u64) {
     let Some(window) = app.get_webview_window("say") else {
         return;
     };
+
+    // The writing time is the one number the card and the shell both answer to, and until now it
+    // lived in two files with nothing comparing them. Said out loud here, every sentence carries
+    // its own arithmetic: `--self-check` prints this line, so the pace that reaches the screen is
+    // quoted in the log instead of being read off a constant by whoever is looking.
+    let (chars, pauses, reveal) = pace(text);
+    eprintln!(
+        "气泡 {chars} 字：逐字 {REVEAL_PER_CHAR_MS} ms ＋ {pauses} 个停顿 × {PAUSE_MS} ms ＝ 写 {reveal} ms；停 {hold_ms} ms"
+    );
 
     // `{:?}` on a `&str` is a quoted Rust literal — the same escaping JS accepts. That is what keeps
     // a sentence with quotes or a backslash in it from ending the eval early.
@@ -276,6 +304,35 @@ mod tests {
         }
     }
 
+    /// What the page declares, right of `var NAME = `.
+    fn declared<'a>(page: &'a str, name: &str) -> &'a str {
+        let marker = format!("var {name} = ");
+        page.split_once(&marker)
+            .unwrap_or_else(|| panic!("say.html no longer declares {name}"))
+            .1
+            .trim_start()
+    }
+
+    fn number(page: &str, name: &str) -> u64 {
+        let head = declared(page, name);
+        head.chars()
+            .take_while(|it| it.is_ascii_digit())
+            .collect::<String>()
+            .parse()
+            .unwrap_or_else(|_| panic!("say.html's {name} is not a number: {head:.24}"))
+    }
+
+    fn quoted(page: &str, name: &str) -> String {
+        let head = declared(page, name);
+        let inner = head
+            .strip_prefix('"')
+            .unwrap_or_else(|| panic!("say.html's {name} is not a string: {head:.24}"));
+        let end = inner
+            .find('"')
+            .unwrap_or_else(|| panic!("say.html's {name} is not closed: {head:.24}"));
+        inner[..end].to_string()
+    }
+
     #[test]
     fn sits_centred_above_the_body() {
         let (x, y) = place(body_at(800, 600), SIZE, SCREEN);
@@ -355,5 +412,31 @@ mod tests {
         assert_eq!(hold_ms_for(&"字".repeat(10_000)), HOLD_MAX_MS);
         // The ceiling is far above anything the three-line card can show.
         assert_eq!(hold_ms_for(&"字".repeat(70)), 70 * REVEAL_PER_CHAR_MS + TAIL_MS);
+    }
+
+    #[test]
+    fn the_page_writes_at_the_speed_the_shell_waits_for() {
+        // The card fills a character at a time on its own clock. If these two moves, the shell
+        // hides the window mid-word or parks an empty card — and neither says anything.
+        assert_eq!(number(PAGE, "REVEAL_MS"), REVEAL_PER_CHAR_MS);
+        assert_eq!(number(PAGE, "PAUSE_MS"), PAUSE_MS);
+    }
+
+    #[test]
+    fn the_page_takes_its_breath_after_the_same_characters() {
+        // A character the page pauses after and the shell does not is writing time nobody waited
+        // for; the other way round is a card standing empty after the sentence is done.
+        assert_eq!(quoted(PAGE, "BREAK"), BREAKS);
+    }
+
+    #[test]
+    fn the_logged_writing_time_is_what_the_hold_was_built_from() {
+        let text = "第一句，第二句。第三句";
+        let (chars, pauses, reveal) = pace(text);
+        assert_eq!(chars, text.chars().count() as u64);
+        assert_eq!(pauses, 2);
+        assert_eq!(reveal, chars * REVEAL_PER_CHAR_MS + pauses * PAUSE_MS);
+        // The number `show` prints and the number the hide timer runs on are one arithmetic.
+        assert_eq!(hold_ms_for(text), (reveal + TAIL_MS).max(HOLD_BASE_MS));
     }
 }
