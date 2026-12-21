@@ -1,0 +1,39 @@
+diff --git a/docs/ACCEPTANCE.md b/docs/ACCEPTANCE.md
+index 8dc1b9f..54b6a11 100644
+--- a/docs/ACCEPTANCE.md
++++ b/docs/ACCEPTANCE.md
+@@ -37,2 +37,4 @@
+ 
++> 12-22 补：上表「活着」那行末尾还写着「气泡待办没有」，已过期。气泡 12-21 起能在真机上逐字说话（`say` 窗，49 个字逐次上报，见 `STATUS.md` 补记之二十六），那一刻的画面还没截过；面板里选颜色 / 选配饰的界面仍没有。
++
+ ## 三、手（大脑发来的 native 命令）
+diff --git a/docs/ROADMAP.md b/docs/ROADMAP.md
+index 90b2dee..0114051 100644
+--- a/docs/ROADMAP.md
++++ b/docs/ROADMAP.md
+@@ -92,2 +92,3 @@ WASAPI 采集 → PCM16 16k 单声道 → sidecar 解码
+ - `ACCEPTANCE.md` 第二节「小章鱼」「活着」那行：补「气泡待办、装扮仍没有」的当前状态。
++  —— **12-22 改了**：没重写那一行（整行一千字，重发一遍的风险大于收益），改为在第二节表后加一句校正：气泡已能在真机上说话（49 次逐字上报），那一刻的画面还没截过；面板里的选色 / 选配饰界面仍没有。
+ - `CHANGELOG.md` 缺 0.4.0 条目（走 `patch/`）。
+diff --git a/docs/STATUS.md b/docs/STATUS.md
+index 51285d7..e8002ab 100644
+--- a/docs/STATUS.md
++++ b/docs/STATUS.md
+@@ -4,2 +4,3 @@
+ > 本文件只回答三件事：版本是多少、每个模块真到哪一步、还差什么才算「能用」。
++> 03:35 这一轮没有代码改动（环境只有云主机，`cargo test` 跑不了），只把 77 ms 的候选拿旧数字筛了一遍、记了补记之二十七；下面那行 02:55 仍是最后一次代码核对。
+ > 最后核对：2026-12-22 02:55 CST（逐字浮现的「字一个个出来」这一轮由页面自己报数：`say.html` 每写一个字就调一次 `say_progress { shown, ms }`（`ms` 取 `performance.now() - began`），`say.rs` 的 `Drawn` 只认当前 serial 的报告，记下第 1 / 第 2 / 最后一个字的时刻与通报次数；`--self-check` 真机读到 `气泡页面自己报 49 次：第 1 字 @ 0 ms，第 2 字 @ 69 ms，第 49 字 @ 3697 ms；壳算写 3415 ms`。49 次通报说明字是真的一字一字出来的（一次跳到头只会有 1 次、`second_ms` 为 `None`）；但同一行数也量出新问题：实测约 77 ms 一个字，比两边写着的 55 ms 慢。本机与 CI 都是 `137 passed`（run `50873845542`）。见补记之二十六）。
+@@ -426 +427,13 @@ Tako self-check: 墨圈 <w>x<h> @ (<x>, <y>) visible=<true|false>
+ - 下一轮：先量清楚 77 ms 从哪来（页面在隐藏窗口里先跑、还是每次从回调重排），再决定改排程还是改常数；没量清楚之前不把 55 调成 77。
++
++## 12-22 补记之二十七：77 ms 的候选，先用旧数字筛掉一条
++
++- 这一轮只有云主机（Linux）：VIBEBOOK 不在环境列表里，`cargo +stable-x86_64-pc-windows-msvc test --release` 跑不了。按「改 Rust 必须先本地 `cargo test`」的规矩，这一轮不动 Rust，也不推没验过的代码。CI 仍是上一轮的 `137 passed`（run `50874771107`，提交 `8106630e`），head 是 `f9b7d08f`。
++- 先用现成的数字筛，筛掉一条：`say.html` 里 `takoSay` 是同步调 `step()` 写第一个字的（`began = performance.now()` 紧挨在上面），所以 `first_ms` 在任何情况下都是 0。真机报的 `第 1 字 @ 0 ms` 是这条路径的直接证据，不是巧合。
++- 同一条路把「隐藏窗口」划掉：Chromium 对被遮住或隐藏的窗口把定时器压到秒级，而真机上相邻两字的间隔是 `第 2 字 @ 69 ms`、全程 77 ms 一个字。秒级节流不可能是 69 ms，所以「`eval` 排在 `window.show()` 之前、页面先在隐藏窗口里跑了一段」不成立。
++- 剩下两条靠现有日志分不开：① Windows 的默认时钟粒度约 15.6 ms，55 ms 会落在 62.4 或 78 ms 的刻度上（78 = 5 个刻度，与实测 77 吻合）；② 每个字一次 `invoke` 的往返——`tell(at)` 排在 `setTimeout` 之前，同一次回调里多做一次跨进程投递，每次都把下一拍往后推一点。
++- 要分开得再加一个数：`step()` 里记「这次实际等了多久」（两次 `performance.now()` 相减），比现在这列累计 `ms` 直。这只加读数，不改行为，等 Windows 机器回来再做。
++- 文档这一轮顺手校正一处旧账：`ACCEPTANCE.md` 第二节的「活着」那行还写着「气泡待办没有」，与 12-21 起的现实不符，在第二节表后加了一句校正；`ROADMAP.md` 五、文档同步 TODO 那条也注明改法。
++- 仍欠着的两件文档：`CHANGELOG.md` 的 0.4.0 条目（42 KB，走 patch）、`PROGRESS.md` 还是 Mac 时代的内容。
++- 下一轮：Windows 机器回来先加那一行「实际等了多久」，量清楚再决定改排程还是改常数。没量清楚之前不把 55 调成 77。
++
