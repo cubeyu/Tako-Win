@@ -93,7 +93,7 @@ pub(crate) fn place(goo: Rect, size: (i32, i32), screen: Rect) -> (i32, i32) {
 /// One function, because three places need this arithmetic — the hold, the log line that says how
 /// long the writing takes, and the tests that keep it the same arithmetic — and three copies of it
 /// would disagree the first time a constant moved.
-fn pace(text: &str) -> (u64, u64, u64) {
+pub(crate) fn pace(text: &str) -> (u64, u64, u64) {
     let mut chars = 0;
     let mut pauses = 0;
     for ch in text.chars() {
@@ -168,6 +168,81 @@ pub(crate) fn last_gone() -> Option<Gone> {
     GONE.lock().ok().and_then(|slot| *slot)
 }
 
+/// What the page says about its own writing.
+///
+/// The shell asks for a sentence and hides the card again; the writing in between is the page's
+/// business, and nothing carried it back. `say.html` now reports every character it puts up with its
+/// own clock, so the card filling one letter at a time is a number in the log instead of something a
+/// reader has to be told.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Drawn {
+    /// The sentence these reports belong to, so a slow report from a card already replaced is not
+    /// counted as this one's progress.
+    pub serial: u64,
+    /// How many reports arrived. Fewer than the characters means the card was cut short.
+    pub reports: u64,
+    /// The most characters the page ever had up at once.
+    pub chars: u64,
+    /// The page's clock at its first character.
+    pub first_ms: u64,
+    /// The page's clock at its second character. `None` means the page went from nothing to
+    /// everything in one report, which is exactly what this field exists to catch.
+    pub second_ms: Option<u64>,
+    /// The page's clock at the last character reported.
+    pub last_ms: u64,
+}
+
+impl Drawn {
+    fn new(serial: u64) -> Drawn {
+        Drawn {
+            serial,
+            reports: 0,
+            chars: 0,
+            first_ms: 0,
+            second_ms: None,
+            last_ms: 0,
+        }
+    }
+
+    /// Fold one report in. Kept apart from the command so the counting can be tested without a page.
+    fn note(&mut self, shown: u64, ms: u64) {
+        self.reports += 1;
+        if self.reports == 1 {
+            self.first_ms = ms;
+            self.chars = shown;
+            self.last_ms = ms;
+            return;
+        }
+        if self.second_ms.is_none() && shown > self.chars {
+            self.second_ms = Some(ms);
+        }
+        if shown > self.chars {
+            self.chars = shown;
+            self.last_ms = ms;
+        }
+    }
+}
+
+static DRAWN: Mutex<Option<Drawn>> = Mutex::new(None);
+
+/// What the page last said about its writing. `None` until a sentence has been asked for.
+pub(crate) fn last_drawn() -> Option<Drawn> {
+    DRAWN.lock().ok().and_then(|slot| *slot)
+}
+
+/// Called by the page once per character: how many are up, and how long the page has been writing.
+#[tauri::command]
+pub(crate) fn say_progress(shown: u64, ms: u64) {
+    let serial = SHOWN.load(Ordering::SeqCst);
+    if let Ok(mut slot) = DRAWN.lock() {
+        if let Some(drawn) = slot.as_mut() {
+            if drawn.serial == serial {
+                drawn.note(shown, ms);
+            }
+        }
+    }
+}
+
 /// Put `text` in the bubble, place it beside the octopus, show it, and hide it again after
 /// `hold_ms` unless something newer has taken its place.
 pub(crate) fn show(app: &AppHandle, text: &str, hold_ms: u64) {
@@ -224,6 +299,11 @@ pub(crate) fn show(app: &AppHandle, text: &str, hold_ms: u64) {
     let _ = window.show();
 
     let ticket = SHOWN.fetch_add(1, Ordering::SeqCst) + 1;
+    // A fresh account for a fresh sentence: the reports that follow belong to this ticket and the
+    // ones that straggle in from the sentence it replaced are dropped by `say_progress`.
+    if let Ok(mut slot) = DRAWN.lock() {
+        *slot = Some(Drawn::new(ticket));
+    }
     // The card's own account of itself, taken after `show`: where it landed and whether it is on
     // screen. Everything above this line is a request; only this part can be reported back.
     let at = Instant::now();
@@ -438,5 +518,61 @@ mod tests {
         assert_eq!(reveal, chars * REVEAL_PER_CHAR_MS + pauses * PAUSE_MS);
         // The number `show` prints and the number the hide timer runs on are one arithmetic.
         assert_eq!(hold_ms_for(text), (reveal + TAIL_MS).max(HOLD_BASE_MS));
+    }
+
+    #[test]
+    fn the_page_tells_the_shell_how_far_it_has_written() {
+        // The command is worth nothing if the page never calls it, or calls it without the two
+        // things nobody outside the page can see: how many characters are up, and when.
+        assert!(
+            PAGE.contains("say_progress"),
+            "say.html no longer reports progress"
+        );
+        assert!(
+            PAGE.contains("__TAURI_INTERNALS__"),
+            "say.html has no way back to the shell"
+        );
+        assert!(
+            PAGE.contains("performance.now()"),
+            "say.html reports no clock"
+        );
+    }
+
+    #[test]
+    fn a_page_that_writes_one_at_a_time_reports_every_step() {
+        let mut drawn = Drawn::new(7);
+        for n in 1..=49u64 {
+            drawn.note(n, (n - 1) * REVEAL_PER_CHAR_MS);
+        }
+        assert_eq!(drawn.reports, 49);
+        assert_eq!(drawn.chars, 49);
+        assert_eq!(drawn.first_ms, 0);
+        assert_eq!(drawn.second_ms, Some(REVEAL_PER_CHAR_MS));
+        assert_eq!(drawn.last_ms, 48 * REVEAL_PER_CHAR_MS);
+    }
+
+    #[test]
+    fn a_page_that_jumped_to_the_end_leaves_no_second_step() {
+        // One report holding the whole sentence is a card that appeared, not one that was written;
+        // the log has to be able to say which of the two happened.
+        let mut drawn = Drawn::new(3);
+        drawn.note(49, 2);
+        assert_eq!(drawn.reports, 1);
+        assert_eq!(drawn.chars, 49);
+        assert_eq!(drawn.second_ms, None);
+    }
+
+    #[test]
+    fn a_report_that_goes_backwards_does_not_rewind_the_count() {
+        let mut drawn = Drawn::new(5);
+        drawn.note(5, 220);
+        drawn.note(3, 900);
+        assert_eq!(drawn.chars, 5);
+        assert_eq!(drawn.last_ms, 220);
+        // The second step is the first report that grew, not the first report that arrived.
+        drawn.note(6, 1_100);
+        assert_eq!(drawn.second_ms, Some(1_100));
+        assert_eq!(drawn.chars, 6);
+        assert_eq!(drawn.last_ms, 1_100);
     }
 }

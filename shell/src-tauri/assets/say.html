@@ -51,6 +51,18 @@
     var queue = [];
     var at = 0;
     var shown = "";
+    var began = 0;
+
+    // The shell cannot see this page, so the page says how far it has got: one call per character,
+    // with its own clock. That is what turns "the words come out one at a time" into a number the
+    // shell can print, instead of something only a pair of eyes could confirm.
+    function tell(count) {
+      var internals = window.__TAURI_INTERNALS__;
+      if (!internals || typeof internals.invoke !== "function") return;
+      internals
+        .invoke("say_progress", { shown: count, ms: Math.round(performance.now() - began) })
+        .catch(function () {});
+    }
 
     function step() {
       timer = 0;
@@ -58,6 +70,7 @@
       var ch = queue[at++];
       shown += ch;
       line.textContent = shown;
+      tell(at);
       if (at >= queue.length) return;  // nothing left to write, so no trailing tick
       var wait = REVEAL_MS;
       if (BREAK.indexOf(ch) >= 0) wait += PAUSE_MS;
@@ -73,6 +86,7 @@
       at = 0;
       line.textContent = "";
       queue = Array.from(String(text == null ? "" : text));
+      began = performance.now();
       if (queue.length) step();
     };
   })();

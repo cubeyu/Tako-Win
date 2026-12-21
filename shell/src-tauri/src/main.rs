@@ -226,6 +226,7 @@ fn main() {
             palette::palette_set,
             dress::dress_set,
             say::say_text,
+            say::say_progress,
             agent::freefall_ask,
             agent::freefall_ready
         ])

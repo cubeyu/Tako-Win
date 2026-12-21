@@ -379,7 +379,7 @@ fn say(app: &AppHandle, text: &str) {
         let hold = crate::say::hold_ms_for(&line);
         crate::say::show(&handle, &line, hold);
     });
-    report_bubble();
+    report_bubble(text);
 }
 
 /// What the card says about itself, now that it has been asked to speak.
@@ -388,7 +388,7 @@ fn say(app: &AppHandle, text: &str) {
 /// it ever reached the screen — the same gap the ring had. The sentence is handed to the main
 /// thread, so this waits the same moment the ring waits, reads back the window's own answer, and
 /// then waits out the hold to see the card leave rather than be told it will.
-fn report_bubble() {
+fn report_bubble(text: &str) {
     std::thread::sleep(Duration::from_millis(120));
     let Some(said) = crate::say::last_shown() else {
         eprintln!("Tako self-check: 气泡没说话（没有 say 窗口）");
@@ -413,6 +413,7 @@ fn report_bubble() {
                     "Tako self-check: 气泡已收 visible={} 在屏上挂了 {} ms（从请求算 {} ms）",
                     gone.visible, gone.held_ms, gone.after_ms
                 );
+                report_drawn(text);
                 return;
             }
         }
@@ -421,6 +422,28 @@ fn report_bubble() {
     eprintln!(
         "Tako self-check: 气泡没自己收（等了 {} ms 还没回话）",
         said.hold_ms + 800
+    );
+}
+
+/// What the page says about how it wrote the sentence.
+///
+/// Until now "字一个个出来" was the one part of the bubble nobody could check: the shell knew how
+/// long the writing should take, but not whether the card ever stood half written. The page now
+/// reports every character with its own clock, so this quotes the first step, the second step and
+/// the last one — a card that jumped straight to the whole sentence has no second step and says so.
+fn report_drawn(text: &str) {
+    let Some(drawn) = crate::say::last_drawn() else {
+        eprintln!("Tako self-check: 气泡页面没报进度（say.html 没回话）");
+        return;
+    };
+    let (_, _, writing) = crate::say::pace(text);
+    let second = match drawn.second_ms {
+        Some(ms) => format!("第 2 字 @ {ms} ms"),
+        None => "第 2 字没等到（页面一次跳到头）".to_string(),
+    };
+    eprintln!(
+        "Tako self-check: 气泡页面自己报 {} 次：第 1 字 @ {} ms，{}，第 {} 字 @ {} ms；壳算写 {} ms",
+        drawn.reports, drawn.first_ms, second, drawn.chars, drawn.last_ms, writing
     );
 }
 
