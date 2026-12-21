@@ -101,6 +101,17 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
         h: area.bottom - area.top,
     });
 
+    // `show` answers "queued", not "there". Give the paint its moment on the UI thread, then ask
+    // the window about itself: from here on the sentence is about a window that exists, not about
+    // a call that returned true.
+    std::thread::sleep(Duration::from_millis(120));
+    if let Some(shot) = ink::last_shown() {
+        eprintln!(
+            "Tako self-check: 墨圈 {}x{} @ ({}, {}) visible={}",
+            shot.w, shot.h, shot.x, shot.y, shot.visible
+        );
+    }
+
     // Window coordinates, the way `reach` reads `at`: the same rect that was rung.
     let at = [
         area.left - win.rect.left,
