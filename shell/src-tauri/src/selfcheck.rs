@@ -143,6 +143,16 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
     say(app, &verdict(ringed, &click, &fill, landed));
 }
 
+/// The empty file handed to Notepad, so the document the check types into is really empty.
+///
+/// It stays behind on purpose: deleting it while Notepad holds it open turns the tab into a
+/// missing-file tab in front of the owner. One zero-byte file named after the check, rewritten
+/// every run, is the smaller mess — and the name says where it came from.
+fn blank_file() -> Option<std::path::PathBuf> {
+    let path = std::env::temp_dir().join("tako-selfcheck.txt");
+    std::fs::write(&path, b"").ok().map(|_| path)
+}
+
 /// Notepad, blank: one already open comes first, and one is started when the only Notepads open
 /// hold the owner's own words.
 ///
@@ -156,7 +166,17 @@ fn notepad() -> Result<Win, String> {
     if let Some(win) = target() {
         return Ok(win);
     }
-    let _ = std::process::Command::new("notepad.exe").spawn();
+    // Notepad on Win11 restores the tabs it had last time — its command line carries
+    // `/SESSION:...` — so starting it bare brings back the owner's own documents and nothing else,
+    // which is exactly what this check must not type into. Naming a file of our own is what makes
+    // "a new Notepad" into "a blank document": the file is already there and already empty, so
+    // opening it dirties nothing.
+    let blank = blank_file();
+    let mut opened = std::process::Command::new("notepad.exe");
+    if let Some(path) = blank.as_deref() {
+        opened.arg(path);
+    }
+    let _ = opened.spawn();
     let began = Instant::now();
     while began.elapsed() < Duration::from_millis(LAUNCH_WAIT_MS) {
         std::thread::sleep(Duration::from_millis(LAUNCH_STEP_MS));
