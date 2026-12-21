@@ -1,0 +1,99 @@
+diff --git a/shell/src-tauri/src/reach.rs b/shell/src-tauri/src/reach.rs
+index 5f88391..01246a1 100644
+--- a/shell/src-tauri/src/reach.rs
++++ b/shell/src-tauri/src/reach.rs
+@@ -401,2 +401,11 @@ fn real_text(win: &Win, text: &str, clear: bool, gate: &mut Gate) -> Value {
+ 
++/// Whether this answer is a fill that stopped because the owner's hands came back.
++///
++/// A cut-short fill is neither a failure nor a finished fill. `chars` and `rest` say how much of the
++/// line went in, `stoppedBy` says who ended it, and the read-back stays unset: "is the whole line in
++/// the document" stopped being the question the moment the owner took the keyboard back.
++fn interrupted(answer: &Value) -> bool {
++    answer.get("stoppedBy").and_then(|v| v.as_str()) == Some("user")
++}
++
+ fn fill(win: &Win, rect: RECT, text: &str, clear: bool, gate: &mut Gate) -> Value {
+@@ -441,2 +450,8 @@ fn fill(win: &Win, rect: RECT, text: &str, clear: bool, gate: &mut Gate) -> Valu
+     }
++    // Stopped by the owner: the few characters that did go in already made the document grow, and
++    // stamping that growth as a verified fill would be the same false pass this read-back exists to
++    // stop — a line one word short of the acceptance, reported as done.
++    if interrupted(&typed) {
++        return typed;
++    }
+     match &typed_before {
+@@ -692,2 +707,18 @@ mod tests {
+ 
++    #[test]
++    fn a_fill_the_owner_cut_short_is_not_a_finished_fill() {
++        // 主人中途接手：答案带 stoppedBy，说明这一行没打完，于是不套读回、不标「填进去了」
++        assert!(interrupted(&json!({
++            "ok": true,
++            "method": "sendInput",
++            "chars": 4,
++            "rest": " 到 Windows 了",
++            "stoppedBy": "user",
++        })));
++        // 打完了的答案不走这条分支
++        assert!(!interrupted(&json!({ "ok": true, "chars": 16, "stoppedBy": null })));
++        assert!(!interrupted(&json!({ "ok": true, "chars": 16 })));
++        assert!(!interrupted(&json!({ "ok": false, "error": "不行" })));
++    }
++
+     #[test]
+ diff --git a/shell/src-tauri/src/selfcheck.rs b/shell/src-tauri/src/selfcheck.rs
+index 582d054..c046b8b 100644
+--- a/shell/src-tauri/src/selfcheck.rs
++++ b/shell/src-tauri/src/selfcheck.rs
+@@ -320,2 +320,10 @@ fn landed(fill: &Value, before: &Option<String>, after: &Option<String>) -> bool
+ /// a broken fill stays "green" for months.
++/// Whether `fill` stopped because the owner's hands came back.
++///
++/// Acceptance reads this as a stop, not as a pass: the line is half written, and a bubble that says
++/// 「过得去」 over half a line is the same inflated score as calling a dropped `WM_CHAR` a fill.
++fn interrupted(fill: &Value) -> bool {
++    fill.get("stoppedBy").and_then(|v| v.as_str()) == Some("user")
++}
++
+ fn verdict(ringed: bool, click: &Value, fill: &Value, landed: bool) -> String {
+@@ -330,2 +338,14 @@ fn verdict(ringed: bool, click: &Value, fill: &Value, landed: bool) -> String {
+     }
++    if interrupted(fill) {
++        let chars = fill.get("chars").and_then(|v| v.as_u64()).unwrap_or(0);
++        let rest = fill
++            .get("rest")
++            .and_then(|v| v.as_str())
++            .map(|left| left.chars().count())
++            .unwrap_or(0);
++        return format!(
++            "手停下了：圈画了、点中了，打了 {} 个字以后你接手了，剩下的 {} 个字没再打——这一行没写完",
++            chars, rest
++        );
++    }
+     if !landed {
+@@ -343,5 +363,2 @@ fn verdict(ringed: bool, click: &Value, fill: &Value, landed: bool) -> String {
+     let chars = fill.get("chars").and_then(|v| v.as_u64()).unwrap_or(0);
+-    if fill.get("stoppedBy").and_then(|v| v.as_str()) == Some("user") {
+-        return format!("手过得去：圈画了、点中了，{} 个字填进去后你接手了", chars);
+-    }
+     format!("手过得去：圈画了、点中了、{} 个字填进去了。记事本里该多一行“{}”", chars, LINE)
+@@ -367,6 +384,15 @@ mod tests {
+         let click = json!({ "ok": true });
+-        let fill = json!({ "ok": true, "chars": 4, "stoppedBy": "user" });
++        let fill = json!({
++            "ok": true,
++            "chars": 4,
++            "rest": " 到 Windows 了",
++            "stoppedBy": "user",
++        });
++        // Even with growth in the document, a stop is not a pass: half a line is not the line.
+         let line = verdict(true, &click, &fill, true);
+-        assert!(line.contains("你接手了"), "{line}");
++        assert!(!line.contains("手过得去"), "a cut-short fill is not a pass: {line}");
++        assert!(line.starts_with("手停下了："), "{line}");
+         assert!(line.contains("4 个字"), "{line}");
++        assert!(line.contains("剩下的 12 个字"), "says how much is left: {line}");
++        assert!(line.contains("没写完"), "{line}");
+     }
+#
