@@ -1,0 +1,188 @@
+diff --git a/shell/src-tauri/src/ink.rs b/shell/src-tauri/src/ink.rs
+index 74a4e55..0fd48ee 100644
+--- a/shell/src-tauri/src/ink.rs
++++ b/shell/src-tauri/src/ink.rs
+@@ -95,6 +95,56 @@ pub(crate) struct Gone {
+ 
+ static GONE: Mutex<Option<Gone>> = Mutex::new(None);
+ 
++/// The window belongs to one mark at a time.
++///
++/// Two things go wrong without this. A second `point` inside the first mark's hold would have its
++/// ring taken down by the first mark's timer, so the mark the owner just asked for leaves early. And
++/// `repaint` — which fires whenever the page finishes loading — would put a stored ring back up
++/// after its hold was over, with no timer left to take it down: a ring standing on the desktop for
++/// as long as the app runs. The serial decides who may hide it; `until` decides whether there is
++/// anything to draw at all.
++struct Marks {
++    serial: u64,
++    until: Option<Instant>,
++}
++
++impl Marks {
++    const fn new() -> Self {
++        Marks {
++            serial: 0,
++            until: None,
++        }
++    }
++
++    /// Start a mark that is due to come down at `until`, and return the serial that owns it.
++    fn begin(&mut self, until: Instant) -> u64 {
++        self.serial += 1;
++        self.until = Some(until);
++        self.serial
++    }
++
++    /// Whether `serial` is still the mark the window belongs to. An older mark's timer must not
++    /// take down a ring someone asked for afterwards.
++    fn is_newest(&self, serial: u64) -> bool {
++        serial == self.serial
++    }
++
++    /// Whether the newest mark is still inside its hold. `None` before the first mark and after the
++    /// window was taken down: either way there is nothing to draw.
++    fn still_up(&self, now: Instant) -> bool {
++        matches!(self.until, Some(until) if now < until)
++    }
++
++    /// The newest mark is over: the window is hidden and no repaint may bring it back.
++    fn finished(&mut self, serial: u64) {
++        if self.is_newest(serial) {
++            self.until = None;
++        }
++    }
++}
++
++static MARKS: Mutex<Marks> = Mutex::new(Marks::new());
++
+ /// Keep the handle the hands thread cannot hold: `hands::serve` runs off the UI thread on purpose.
+ pub(crate) fn attach(app: AppHandle) {
+     if let Ok(mut slot) = APP.lock() {
+@@ -125,6 +175,13 @@ pub(crate) fn show(screen: Rect) -> bool {
+         *slot = None;
+     }
+ 
++    // Claimed before the paint is queued, so the timer that comes down 900 ms from now is already
++    // the newest one by the time anything could ask again.
++    let serial = match MARKS.lock() {
++        Ok(mut marks) => marks.begin(Instant::now() + Duration::from_millis(HOLD_MS)),
++        Err(_) => 0,
++    };
++
+     let up = app.clone();
+     let painter = up.clone();
+     if up.run_on_main_thread(move || paint(&painter, ring)).is_err() {
+@@ -141,7 +198,7 @@ pub(crate) fn show(screen: Rect) -> bool {
+         // sentence about this mark should quote the window, not the request.
+         let after_ms = began.elapsed().as_millis() as u64;
+         let hider = down.clone();
+-        let _ = down.run_on_main_thread(move || hide(&hider, after_ms));
++        let _ = down.run_on_main_thread(move || hide(&hider, serial, after_ms));
+     });
+     true
+ }
+@@ -150,7 +207,16 @@ pub(crate) fn show(screen: Rect) -> bool {
+ /// asked for; without this the first `point` of a session would show an empty window.
+ pub(crate) fn repaint(app: &AppHandle) {
+     let last = LAST.lock().ok().and_then(|slot| *slot);
+-    if let Some(ring) = last {
++    let Some(ring) = last else {
++        return;
++    };
++    // A page that loads late must not put a ring back up: past the hold the window is hidden and the
++    // mark is over, and no timer is left to take a repainted ring down.
++    let up = MARKS
++        .lock()
++        .map(|marks| marks.still_up(Instant::now()))
++        .unwrap_or(false);
++    if up {
+         paint(app, ring);
+     }
+ }
+@@ -200,8 +266,18 @@ pub(crate) fn last_gone() -> Option<Gone> {
+     GONE.lock().ok().and_then(|slot| *slot)
+ }
+ 
+-fn hide(app: &AppHandle, after_ms: u64) {
++fn hide(app: &AppHandle, serial: u64, after_ms: u64) {
++    // A newer mark took the window over while this one was waiting out its hold: its ring is not
++    // this timer's to remove, and the newer one keeps its own ending.
++    let newest = MARKS
++        .lock()
++        .map(|marks| marks.is_newest(serial))
++        .unwrap_or(true);
++    if !newest {
++        return;
++    }
+     let Some(window) = app.get_webview_window("ink") else {
++        finish(serial);
+         return;
+     };
+     let _ = window.hide();
+@@ -214,6 +290,14 @@ fn hide(app: &AppHandle, after_ms: u64) {
+     if let Ok(mut slot) = GONE.lock() {
+         *slot = Some(gone);
+     }
++    finish(serial);
++}
++
++/// Mark the window as free: from here a repaint draws nothing, because there is no mark to draw.
++fn finish(serial: u64) {
++    if let Ok(mut marks) = MARKS.lock() {
++        marks.finished(serial);
++    }
+ }
+ 
+ #[cfg(test)]
+@@ -270,6 +354,50 @@ mod tests {
+         }
+     }
+ 
++    #[test]
++    fn nothing_is_up_before_the_first_mark() {
++        // No mark has been asked for, so a repaint has nothing to draw and finds no deadline.
++        assert!(!Marks::new().still_up(Instant::now()));
++    }
++
++    #[test]
++    fn a_mark_is_up_only_until_its_hold_runs_out() {
++        let now = Instant::now();
++        let mut marks = Marks::new();
++        marks.begin(now + Duration::from_millis(HOLD_MS));
++        // The page finished loading while the ring was still due up: draw it.
++        assert!(marks.still_up(now));
++        assert!(marks.still_up(now + Duration::from_millis(HOLD_MS - 1)));
++        // The hold is over: a late page load must not put a ring up that nothing would take down.
++        assert!(!marks.still_up(now + Duration::from_millis(HOLD_MS)));
++    }
++
++    #[test]
++    fn a_second_mark_owns_the_window() {
++        // Two `point`s inside one hold: the first timer must not cut the second ring short.
++        let now = Instant::now();
++        let mut marks = Marks::new();
++        let first = marks.begin(now + Duration::from_millis(HOLD_MS));
++        let second = marks.begin(now + Duration::from_millis(HOLD_MS));
++        assert_ne!(first, second);
++        assert!(!marks.is_newest(first));
++        assert!(marks.is_newest(second));
++    }
++
++    #[test]
++    fn a_finished_mark_leaves_nothing_to_repaint() {
++        let now = Instant::now();
++        let mut marks = Marks::new();
++        let serial = marks.begin(now + Duration::from_millis(HOLD_MS));
++        marks.finished(serial);
++        assert!(!marks.still_up(now));
++        // The older mark cannot clear a newer one.
++        let older = marks.begin(now + Duration::from_millis(HOLD_MS));
++        marks.begin(now + Duration::from_millis(HOLD_MS));
++        marks.finished(older);
++        assert!(marks.still_up(now));
++    }
++
+     #[test]
+     fn a_window_off_the_origin_keeps_its_own_coordinates() {
+         // Second monitor: x starts at 1920, and the pad must not pull the ring back to the left.
