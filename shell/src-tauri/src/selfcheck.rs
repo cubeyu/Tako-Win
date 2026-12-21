@@ -148,6 +148,15 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
     // months, and reading it a second time here is what lets the two answers disagree.
     let typed_after = document_text(&win);
     let landed = landed(&fill, &typed_before, &typed_after);
+    // The ring promises to leave by itself. Its 900 ms ran out while the click and the fill were
+    // happening, so by now the window has its own answer to "did it go away" — and a ring still
+    // standing over the control it named is the one failure worse than no ring at all.
+    if let Some(gone) = ink::last_gone() {
+        eprintln!(
+            "Tako self-check: 墨圈已收 visible={} 停了 {} ms",
+            gone.visible, gone.after_ms
+        );
+    }
     say(app, &verdict(ringed, &click, &fill, landed));
 }
 
