@@ -370,7 +370,7 @@ fn area(win: &Win) -> i64 {
 }
 
 /// Put one sentence in the bubble, from the main thread: this runs on a thread of its own and the
-/// bubble is a window.
+/// bubble is a window. Then report what the bubble itself says about having said it.
 fn say(app: &AppHandle, text: &str) {
     eprintln!("Tako self-check: {text}");
     let handle = app.clone();
@@ -379,6 +379,48 @@ fn say(app: &AppHandle, text: &str) {
         let hold = crate::say::hold_ms_for(&line);
         crate::say::show(&handle, &line, hold);
     });
+    report_bubble();
+}
+
+/// What the card says about itself, now that it has been asked to speak.
+///
+/// The bubble is the one place the owner reads the verdict, and until now nothing reported whether
+/// it ever reached the screen — the same gap the ring had. The sentence is handed to the main
+/// thread, so this waits the same moment the ring waits, reads back the window's own answer, and
+/// then waits out the hold to see the card leave rather than be told it will.
+fn report_bubble() {
+    std::thread::sleep(Duration::from_millis(120));
+    let Some(said) = crate::say::last_shown() else {
+        eprintln!("Tako self-check: 气泡没说话（没有 say 窗口）");
+        return;
+    };
+    eprintln!(
+        "Tako self-check: 气泡 {}x{} @ ({}, {}) visible={} 上屏 {} ms 前（要停 {} ms）",
+        said.w,
+        said.h,
+        said.x,
+        said.y,
+        said.visible,
+        said.at.elapsed().as_millis(),
+        said.hold_ms
+    );
+    let until = Instant::now() + Duration::from_millis(said.hold_ms + 800);
+    while Instant::now() < until {
+        if let Some(gone) = crate::say::last_gone() {
+            if gone.serial == said.serial {
+                eprintln!(
+                    "Tako self-check: 气泡已收 visible={} 在屏上挂了 {} ms（从请求算 {} ms）",
+                    gone.visible, gone.held_ms, gone.after_ms
+                );
+                return;
+            }
+        }
+        std::thread::sleep(Duration::from_millis(60));
+    }
+    eprintln!(
+        "Tako self-check: 气泡没自己收（等了 {} ms 还没回话）",
+        said.hold_ms + 800
+    );
 }
 
 /// Whether a `reach` answer says the step happened.

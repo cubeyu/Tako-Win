@@ -8,6 +8,8 @@
 //! with tests.
 
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use tauri::{AppHandle, Manager};
 
@@ -96,6 +98,50 @@ pub(crate) fn hold_ms_for(text: &str) -> u64 {
 /// Bumped on every sentence, so the timer from an older one cannot hide a newer one.
 static SHOWN: AtomicU64 = AtomicU64::new(0);
 
+/// What the last sentence actually put on screen. `show` can only answer "asked"; this is the
+/// window's own account, read back after it was shown, so a log can say the card was there without
+/// a screenshot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Said {
+    /// Which sentence this answer belongs to. A card from an older sentence is not this one's, and
+    /// quoting its size would make a bubble nobody saw look reported.
+    pub serial: u64,
+    pub visible: bool,
+    pub x: i32,
+    pub y: i32,
+    pub w: i32,
+    pub h: i32,
+    /// How long this sentence was asked to stay up, so a reader can tell "went away on time" from
+    /// "went away early".
+    pub hold_ms: u64,
+    /// When the window answered. The hold counts from here.
+    pub at: Instant,
+}
+
+static SAID: Mutex<Option<Said>> = Mutex::new(None);
+
+/// How the last sentence ended: whether the card was still up when its hold ran out, and how long
+/// it stayed, counted from the window's own answer rather than from the request.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Gone {
+    pub serial: u64,
+    pub visible: bool,
+    pub after_ms: u64,
+    pub held_ms: u64,
+}
+
+static GONE: Mutex<Option<Gone>> = Mutex::new(None);
+
+/// The last thing `show` saw, for a check that has no eye of its own.
+pub(crate) fn last_shown() -> Option<Said> {
+    SAID.lock().ok().and_then(|slot| *slot)
+}
+
+/// How the last sentence ended. `None` until a sentence has been taken down.
+pub(crate) fn last_gone() -> Option<Gone> {
+    GONE.lock().ok().and_then(|slot| *slot)
+}
+
 /// Put `text` in the bubble, place it beside the octopus, show it, and hide it again after
 /// `hold_ms` unless something newer has taken its place.
 pub(crate) fn show(app: &AppHandle, text: &str, hold_ms: u64) {
@@ -139,12 +185,48 @@ pub(crate) fn show(app: &AppHandle, text: &str, hold_ms: u64) {
     let _ = window.show();
 
     let ticket = SHOWN.fetch_add(1, Ordering::SeqCst) + 1;
+    // The card's own account of itself, taken after `show`: where it landed and whether it is on
+    // screen. Everything above this line is a request; only this part can be reported back.
+    let at = Instant::now();
+    let mut read_back = Said {
+        serial: ticket,
+        visible: window.is_visible().unwrap_or(false),
+        x: 0,
+        y: 0,
+        w: size.0,
+        h: size.1,
+        hold_ms,
+        at,
+    };
+    if let Ok(pos) = window.outer_position() {
+        read_back.x = pos.x;
+        read_back.y = pos.y;
+    }
+    if let Ok(span) = window.outer_size() {
+        read_back.w = span.width as i32;
+        read_back.h = span.height as i32;
+    }
+    if let Ok(mut slot) = SAID.lock() {
+        *slot = Some(read_back);
+    }
+
     let handle = app.clone();
     std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_millis(hold_ms));
+        std::thread::sleep(Duration::from_millis(hold_ms));
         if SHOWN.load(Ordering::SeqCst) == ticket {
             if let Some(window) = handle.get_webview_window("say") {
                 let _ = window.hide();
+                // Read back, not assumed. A window that will not answer counts as still up, because
+                // that is the side the owner notices: a card left standing on the desktop.
+                let gone = Gone {
+                    serial: ticket,
+                    visible: window.is_visible().unwrap_or(true),
+                    after_ms: hold_ms,
+                    held_ms: at.elapsed().as_millis() as u64,
+                };
+                if let Ok(mut slot) = GONE.lock() {
+                    *slot = Some(gone);
+                }
             }
         }
     });
