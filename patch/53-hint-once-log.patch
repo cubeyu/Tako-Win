@@ -36,21 +36,8 @@ index ae2d160..8e5d444 100644
 +}
 +
  /// Say `text` in the bubble the first time `id` comes up, and stay quiet about it afterwards.
-@@ -78,3 +109,14 @@ pub(crate) fn say_once(app: &AppHandle, id: &str, text: &str) -> bool {
+@@ -78,15 +109,27 @@ fn write(path: &Path, ids: &[String]) {
  pub(crate) fn say_once(app: &AppHandle, id: &str, text: &str) -> bool {
--    if app.get_webview_window("say").is_none() {
--        return false;
--    }
--    let Some(path) = store(app) else {
--        return false;
--    };
--    let mut ids = read(&path);
--    if !remember(&mut ids, id) {
--        return false;
--    }
--    crate::say::show(app, text, crate::say::hold_ms_for(text));
--    write(&path, &ids);
--    true
 +    let path = store(app);
 +    let out = take(app, path.as_deref(), id, text);
 +    // The decision goes to the log, not just the fact that something happened: a launch that stays
@@ -63,23 +50,28 @@ index ae2d160..8e5d444 100644
 +/// readable in one place: no bubble before no record, and the record written only after the line
 +/// is up.
 +fn take(app: &AppHandle, at: Option<&Path>, id: &str, text: &str) -> Once {
-+    if app.get_webview_window("say").is_none() {
+     if app.get_webview_window("say").is_none() {
+-        return false;
 +        return Once::NoBubble;
-+    }
+     }
+-    let Some(path) = store(app) else {
+-        return false;
 +    let Some(path) = at else {
 +        return Once::NoStore;
-+    };
+     };
+-    let mut ids = read(&path);
 +    let mut ids = read(path);
-+    if !remember(&mut ids, id) {
+     if !remember(&mut ids, id) {
+-        return false;
 +        return Once::Already;
-+    }
-+    crate::say::show(app, text, crate::say::hold_ms_for(text));
+     }
+     crate::say::show(app, text, crate::say::hold_ms_for(text));
+-    write(&path, &ids);
+-    true
 +    write(path, &ids);
 +    Once::Said
  }
-@@ -162,2 +204,26 @@ mod tests {
-     fn an_empty_record_is_still_a_json_array() {
-         assert_eq!(encode(&[]), "[]\n");
+@@ -163,2 +206,24 @@ mod tests {
      }
 +
 +    #[test]
