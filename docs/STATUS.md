@@ -4,6 +4,7 @@
 > 本文件只回答三件事：版本是多少、每个模块真到哪一步、还差什么才算「能用」。
 > 03:35 这一轮没有代码改动（环境只有云主机，`cargo test` 跑不了），只把 77 ms 的候选拿旧数字筛了一遍、记了补记之二十七；下面那行 02:55 仍是最后一次代码核对。
 > 05:49 补：`CHANGELOG.md` 的 0.4.0 条目补上了（见补记之二十八），这一轮仍未动代码——环境只有云主机，没有 Windows 桌面，`cargo test` 跑不了；CI 是本轮开头按 `1353df3e` 读的，`137 passed`（run `50883743816`）。下面那行 02:55 仍是最后一次真机核对。
+> 07:12 这一轮有代码改动（见补记之二十九）：气泡不再吃点击（`say` 窗补 `set_ignore_cursor_events(true)`，与 `goo`/`ink` 一致），收不收从「睡够就收」改成「有人指着就等、手一抬再留 700 ms」（`say::next_wait` / `say::over_card`，每 120 ms 看一眼指针）。Linux 上 `cargo check --tests --target x86_64-pc-windows-msvc` 0 error（`llvm-rc` 用只写占位文件的脚本顶住，仅做类型检查）；单测要 Windows 才跑得起来，CI 是裁判。下面那行 02:55 仍是最后一次真机核对。
 > 最后核对：2026-12-22 02:55 CST（逐字浮现的「字一个个出来」这一轮由页面自己报数：`say.html` 每写一个字就调一次 `say_progress { shown, ms }`（`ms` 取 `performance.now() - began`），`say.rs` 的 `Drawn` 只认当前 serial 的报告，记下第 1 / 第 2 / 最后一个字的时刻与通报次数；`--self-check` 真机读到 `气泡页面自己报 49 次：第 1 字 @ 0 ms，第 2 字 @ 69 ms，第 49 字 @ 3697 ms；壳算写 3415 ms`。49 次通报说明字是真的一字一字出来的（一次跳到头只会有 1 次、`second_ms` 为 `None`）；但同一行数也量出新问题：实测约 77 ms 一个字，比两边写着的 55 ms 慢。本机与 CI 都是 `137 passed`（run `50873845542`）。见补记之二十六）。
 > 0.4.x 的验收也搬回来了：托盘「试一下手」（`selfcheck.rs`）不经模型，自己找记事本、圈正文、点一下、填一行，再在气泡里报哪一步过、哪一步没过。
 > 真机两遍（2026-12-21 22:05 CST）：两遍都是 16 个字、都走到「手过得去」——第一遍在现开的空白文件上填进去，第二遍认出上一轮自己留下的那 16 个字、清掉再填。补记之十九那个挡路的 `d` 没再出现；那一晚它的现场是「记事本标题带 `*`、填之前正文读到 1 个字符 13（CR）」的脏标签页，这一轮从 0 字节的干净文件起跑，见补记之二十一。
@@ -447,3 +448,14 @@ Tako self-check: 墨圈 <w>x<h> @ (<x>, <y>) visible=<true|false>
 - 改法：`CHANGELOG.md` 42,613 B 超单文件写入上限，走 `patch/59` + `patch-apply.yml`。补丁正文由 `/tmp` 里只含这两份文件的仓库 `git diff -U1` 生成，插入点用 Python 脚本做、每条 `assert` 只命中一次，apply 到干净副本后与编辑结果比 sha256。补丁里的路径按真树写（`CHANGELOG.md` 在根、`STATUS.md` 在 `docs/`），生成前先按提交 sha 确认这两条路径存在——`git apply` 找不到文件会整份失败，补丁留在原地。
 - 还欠着：`PROGRESS.md` 仍是 Mac 时代的内容；77 ms 仍分不开（要 Windows）；横向 87 px 的处置等你拍板，`place` 没动。
 
+
+## 12-22 补记之二十九：气泡不吃点击，主人看着就不收
+
+- 开工读数：head `c92ff9ba`（自 `20:47:30Z` 起没再变）；按该 sha 读 `.ci/last-check.txt`：`commit: 983790b0` / `run: 50895161734` / `137 passed` / `TEST_EXIT=0` / `EXIT=0`，25 个源码 sha256 与上一轮记录逐条相同。
+- 前两轮都卡在同一句话上：环境只有云主机，`cargo test` 跑不了，所以不碰 Rust。这一轮先把「Linux 上能不能至少把类型检查做完」试出来了：`cargo check --target x86_64-pc-windows-msvc` 可以（check 不链接）。缺的两样都有解——`icons/icon.ico`（`tauri-build` 要它，按 32×32 BGRA 手写一个），`llvm-rc`（`tauri-winres` 要它生成 `.res`，用只写占位文件的脚本顶住；真构建仍在 CI 的 Windows 上跑）。教训一条：`cargo check` 默认不看 `#[cfg(test)]`，要看单测代码得 `--tests`。
+- 改的两处：`main.rs` 的 setup 里给 `say` 窗加 `set_ignore_cursor_events(true)`——卡片托着一句话，但它不是按钮，点击要穿到后面那个窗口去（`goo` 与 `ink` 早就这样）；`say.rs` 的收场从「睡够 `hold_ms` 就收」改成每 120 ms 看一眼指针：指针在卡片上就把剩下的时间换成 700 ms 宽限（一直在看就一直不收），手一抬从这 700 ms 开始数。
+- 为什么不交给页面自己报事件：窗口不吃指针事件，页面永远不知道手在不在上面；指针只能从桌面读（`AppHandle::cursor_position`，物理像素，和卡片落点同一套坐标）。
+- 有唯一正解的部分都配了测试：`over_card`（半开区间，右下边不算卡片的）、`next_wait`（只剩 60 ms 时伸过手，也给满 700 ms）、外加一条「每看一眼只减 120，5015 ms 的场地 42 眼走完」——防的是以后有人把分段 sleep 改回整段，把场地悄悄拉长。断言里的数字先用 Python 复算过一遍才写进去。
+- 尚未真机：鼠标停在气泡上不收、以及点击穿过去，都要 Windows 上一只手才看得见。CI 绿只证明编译干净、既有 137 条与新增 5 条都过。`Gone.held_ms` 现在可能明显大于 `after_ms`——那就是有人在看，读数能分开。
+- 走法：`say.rs` 21.5 KB 本来够单文件覆盖，这轮仍走 `patch/`：`patch/60` 带 `say.rs` 与 `main.rs`，`patch/61` 带 `docs/STATUS.md`（这份 103 KB，只能打补丁）。正文由 `git diff -U3` 出，干净副本上 `git apply --check` 过后再比 sha256；推上去的补丁也按提交 sha 读回比一次。
+- 还欠着：77 ms 仍要 Windows 才量得清；横向 87 px 等你拍板，`place` 没动；`PROGRESS.md` 还是 Mac 时代的内容。
