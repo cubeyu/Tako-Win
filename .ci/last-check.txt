@@ -1,18 +1,19 @@
-commit:   47e31eb7c43e0cb978f6595957751066b5a701dc
+commit:   574298f961cc624ef5bf9c9e8f9f440a7a7f1169
 ref:      main
-run:      50906494064
-when:     2026-12-21 21:45:46 UTC
+run:      50920054886
+when:     2026-12-21 22:59:30 UTC
 rustc:    rustc 1.100.1 (20ddd0171 2026-11-25)
 cargo:    cargo 1.100.1 (3acc79c0c 2026-11-05)
 source:   the checkout, no tarball
 src/agent.rs : BC56DE0123233F974513F2566FD84D59FE59D22A0150A016C24ED6A3D03FF4B8
+src/alone.rs : F9A1D12241A1629B20EF67E47374326AAF0F6AEE42712F3A5AFC2FC626F15379
 src/bridge.rs : 5DC0892FD94309A659938737E2249A62829C95A04E96078507055C643E9CB601
 src/dress.rs : 4A25EAAA23A8D1A7AA0894DA67ACEF2D5CEAA964BF5571BB8A9EEBE85EBBB3E6
 src/goo.rs : 39076F2762F92A2B159A728BD458AC098CE765C54627117298BA9FE616C21D7F
 src/hands.rs : B96B7A93CB27AF3EBC90415B6EB80497DCB395F6D468EED30E32C85801348AC7
 src/hints.rs : 99364E898B8878E1A63FE4398FD19EB798AE1515536F3F677DF99A82DF42D866
 src/ink.rs : CB206E582A35024190FF3AF65A90574DCE31C37C4FBB179B2D89487D0F055AC1
-src/main.rs : 638A0384E5BE1024A7E834E05319A085AE41E5ED0E92BC0BDC8B1B104AAE764D
+src/main.rs : 62FBD6B8E59E115D13C41DE32E325E8B0DDC7CD5E9EF68BC1E728882F40B910A
 src/nap.rs : E0D59F8047BD965CB49BA07DE738574AEC73982F42315C13F40F2254977135D3
 src/palette.rs : 1C9D176D31E099BD054E96F285CDC4FB2AD36335157322EC17643FE3E1846FEE
 src/reach.rs : 9C7BA11105C381EB08D294B95CB37B0FE63223CA04F235FE055A0B3CC9A97658
@@ -58,9 +59,9 @@ src/timeline.rs : 7AA0980F3BA86F6D051C0DC8431153BB57FBD3B3DFD9CCD6B5C7820375F829
    Compiling markup5ever v0.40.0
    Compiling html5ever v0.40.1
    Compiling selectors v0.41.0
-   Compiling schemars v0.8.22
-   Compiling dom_query v0.30.1
    Compiling urlpattern v0.6.0
+   Compiling dom_query v0.30.1
+   Compiling schemars v0.8.22
    Compiling tauri-utils v2.11.1
    Compiling vswhom-sys v0.1.3
    Compiling vswhom v0.1.0
@@ -69,10 +70,11 @@ src/timeline.rs : 7AA0980F3BA86F6D051C0DC8431153BB57FBD3B3DFD9CCD6B5C7820375F829
    Compiling tao v0.38.0
    Compiling tokio v1.55.0
    Compiling ureq v2.12.1
+   Compiling tauri-runtime v2.13.1
    Compiling tauri-build v2.8.1
    Compiling tauri-codegen v2.8.1
-   Compiling tauri-runtime v2.13.1
    Compiling tauri-runtime-wry v2.14.0
+   Compiling windows v0.58.0
    Compiling tauri v2.13.1
    Compiling tako-shell v0.1.0 (D:\a\Tako-Win\Tako-Win\shell\src-tauri)
    Compiling tauri-macros v2.8.1
@@ -531,35 +533,38 @@ warning: method `path` is never used
     |            ^^^^
 
 warning: `tako-shell` (bin "tako-shell" test) generated 50 warnings
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 16s
-     Running unittests src\main.rs (shell\src-tauri\target\x86_64-pc-windows-msvc\debug\build\tako-shell/c3deb7a7c6003072\out\tako_shell-c3deb7a7c6003072.exe)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 09s
+     Running unittests src\main.rs (shell\src-tauri\target\x86_64-pc-windows-msvc\debug\build\tako-shell/28f9312893ead366\out\tako_shell-28f9312893ead366.exe)
 
-running 142 tests
-test agent::tests::a_failed_session_leaves_a_note_behind ... ok
+running 145 tests
 test agent::tests::exit_code_decides_the_resting_face ... ok
-test agent::tests::mapped_states_are_page_states ... ok
 test agent::tests::every_printed_line_maps_to_a_state_the_page_has ... ok
+test agent::tests::a_failed_session_leaves_a_note_behind ... ok
+test agent::tests::mapped_states_are_page_states ... ok
 test agent::tests::the_flag_is_what_hands_reads ... ok
 test agent::tests::the_request_is_background_on_one_named_app_with_yes_and_nothing_else ... ok
+test alone::tests::a_stale_last_error_does_not_look_like_a_running_shell ... ok
+test alone::tests::the_name_goes_free_again_when_the_shell_leaves ... ok
+test alone::tests::the_second_shell_finds_the_name_taken ... ok
+test dress::tests::a_damaged_file_reads_as_nothing_worn ... ok
 test dress::tests::a_listed_value_is_kept ... ok
 test dress::tests::a_patch_leaves_the_axes_it_does_not_name_alone ... ok
-test dress::tests::a_damaged_file_reads_as_nothing_worn ... ok
 test dress::tests::a_value_the_page_would_refuse_is_dropped ... ok
-test dress::tests::an_empty_outfit_says_nothing_to_the_page ... ok
 test dress::tests::an_empty_outfit_is_still_a_json_object ... ok
+test dress::tests::an_empty_outfit_says_nothing_to_the_page ... ok
 test dress::tests::an_unknown_axis_is_dropped ... ok
 test dress::tests::the_script_names_the_axis_and_what_is_on_it ... ok
 test dress::tests::what_is_written_is_what_is_read ... ok
 test hands::tests::a_step_carries_its_pair_of_shots_and_its_index ... ok
-test hands::tests::a_step_that_never_acted_says_the_after_half_is_missing ... ok
 test hands::tests::the_document_is_the_biggest_thing_to_type_in ... ok
+test hands::tests::a_step_that_never_acted_says_the_after_half_is_missing ... ok
 test hands::tests::the_task_tier_starts_on_without_the_ambient_one ... ok
 test hints::tests::a_damaged_file_reads_as_nothing_said ... ok
-test hints::tests::a_new_id_is_remembered ... ok
 test hints::tests::a_second_id_does_not_displace_the_first ... ok
-test agent::tests::no_client_means_no_session ... ok
+test hints::tests::a_new_id_is_remembered ... ok
 test hints::tests::an_empty_record_is_still_a_json_array ... ok
 test hints::tests::each_answer_names_itself_the_hint_and_the_file ... ok
+test agent::tests::no_client_means_no_session ... ok
 test hints::tests::the_same_id_is_not_said_twice ... ok
 test dress::tests::an_outfit_survives_the_file ... ok
 test hints::tests::old_ids_fall_off_the_front ... ok
@@ -600,8 +605,8 @@ test palette::tests::an_empty_skin_is_still_a_json_object ... ok
 test palette::tests::an_empty_skin_says_nothing_to_the_page ... ok
 test palette::tests::an_unknown_token_is_dropped ... ok
 test palette::tests::the_script_names_every_chosen_token ... ok
-test palette::tests::what_is_written_is_what_is_read ... ok
 test reach::tests::a_cleared_document_is_judged_by_its_tail_not_its_length ... ok
+test palette::tests::what_is_written_is_what_is_read ... ok
 test reach::tests::a_client_point_packs_y_above_x ... ok
 test reach::tests::a_document_that_did_not_grow_did_not_take_the_text ... ok
 test reach::tests::a_dropped_post_says_why_the_real_keys_are_asked_for ... ok
@@ -613,17 +618,17 @@ test reach::tests::a_zero_span_axis_does_not_divide_by_zero ... ok
 test reach::tests::input_newer_than_our_own_send_is_the_owners ... ok
 test recorder::api::tests::inference_without_sources_is_dropped ... ok
 test recorder::api::tests::limits_are_clamped ... ok
-test recorder::capture::tests::a_zero_sized_frame_still_makes_a_valid_file ... ok
 test recorder::capture::tests::crop_keeps_the_asked_window_and_the_labels ... ok
+test recorder::capture::tests::a_zero_sized_frame_still_makes_a_valid_file ... ok
 test recorder::capture::tests::the_bmp_header_describes_the_frame ... ok
 test recorder::capture::tests::the_pixels_are_written_bottom_up ... ok
 test recorder::event::tests::error_lines_never_look_like_frames ... ok
 test recorder::event::tests::quote_escapes_what_json_requires ... ok
-test recorder::phash::tests::first_frame_always_counts ... ok
 test recorder::api::tests::text_is_chunked_by_chars_not_bytes ... ok
-test recorder::phash::tests::flat_frames_hash_the_same ... ok
+test recorder::phash::tests::first_frame_always_counts ... ok
 test recorder::phash::tests::hex_round_trips ... ok
 test recorder::policy::tests::blacklist_wins_over_everything_else ... ok
+test recorder::phash::tests::flat_frames_hash_the_same ... ok
 test recorder::policy::tests::default_is_closed_and_paused ... ok
 test recorder::policy::tests::enabling_does_not_start_looking ... ok
 test recorder::policy::tests::pausing_survives_being_turned_on_again ... ok
@@ -632,9 +637,9 @@ test recorder::runner::tests::args_accept_the_documented_flags ... ok
 test recorder::runner::tests::args_refuse_a_typo_instead_of_ignoring_it ... ok
 test recorder::runner::tests::privacy_off_costs_nothing_and_says_so ... ok
 test recorder::runner::tests::shot_urls_are_local_paths_not_images ... ok
-test recorder::runner::tests::a_frame_that_cannot_be_written_is_not_reported_as_evidence ... ok
 test recorder::store::tests::ring_evicts_oldest_first ... ok
 test recorder::store::tests::ring_honours_the_byte_ceiling_too ... ok
+test recorder::runner::tests::a_frame_that_cannot_be_written_is_not_reported_as_evidence ... ok
 test say::tests::a_hand_on_the_card_stops_the_clock ... ok
 test say::tests::a_late_hand_still_buys_the_whole_grace ... ok
 test say::tests::a_page_that_jumped_to_the_end_leaves_no_second_step ... ok
@@ -651,8 +656,8 @@ test say::tests::sits_centred_above_the_body ... ok
 test say::tests::stays_inside_when_neither_side_fits ... ok
 test say::tests::the_hold_runs_down_only_while_nobody_is_reading ... ok
 test say::tests::the_logged_writing_time_is_what_the_hold_was_built_from ... ok
-test say::tests::long_sentences_stop_at_the_ceiling ... ok
 test say::tests::the_looks_do_not_stretch_the_hold ... ok
+test say::tests::long_sentences_stop_at_the_ceiling ... ok
 test say::tests::the_page_takes_its_breath_after_the_same_characters ... ok
 test say::tests::the_page_tells_the_shell_how_far_it_has_written ... ok
 test say::tests::the_page_writes_at_the_speed_the_shell_waits_for ... ok
@@ -678,7 +683,7 @@ test tests::the_self_check_flag_is_read_only_after_the_exe ... ok
 test recorder::runner::tests::a_refused_capture_becomes_capture_unavailable_with_the_reason ... ok
 test recorder::runner::tests::one_action_takes_exactly_two_frames_in_order_and_writes_both ... ok
 
-test result: ok. 142 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
+test result: ok. 145 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
 
 TEST_EXIT=0
 
@@ -693,14 +698,23 @@ TEST_EXIT=0
     Checking parking_lot v0.12.5
     Checking idna_adapter v1.2.2
     Checking idna v1.1.0
+    Checking windows v0.58.0
     Checking url v2.5.9
     Checking urlpattern v0.6.0
     Checking tao v0.38.0
-    Checking ureq v2.12.1
     Checking tauri-utils v2.11.1
+    Checking ureq v2.12.1
     Checking tauri-runtime v2.13.1
     Checking tauri-runtime-wry v2.14.0
     Checking tauri v2.13.1
+warning: unused import: `claim_named`
+   --> src\alone.rs:114:22
+    |
+114 | pub use imp::{claim, claim_named};
+    |                      ^^^^^^^^^^^
+    |
+    = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
 warning: function `last_note` is never used
   --> src\agent.rs:77:8
    |
@@ -708,6 +722,20 @@ warning: function `last_note` is never used
    |        ^^^^^^^^^
    |
    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: field `0` is never read
+  --> src\alone.rs:15:10
+   |
+15 |     Mine(Claim),
+   |     ---- ^^^^^
+   |     |
+   |     field in this variant
+   |
+help: consider changing the field to be of unit type to suppress this warning while preserving the field numbering, or remove the field
+   |
+15 -     Mine(Claim),
+15 +     Mine(()),
+   |
 
 warning: method `is_open` is never used
    --> src\ink.rs:232:8
@@ -1311,8 +1339,8 @@ warning: constant `PAGE` is never used
 41 | const PAGE: &str = include_str!("../assets/say.html");
    |       ^^^^
 
-warning: `tako-shell` (bin "tako-shell") generated 79 warnings
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.76s
+warning: `tako-shell` (bin "tako-shell") generated 81 warnings (run `cargo fix --bin "tako-shell" -p tako-shell` to apply 1 suggestion)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.87s
 
 EXIT=0
 
