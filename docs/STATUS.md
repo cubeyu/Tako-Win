@@ -2,7 +2,7 @@
 
 > 一眼看「现在到哪了」。缝什么、按什么顺序缝在 [`ROADMAP.md`](./ROADMAP.md)；验收三档在 [`ACCEPTANCE.md`](./ACCEPTANCE.md)；流水账在 [`PROGRESS.md`](./PROGRESS.md)（**还是 Mac 时代的记录，尚未迁过来**）。
 > 本文件只回答三件事：版本是多少、每个模块真到哪一步、还差什么才算「能用」。
-> 最后核对：2026-12-21 23:40 CST（气泡「贴在章鱼旁边」这一句第一次有数可查：自检多打一行 `章鱼 270x270 @ (2272, 1035)；气泡在它上方，缝 8 px 正好，中心偏 -87 px；屏 2560x1440 @ (0, 0)`，连跑两遍一致——8 px 的缝一个像素不差，横向那 87 px 是 `place` 把 480 宽的气泡夹在屏右缘的结果。CI `129 passed`（run `50836429802`）。见补记之二十三）。
+> 最后核对：2026-12-22 01:20 CST（新手提示「只说一次」第一次在真机上看清：`hints.rs` 的 `say_once` 把四种答案各打一行——头一次 `提示 hello 说了，记进 …\hints.json，往后不再说`，第二次 `提示 hello 上次说过了，这次不吭声（… 里已有）`；同一台机器先删记录跑一趟、再跑一趟，两行都对上，记录文件跑完仍是 14 B 的 `["hello"]`。CI `130 passed`（run `50849603911`）。见补记之二十四）。
 > 0.4.x 的验收也搬回来了：托盘「试一下手」（`selfcheck.rs`）不经模型，自己找记事本、圈正文、点一下、填一行，再在气泡里报哪一步过、哪一步没过。
 > 真机两遍（2026-12-21 22:05 CST）：两遍都是 16 个字、都走到「手过得去」——第一遍在现开的空白文件上填进去，第二遍认出上一轮自己留下的那 16 个字、清掉再填。补记之十九那个挡路的 `d` 没再出现；那一晚它的现场是「记事本标题带 `*`、填之前正文读到 1 个字符 13（CR）」的脏标签页，这一轮从 0 字节的干净文件起跑，见补记之二十一。
 
@@ -117,11 +117,13 @@ Python sidecar 与网关在 12-17 之前已通（面板回复截图在 `pkg-r19`
 
 - `click` / `fill`：**真机过了**（12-21 12:47，托盘「试一下手」在空白记事本上跑通三步；正文读到 16 个字「Tako 到 Windows 了」，磁盘文件仍 0 字节，它没代按保存）。托盘那一格不经模型，跑完气泡会说哪一步过、哪一步没过
 - `point`：圈画得出来（`ink.rs` + `assets/ink.html` 的独立透明窗），也在真机上见过两次（补记之十六、二十一：`893x923 @ (779, 189)`，900 ms 自己收）
-- 章鱼「会说话」：`say` 窗、气泡定位（`say.rs::place`）、逐字浮现与停留时长（`say.html` + `say.rs::hold_ms_for`）、新手提示只出现一次（`hints.rs`）都有了；气泡在真机上自己报上屏（补记之二十二）也报得出它贴在哪（补记之二十三：章鱼 `270x270 @ (2272, 1035)`，缝 8 px 正好，中心偏 -87 px 是屏右缘夹出来的），但逐字浮现与那句「第一次见面」仍没被眼睛看过
+- 章鱼「会说话」：`say` 窗、气泡定位（`say.rs::place`）、逐字浮现与停留时长（`say.html` + `say.rs::hold_ms_for`）、新手提示只出现一次（`hints.rs`）都有了；气泡在真机上自己报上屏（补记之二十二）也报得出它贴在哪（补记之二十三：章鱼 `270x270 @ (2272, 1035)`，缝 8 px 正好，中心偏 -87 px 是屏右缘夹出来的），但逐字浮现仍没被眼睛看过；那句「第一次见面」这一轮能在日志里看见「说了」还是「不吭声」了（补记之二十四），气泡画出来没有，仍只有代码路径可作证
 - 章鱼「懒散」：三件都接上了，也都只在假时钟和假画布里走过，真机上一件都还没亲眼见过——睡相画得出来（`STATES.sleeping` + `drawSleepZ`），`nap.rs` 量着「指针多久没碰过身体」，两分钟就睡、一碰就醒；闲着四十秒从右腰伸一只手、1.5 秒收回（`stir()` + `drawStretchArm`）；闲着九十秒从脚边喷一小摊墨、2.6 秒吸回去（`squirt()` + `drawInkSpill`）
 - 章鱼「装扮」：六个颜色 token 已全部走 `PALETTE`，`window.tako.palette()` 换得动（本机 789 次绘制赋值对照证明默认配色一字未变），`palette_set` 命令 + `palette.json` 落盘，换过的颜色重启还在（stub 的 `AppHandle` + 真临时目录验过）；`axes` 与第一件配饰（头顶蝴蝶结）也进了页面，`window.tako.dress()` 换得动，不戴时 1,332 帧逐字节不变；但面板里既没有选颜色的地方也没有选配饰的地方，配饰同样落盘（`dress_set` + `dress.json`，重启还戴着）——离「用户能换装」还差一个界面
 
 ## 下一步
+
+- 逐字浮现要有一眼：`say.html` 的 `REVEAL_MS` / `PAUSE_MS` 与 `say.rs` 的 `REVEAL_PER_CHAR_MS` / `PAUSE_MS`（55 / 180 ms）是两处各写一遍的数，谁也没数过字。下一步让它自己报「第几个字在第几毫秒上屏」，或者用一次慢放截图对上；横向那 87 px 排在它后面。
 
 - 横向那 87 px 要不要收：这一轮量出气泡在章鱼上方 8 px 一毫不差，但章鱼停在屏右缘（`x=2272`，右边缘 2542，离屏边 18 px）时，480 宽的气泡按中心算会越界 87 px，于是 `place` 把它夹到 2080，气泡左侧盖住章鱼一大半。下一步要么让章鱼靠边时气泡改从左侧伸出去（像 Freefall 那样贴着身体走），要么给气泡一个更窄的靠边形态；先在图上比一比再动代码。
 
@@ -388,3 +390,17 @@ Tako self-check: 墨圈 <w>x<h> @ (<x>, <y>) visible=<true|false>
 - 这行数把三件事同时钉住了：① 章鱼窗物理 270 = 配置的 180 × 1.5，与上一轮解开的 150% 缩放对上；② 气泡底边 889 + 138 = 1027，章鱼顶边 1035，缝正好 8 px——`place` 的那句话不再是算式；③ 中心偏 -87 px 不是错位：章鱼中心 2272 + 135 = 2407，气泡理想左边 2167，但 2167 + 480 = 2647 越出 2560，`place` 按设计夹到 2080，于是中心左移 87。章鱼停在屏右缘 18 px 处，气泡右侧贴着屏边。
 - 机器：`%TEMP%\tako-hb6` 里的源码与 `target` 已删空、`%TEMP%\tako-selfcheck.txt` 已删、记事本与 `tako-shell` 进程一个不留；只剩那个被占用的源目录根（内容已空，句柄释放后可删）。
 - 下一轮：横向 87 px 这一处要不要改（气泡靠边时改从左侧伸出去，或给它一个更窄的靠边形态），先在图上比一比，再决定动不动 `place`。
+
+## 12-22 补记之二十四：只说一次，第一次能看见
+
+- 上一轮结尾写着「`say_once` 不写日志，第二次不吭声这件事从外面看不见」。这一轮把它变成可查的：`hints.rs` 里 `say_once` 的四种答案收成 `enum Once { Said, Already, NoBubble, NoStore }`，每种一句判词（`Once::line(id, at)`，带 id、带文件路径），`say_once` 把决定打进日志再返回；判定本身搬进 `take(app, at, id, text)`——「先看有没有气泡、再看有没有地方记、最后才写盘」这个次序收在一个函数里。新增单测 `each_answer_names_itself_the_hint_and_the_file`：四种答案都带 id；「说过」与「没吭声」不能读成一句；文件路径算答案的一部分。
+- CI 红了一轮，红得对：`patch/53` 落进 main 后，run `50848453532` 的 `cargo test` 编译失败——`error[E0382]: borrow of moved value: said`、`borrow of moved value: already`。测试里我把两个 `String` 放进数组遍历，之后又拿来断言。**本地自证只做了 `rustfmt --check`（只证明能解析），它不是类型检查**；这条错误只有真编译测试才会露出来。`patch/54` 改成借 `&said` / `&already` 之后，本机先跑 `cargo test --release` 到 **130 passed / 0 failed / `TEST_EXIT=0`** 才推。
+- 补丁：`patch/53-hint-once-log.patch` 4,107 B / sha256 `6982725975…`，apply `9fc26b94` → `hints.rs` 8,622 B（`7eaf144d…`）；`patch/54-hint-test-borrow.patch` 1,300 B / `04256cbd…`，apply `0079eef2` → `hints.rs` 8,737 B（`99364e89…`）。两个补丁在 main 上都已 404。CI：run **`50849603911`，130 passed / 0 failed / `TEST_EXIT=0` / `EXIT=0`（commit `0079eef2`）**。本机同版 `cargo test --release` 也是 130 passed。
+- 读回又踩了同一个坑：`patch/53` 补推之后按 `main` 读回，拿到的还是旧那份 4,401 B（CDN），按 `90ad38b8` 读才是 4,107 B、逐位相同。**补丁读回一律按提交 sha**，`main` 只当参考。
+- 另外记一条读 CI 的口径：`patch/*.patch` 那次运行的 `Crate check` 会是红的，原因不在代码——工作流自己在提交那一步报 `error: cannot rebase: You have unstaged changes`（补丁刚被 `git rm` 掉，工作区不干净）。**看绿红只看 apply 提交那次运行的 `.ci/last-check.txt`**。
+- 真机两遍（VIBEBOOK 本机 MSVC 自编，`BUILD_EXIT=0`，重启后增量 45 s，`tako-shell.exe` 9,636,864 B）：
+  - 第一遍（先把 `%APPDATA%\top.techisle.tako\hints.json` 删掉）：`提示 hello 说了，记进 C:\Users\cubeyu\AppData\Roaming\top.techisle.tako\hints.json，往后不再说`；跑完记录文件 14 B / `["hello"]`。
+  - 第二遍（记录在）：`提示 hello 上次说过了，这次不吭声（C:\Users\cubeyu\AppData\Roaming\top.techisle.tako\hints.json 里已有）`。
+  - 跑完记录文件仍是 14 B 的 `["hello"]`，与跑之前逐字节相同；`tako-shell` 进程 0，`%TEMP%\tako-hb7` 清空。0.5 第 2 条到这一步才算「有数可查」——之前只有 7 条单测与一次 stub 端到端。
+- 抓 stderr 的曲折也记一下：`Start-Process -RedirectStandardError` 直接把工具调用拖到超时（和上一轮 build 那次同一个毛病），`cmd /c "exe" 2> file` 成了一次、第二次没落文件；最后走 `run_in_background: true` + `& $exe 2>&1 | Out-File` 才稳。以后抓 `eprintln` 用后台任务。
+- 下一轮：逐字浮现那一眼——它现在是两处各写一遍的常数（页面 55 / 180 ms，Rust 侧同名同值），谁也没数过字。
