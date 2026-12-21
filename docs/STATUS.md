@@ -2,7 +2,7 @@
 
 > 一眼看「现在到哪了」。缝什么、按什么顺序缝在 [`ROADMAP.md`](./ROADMAP.md)；验收三档在 [`ACCEPTANCE.md`](./ACCEPTANCE.md)；流水账在 [`PROGRESS.md`](./PROGRESS.md)（**还是 Mac 时代的记录，尚未迁过来**）。
 > 本文件只回答三件事：版本是多少、每个模块真到哪一步、还差什么才算「能用」。
-> 最后核对：2026-12-21 09:44 CST（CI 的哈希清单改成走目录、按仓库字节算；真机那一眼还没过）。
+> 最后核对：2026-12-21 10:50 CST（主人接手现在算「停下了」，不算「填完」；真机那一眼还没过）。
 > 0.4.x 的验收也搬回来了：托盘「试一下手」（`selfcheck.rs`）不经模型，自己找记事本、圈正文、点一下、填一行，再在气泡里报哪一步过、哪一步没过。
 
 ## 一句话
@@ -222,3 +222,15 @@ Python sidecar 与网关在 12-17 之前已通（面板回复截图在 `pkg-r19`
 - 验的办法就是这条改动自己的产出：新的 `last-check` 里 `src/selfcheck.rs`、`src/reach.rs`、`src/ink.rs`、`src/hands.rs` 四行，与本地对 raw 文件算出的 SHA256 逐个相同（`1E7271B4…` / `43477B52…` / `CFCC6D45…` / `A67C88D5…`）。
 - 也就是说从这一轮起，「CI 提到了哪个文件」不再靠记性：读 `.ci/last-check.txt`，拿仓库字节算一遍哈希就能对上。
 - CI：run `50708925120`，**111 passed / 0 failed**，`TEST_EXIT=0 / EXIT=0`。
+
+## 12-21 补记之十：接手不是完成
+
+验收第 ③ 条要的是「中途一动鼠标，它立刻停手并说清差哪一步」。这条的代码一直在（`Gate` 同时看鼠标位移和 `GetLastInputInfo`，`real_text` 每 4 个字查一次 `taken_over`），错的是账目：
+
+- `real_text` 被接手时返回 `ok: true` + `stoppedBy: "user"` + `chars` / `rest`。`fill` 看到 `ok` 就照旧往下走 `wait_took` → `landed`，而正文确实因为那几个字长了，于是标成 `verified: true`。半行被记成「填进去了」，气泡还说「手过得去……你接手了」——和「投递当成功」是同一类的抬分。
+- 这一轮把「接手」单独成一档：`fill` 看到 `stoppedBy` 就不再套读回（`verified` 不出现，`chars` / `rest` 原样留着，说清打了多少、还剩多少）；`selfcheck` 的 `verdict` 把这一档提到 `!landed` 之前，判词换成「手停下了：圈画了、点中了，打了 N 个字以后你接手了，剩下的 M 个字没再打——这一行没写完」，原来那句「手过得去……你接手了」删掉。
+- 单测两条：`a_fill_the_owner_cut_short_is_not_a_finished_fill`（reach：带 `stoppedBy` 的答案走这条路，打完的、失败的都不走）、改写的 `a_check_the_owner_took_over_says_so_instead_of_claiming_success`（还断言气泡里不再出现「手过得去」，并报出「剩下的 12 个字」）。
+- 顺手核了 `point` 那条链：`hands::cmd_point` → `point_within` → `show_marker` → `ink::show`；`tauri.conf.json` 的 `ink` 窗口 `transparent` / `decorations: false` / `alwaysOnTop` / `skipTaskbar` / `focus: false` 都在，`paint` 里 `set_ignore_cursor_events(true)`，`on_page_load` 的 `PageLoadEvent::Finished` 接 `ink::repaint`。墨圈缺的仍旧只有真机那一眼，不是接线。
+- CI：run `50716242468`，**112 passed / 0 failed**，`TEST_EXIT=0 / EXIT=0`（比上一轮多一条）。清单里 `src/reach.rs` = `B4FDC3CA…`、`src/selfcheck.rs` = `B0D3A6D2…`，与本地对 raw 文件算的逐位相同。
+- `shell/` 动了，`patch-apply.yml` 请了 `shell.yml`：新预览包 15,321,338 B / 12-21 10:46:37 CST，解出的 `tako-shell.exe` 9,603,072 B 里「手停下了」「这一行没写完」各 ×1，能双击的那份现在等于 `1340797e`。
+
