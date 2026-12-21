@@ -399,6 +399,15 @@ fn real_text(win: &Win, text: &str, clear: bool, gate: &mut Gate) -> Value {
     })
 }
 
+/// Whether this answer is a fill that stopped because the owner's hands came back.
+///
+/// A cut-short fill is neither a failure nor a finished fill. `chars` and `rest` say how much of the
+/// line went in, `stoppedBy` says who ended it, and the read-back stays unset: "is the whole line in
+/// the document" stopped being the question the moment the owner took the keyboard back.
+fn interrupted(answer: &Value) -> bool {
+    answer.get("stoppedBy").and_then(|v| v.as_str()) == Some("user")
+}
+
 fn fill(win: &Win, rect: RECT, text: &str, clear: bool, gate: &mut Gate) -> Value {
     // Clicking the element first is what gives the field focus for both paths.
     let x = (rect.left + rect.right) / 2;
@@ -437,6 +446,12 @@ fn fill(win: &Win, rect: RECT, text: &str, clear: bool, gate: &mut Gate) -> Valu
     let typed_before = document_text(win);
     let typed = marked(real_text(win, text, clear, gate), dropped);
     if typed.get("ok").and_then(|v| v.as_bool()) != Some(true) {
+        return typed;
+    }
+    // Stopped by the owner: the few characters that did go in already made the document grow, and
+    // stamping that growth as a verified fill would be the same false pass this read-back exists to
+    // stop — a line one word short of the acceptance, reported as done.
+    if interrupted(&typed) {
         return typed;
     }
     match &typed_before {
@@ -688,6 +703,22 @@ mod tests {
         assert!(note.contains("没吃进去"), "{note}");
         let good = landed(json!({ "ok": true }), true);
         assert_eq!(good.get("verified").and_then(|v| v.as_bool()), Some(true));
+    }
+
+    #[test]
+    fn a_fill_the_owner_cut_short_is_not_a_finished_fill() {
+        // 主人中途接手：答案带 stoppedBy，说明这一行没打完，于是不套读回、不标「填进去了」
+        assert!(interrupted(&json!({
+            "ok": true,
+            "method": "sendInput",
+            "chars": 4,
+            "rest": " 到 Windows 了",
+            "stoppedBy": "user",
+        })));
+        // 打完了的答案不走这条分支
+        assert!(!interrupted(&json!({ "ok": true, "chars": 16, "stoppedBy": null })));
+        assert!(!interrupted(&json!({ "ok": true, "chars": 16 })));
+        assert!(!interrupted(&json!({ "ok": false, "error": "不行" })));
     }
 
     #[test]

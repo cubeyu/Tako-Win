@@ -318,6 +318,14 @@ fn landed(fill: &Value, before: &Option<String>, after: &Option<String>) -> bool
 /// reports `ok` while the document did not grow is the failure this check exists to catch — the
 /// characters were delivered to a frame that dropped them, and calling that a working hand is how
 /// a broken fill stays "green" for months.
+/// Whether `fill` stopped because the owner's hands came back.
+///
+/// Acceptance reads this as a stop, not as a pass: the line is half written, and a bubble that says
+/// 「过得去」 over half a line is the same inflated score as calling a dropped `WM_CHAR` a fill.
+fn interrupted(fill: &Value) -> bool {
+    fill.get("stoppedBy").and_then(|v| v.as_str()) == Some("user")
+}
+
 fn verdict(ringed: bool, click: &Value, fill: &Value, landed: bool) -> String {
     if !ringed {
         return "手卡在第 1 步：位置找到了，圈没画出来".to_string();
@@ -327,6 +335,18 @@ fn verdict(ringed: bool, click: &Value, fill: &Value, landed: bool) -> String {
     }
     if !ok(fill) {
         return format!("手卡在第 3 步：圈画了、点中了，字没进去（{}）", reason(fill));
+    }
+    if interrupted(fill) {
+        let chars = fill.get("chars").and_then(|v| v.as_u64()).unwrap_or(0);
+        let rest = fill
+            .get("rest")
+            .and_then(|v| v.as_str())
+            .map(|left| left.chars().count())
+            .unwrap_or(0);
+        return format!(
+            "手停下了：圈画了、点中了，打了 {} 个字以后你接手了，剩下的 {} 个字没再打——这一行没写完",
+            chars, rest
+        );
     }
     if !landed {
         // `fill` knows which route it took — a dropped `WM_CHAR`, or real keys the window did not
@@ -341,9 +361,6 @@ fn verdict(ringed: bool, click: &Value, fill: &Value, landed: bool) -> String {
         };
     }
     let chars = fill.get("chars").and_then(|v| v.as_u64()).unwrap_or(0);
-    if fill.get("stoppedBy").and_then(|v| v.as_str()) == Some("user") {
-        return format!("手过得去：圈画了、点中了，{} 个字填进去后你接手了", chars);
-    }
     format!("手过得去：圈画了、点中了、{} 个字填进去了。记事本里该多一行“{}”", chars, LINE)
 }
 
@@ -365,10 +382,19 @@ mod tests {
     #[test]
     fn a_check_the_owner_took_over_says_so_instead_of_claiming_success() {
         let click = json!({ "ok": true });
-        let fill = json!({ "ok": true, "chars": 4, "stoppedBy": "user" });
+        let fill = json!({
+            "ok": true,
+            "chars": 4,
+            "rest": " 到 Windows 了",
+            "stoppedBy": "user",
+        });
+        // Even with growth in the document, a stop is not a pass: half a line is not the line.
         let line = verdict(true, &click, &fill, true);
-        assert!(line.contains("你接手了"), "{line}");
+        assert!(!line.contains("手过得去"), "a cut-short fill is not a pass: {line}");
+        assert!(line.starts_with("手停下了："), "{line}");
         assert!(line.contains("4 个字"), "{line}");
+        assert!(line.contains("剩下的 12 个字"), "says how much is left: {line}");
+        assert!(line.contains("没写完"), "{line}");
     }
 
     #[test]
