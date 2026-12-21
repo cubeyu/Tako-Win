@@ -303,6 +303,11 @@ fn main() {
                 // take the keyboard, and let the page's own per-pixel alpha do the compositing.
                 if let Some(say) = app.get_webview_window("say") {
                     no_activate(&say);
+                    // A card holding a sentence is still not a button: clicks go through it to the
+                    // window behind, the way they go through the body. Reading it with the pointer
+                    // is `say::show`'s business, and that polls the cursor rather than taking events
+                    // — a card that swallowed the click under it would answer for a thing it is not.
+                    let _ = say.set_ignore_cursor_events(true);
                 }
                 if let Some(goo) = app.get_webview_window("goo") {
                     no_activate(&goo);

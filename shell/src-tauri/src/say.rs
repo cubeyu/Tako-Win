@@ -4,8 +4,8 @@
 //! growing that window would move the body and drag the docking geometry along with it. This is a
 //! third window instead: frameless, transparent, always on top, out of the taskbar, never focused.
 //!
-//! `place` and `hold_ms_for` are the only parts with a right answer, so they are the only parts
-//! with tests.
+//! `place`, `hold_ms_for`, `next_wait` and `over_card` are the only parts with a right answer, so
+//! they are the only parts with tests.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
@@ -46,6 +46,15 @@ const TAIL_MS: u64 = 1600;
 /// Ceiling, so a pasted paragraph does not park a card on the desktop for a minute.
 const HOLD_MAX_MS: u64 = 12_000;
 
+/// How often the card asks where the pointer is while it waits out its hold. Fast enough that a hand
+/// landing on the card is noticed before the hold would have run out, slow enough to cost nothing.
+pub(crate) const HOLD_POLL_MS: u64 = 120;
+
+/// What a hand that is already on the card buys: the pointer left, and the card stays this much
+/// longer. Reading a sentence takes as long as it takes — the alternative is a card snatched away
+/// from under the eyes that were on it.
+pub(crate) const HOVER_GRACE_MS: u64 = 700;
+
 /// A rectangle in physical pixels, origin at the desktop's top-left — the same shape the Win32
 /// calls this crate already speaks hand back.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -85,6 +94,30 @@ pub(crate) fn place(goo: Rect, size: (i32, i32), screen: Rect) -> (i32, i32) {
     y = y.clamp(screen.y, max_y);
 
     (x, y)
+}
+
+/// Whether a pointer at `cursor` is on the card. Half-open on both axes, so the right and bottom
+/// edges belong to what is next to the card rather than to the card twice.
+pub(crate) fn over_card(cursor: (i32, i32), card: Rect) -> bool {
+    cursor.0 >= card.x
+        && cursor.0 < card.x + card.w
+        && cursor.1 >= card.y
+        && cursor.1 < card.y + card.h
+}
+
+/// What is left of the hold after one more look at the pointer. `<= 0` means the card has finished
+/// its time and nothing is reading it.
+///
+/// A hand on the card replaces whatever was left with the grace, every time round, so a reader who
+/// keeps the pointer there keeps the card up; the clock only runs while nobody is reading. A hand
+/// that arrives when 60 ms are left still gets the whole grace — it is the reading that counts, not
+/// how late it started.
+pub(crate) fn next_wait(left_ms: i64, poll_ms: i64, pointer_on_card: bool, grace_ms: i64) -> i64 {
+    if pointer_on_card {
+        grace_ms
+    } else {
+        left_ms - poll_ms
+    }
 }
 
 /// What a sentence costs to write: characters, punctuation beats, and the milliseconds those two
@@ -331,14 +364,42 @@ pub(crate) fn show(app: &AppHandle, text: &str, hold_ms: u64) {
         *slot = Some(read_back);
     }
 
+    let card = Rect {
+        x: read_back.x,
+        y: read_back.y,
+        w: read_back.w,
+        h: read_back.h,
+    };
+
     let handle = app.clone();
     std::thread::spawn(move || {
-        std::thread::sleep(Duration::from_millis(hold_ms));
+        // The hold is waited out in looks rather than in one sleep, because a card nobody is reading
+        // and a card being read are not the same card. The pointer is read from the desktop: the
+        // window ignores cursor events (a card must not swallow the click under it), so the page can
+        // never be the one to say whether a hand is on it.
+        let mut left = hold_ms as i64;
+        loop {
+            if SHOWN.load(Ordering::SeqCst) != ticket {
+                return; // a newer sentence owns the card now; this one must not take it down
+            }
+            let pointer_on_card = handle
+                .cursor_position()
+                .map(|p| over_card((p.x as i32, p.y as i32), card))
+                .unwrap_or(false);
+            left = next_wait(left, HOLD_POLL_MS as i64, pointer_on_card, HOVER_GRACE_MS as i64);
+            if left <= 0 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(left.min(HOLD_POLL_MS as i64) as u64));
+        }
         if SHOWN.load(Ordering::SeqCst) == ticket {
             if let Some(window) = handle.get_webview_window("say") {
                 let _ = window.hide();
                 // Read back, not assumed. A window that will not answer counts as still up, because
                 // that is the side the owner notices: a card left standing on the desktop.
+                //
+                // `held_ms` can now be well past `hold_ms`: that is a hand on the card, and a reader
+                // can tell the two apart by comparing them.
                 let gone = Gone {
                     serial: ticket,
                     visible: window.is_visible().unwrap_or(true),
@@ -574,5 +635,63 @@ mod tests {
         assert_eq!(drawn.second_ms, Some(1_100));
         assert_eq!(drawn.chars, 6);
         assert_eq!(drawn.last_ms, 1_100);
+    }
+
+    #[test]
+    fn the_hold_runs_down_only_while_nobody_is_reading() {
+        // Nobody near the card: every look costs the poll and nothing else.
+        assert_eq!(next_wait(3_000, 120, false, 700), 2_880);
+    }
+
+    #[test]
+    fn a_hand_on_the_card_stops_the_clock() {
+        // A pointer that stays put: each look swaps whatever was left for the grace, so the card is
+        // never one look away from being taken down, however long the reader stays.
+        let mut left = 3_000;
+        for _ in 0..200 {
+            left = next_wait(left, 120, true, 700);
+        }
+        assert_eq!(left, 700);
+        // The hand lifts: only now does the clock start, and it starts from the grace.
+        assert_eq!(next_wait(700, 120, false, 700), 580);
+    }
+
+    #[test]
+    fn a_late_hand_still_buys_the_whole_grace() {
+        // 60 ms left and the pointer arrives — the reading gets the same 700 ms as one that arrived
+        // early, because it is the reading that is being paid for, not the earliness.
+        assert_eq!(next_wait(60, 120, true, 700), 700);
+    }
+
+    #[test]
+    fn a_pointer_lands_on_the_card_only_inside_it() {
+        let card = Rect {
+            x: 100,
+            y: 100,
+            w: 320,
+            h: 92,
+        };
+        assert!(over_card((100, 100), card));
+        assert!(over_card((419, 191), card));
+        assert!(!over_card((99, 100), card));
+        assert!(!over_card((420, 100), card));
+        assert!(!over_card((100, 192), card));
+    }
+
+    #[test]
+    fn the_looks_do_not_stretch_the_hold() {
+        // The loop sleeps `min(left, poll)` so a hold is over in the number of looks it was worth:
+        // 5015 ms of hold, 120 ms a look, is 42 looks and a last one of 95.
+        let mut left = 5_015i64;
+        let mut looks = 0;
+        while left > 0 {
+            left = next_wait(left, 120, false, 700);
+            looks += 1;
+        }
+        assert_eq!(looks, 42);
+        assert_eq!(left, -25);
+        // And the grace is shorter than the shortest hold, so leaning on the card cannot park a card
+        // on the desktop for longer than reading a one-word sentence would.
+        assert!(HOVER_GRACE_MS < HOLD_BASE_MS);
     }
 }
