@@ -2,7 +2,7 @@
 
 > 一眼看「现在到哪了」。缝什么、按什么顺序缝在 [`ROADMAP.md`](./ROADMAP.md)；验收三档在 [`ACCEPTANCE.md`](./ACCEPTANCE.md)；流水账在 [`PROGRESS.md`](./PROGRESS.md)（**还是 Mac 时代的记录，尚未迁过来**）。
 > 本文件只回答三件事：版本是多少、每个模块真到哪一步、还差什么才算「能用」。
-> 最后核对：2026-12-21 13:10 CST（同一个 12:50 的事实，外加这一轮：墨圈窗口现在会自己报「上屏了没、落在哪」——`ink::last_shown()`，自检日志里多一行，肉眼那一眼仍等真机截屏）。
+> 最后核对：2026-12-21 13:47 CST（同一个 12:50 的事实，外加这一轮：墨圈窗口两端都会自己报——`ink::last_shown()` 说「上屏了没、落在哪」，`ink::last_gone()` 说「收了没、停了多久」；自检日志里多两行，肉眼那一眼仍等真机截屏）。
 > 0.4.x 的验收也搬回来了：托盘「试一下手」（`selfcheck.rs`）不经模型，自己找记事本、圈正文、点一下、填一行，再在气泡里报哪一步过、哪一步没过。
 
 ## 一句话
@@ -122,7 +122,7 @@ Python sidecar 与网关在 12-17 之前已通（面板回复截图在 `pkg-r19`
 
 ## 下一步
 
-- `point` 墨圈的肉眼那一眼：0.4.x 第 ① 条（`click` / `fill`）已在真机上过了，剩下第 ② 条。此前它只能报「调用排队了」；从这一轮起会自己报一次真身——`ink::last_shown()` 记下窗口 `visible` 与**实际**落点/尺寸（`outer_position` / `inner_size` 读回），自检在 `show` 之后停 120 ms 打一行 `Tako self-check: 墨圈 <w>x<h> @ (<x>, <y>) visible=<true|false>`。下一步：真机上先看这一行，再截一次屏，确认「看得见 + 约 900 ms 后自己消失」。
+- `point` 墨圈的肉眼那一眼：0.4.x 第 ① 条（`click` / `fill`）已在真机上过了，剩下第 ② 条。此前它只能报「调用排队了」；从这一轮起会自己报一次真身——`ink::last_shown()` 记下窗口 `visible` 与**实际**落点/尺寸（`outer_position` / `inner_size` 读回），自检在 `show` 之后停 120 ms 打一行 `Tako self-check: 墨圈 <w>x<h> @ (<x>, <y>) visible=<true|false>`。这一轮补上后半句：收窗那一下也会自己报——`hide()` 之后读回 `is_visible`，并记下从 `show` 到 `hide` 的真实毫秒，自检在判词之前再打一行 `Tako self-check: 墨圈已收 visible=<true|false> 停了 <n> ms`。「看得见」和「自己消失」各有一行自报，下一步：真机上跑一次，对着这两行 + 一张截图确认，不用录像计时。
 
 见 [`ROADMAP.md`](./ROADMAP.md)。`0.4.x` 的代码已经齐了，卡在没上过真机；`0.5` 的 1、2 两条代码都已落地（`say` 窗 + `place()` + 逐字浮现 + 提示去重）；`0.5.x` 第 3 条**打扮轴**的第一步也落了（颜色收进 `PALETTE` + `window.tako.palette()`），但要让「换装」真的到人手里，还缺 Rust 那条命令和落盘——先不急着补。第 4 条**懒散动作**的前半截也落了：`nap.rs` 量着「指针多久没碰过身体」，`NAP_AFTER = 120 s` 一到它就自己睡、再一碰就醒（真机上要这么长还是更短，等一次亲眼看，改一个数的事）。第 4 条的三个懒散动作全落了（睡、伸、喷墨）；第 3 条**打扮轴**的第二截也落了：`palette_set` 命令 + `palette.json` 落盘 + 页面加载完就还原，换过的颜色重启还在。配饰的家已经落好（`dress.rs` + `dress.json`，重启还戴着）。下一小步是这一轴剩下的最后一截：面板里选颜色 / 选配饰的界面（面板 UI 在 Python sidecar 里，`assets/index.html` 只是占位）——界面一有，「换装」才算到人手里。
 
@@ -269,3 +269,13 @@ Tako self-check: 墨圈 <w>x<h> @ (<x>, <y>) visible=<true|false>
 
 - 补丁 2,944 B：`723ef55a`（推）→ `4532deb3`（apply，补丁在 main 上 404）→ CI run `50732766269`，**113 passed / 0 failed / `TEST_EXIT=0` / `EXIT=0`**。线上 `ink.rs` 8,941 B / sha256 `a4ddae27…`、`selfcheck.rs` 24,850 B / `f13080da…`，与本地补丁应用后的字节逐位相同。
 - 这一行不是「肉眼那一眼」的替代：截图仍是判据。它只把「猜为什么没看见」这一步省掉。
+
+## 12-21 补记之十三：收窗那一下也得自己说
+
+- 第 ② 条一直卡在同一件事：墨圈承诺「约 900 ms 后自己消失」，可代码里没人问过它到底走没走。上一轮让它在开场自报（`Shot` / `last_shown()`），这一轮把收尾那半截补上。
+- `ink.rs` 加 `Gone { visible, after_ms }` 与 `static GONE`；`hide()` 改成 `hide(app, after_ms)`：先 `window.hide()`，再读回 `is_visible()` 存进 `GONE`。读不回来算「还在」——那才是用户会碰到的那一侧，圈卡在按钮上不走。
+- 计时用 `Instant`：起线程时记 `began`，醒来后 `began.elapsed()` 才是它真正停的毫秒，不是被要求的 900。`sleep` 会超时，句子该引用窗口，不该引用请求。
+- `show()` 里把 `GONE` 清空：开了新的圈，「上一个的结局」就不再是答案。
+- `selfcheck.rs` 在判词之前再打一行 `Tako self-check: 墨圈已收 visible=<true|false> 停了 <n> ms`。放在判词前是故意的：那一行让「圈还挂着」在判词里露出来，而不是被一句「手过得去」盖过去。
+- 补丁 4,231 B（`patch/32-ink-gone-self-report.patch`）：`f8277015`（推，线上字节 sha256 `bd617136…` 与本地逐位相同）→ `f5acc4c6`（apply，补丁在 main 上 404）→ CI run `50736867228`，**113 passed / 0 failed / `TEST_EXIT=0` / `EXIT=0`**。线上 `ink.rs` 10,416 B / sha256 `34b4713f…`、`selfcheck.rs` 25,323 B / `c494f353…`，与本地应用后逐位相同。
+- 这一步不替代截图：它把「看得见」和「自己消失」都变成日志里能被反驳的句子，真机那一次跑完，两条一起看。
