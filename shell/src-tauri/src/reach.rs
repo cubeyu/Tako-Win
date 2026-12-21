@@ -408,6 +408,42 @@ fn interrupted(answer: &Value) -> bool {
     answer.get("stoppedBy").and_then(|v| v.as_str()) == Some("user")
 }
 
+/// Whether UIA's whole-value write may go into a document that already holds this.
+///
+/// `clear` is the caller saying the old text was going to be replaced anyway. Without it the only
+/// safe document is an empty one: the value pattern has no "append", so writing over words that are
+/// there would be a fill that ate them.
+fn may_replace(clear: bool, before: &str) -> bool {
+    clear || before.trim().is_empty()
+}
+
+/// The window's own way to take the characters: UIA's value pattern.
+///
+/// Notepad on Win11 refuses posted `WM_CHAR`, and the real keys need the window in front. Its text
+/// area does answer a value pattern, and that writes with the window behind everything else — the
+/// one route that asks nothing of the owner's attention. Verified the way every other route is:
+/// read the document back and say what is there, not what was sent.
+fn set_value(win: &Win, text: &str, clear: bool) -> Option<Value> {
+    let before = document_text(win)?;
+    if !may_replace(clear, &before) {
+        return None;
+    }
+    crate::hands::set_document_value(win, text)?;
+    let after = document_text(win)?;
+    let landed = took(&before, &after, text, clear);
+    Some(json!({
+        "ok": true,
+        "method": "uia",
+        "chars": text.chars().count(),
+        "verified": landed,
+        "note": if landed {
+            "字符经界面自动化写入，正文读回核实"
+        } else {
+            "界面自动化收下了，正文没变"
+        },
+    }))
+}
+
 fn fill(win: &Win, rect: RECT, text: &str, clear: bool, gate: &mut Gate) -> Value {
     // Clicking the element first is what gives the field focus for both paths.
     let x = (rect.left + rect.right) / 2;
@@ -435,6 +471,15 @@ fn fill(win: &Win, rect: RECT, text: &str, clear: bool, gate: &mut Gate) -> Valu
                 _ => return done,
             }
         }
+    }
+    // Posted characters are what Win11's Notepad throws away; its text area still answers a value
+    // pattern, and that writes with the window behind the owner's own work. Only over an empty
+    // document, and only when the read-back agrees: a write nobody can see is not a fill.
+    if let Some(done) = set_value(win, text, clear) {
+        if done.get("verified").and_then(|v| v.as_bool()) == Some(true) {
+            return done;
+        }
+        dropped = true;
     }
     // Either the click or the characters were refused, or the document did not move: act for real.
     let clicked = real_click(win, x, y, 1, gate);
@@ -742,5 +787,16 @@ mod tests {
         // 没被丢的时候原样返回，不往答案里塞假线索
         let plain = json!({ "ok": true });
         assert_eq!(marked(plain.clone(), false), plain);
+    }
+
+    #[test]
+    fn a_value_write_replaces_an_empty_document_and_nothing_else() {
+        assert!(may_replace(false, ""));
+        // 记事本的空白文档读出来常带一个换行：空白不等于空
+        assert!(may_replace(false, " \r\n\t "));
+        // 有主人的字就不写：值模式没有「追加」，写进去就是替换
+        assert!(!may_replace(false, "主人的一行"));
+        // 说了 clear 的调用方本来就要换掉旧内容
+        assert!(may_replace(true, "主人的一行"));
     }
 }

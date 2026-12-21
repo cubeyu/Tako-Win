@@ -60,7 +60,8 @@ use windows::Win32::UI::Accessibility::{
     UIA_DocumentControlTypeId, UIA_EditControlTypeId, UIA_HyperlinkControlTypeId, UIA_ImageControlTypeId,
     UIA_ListItemControlTypeId, UIA_MenuItemControlTypeId, UIA_PaneControlTypeId, UIA_RadioButtonControlTypeId,
     IUIAutomationTextPattern, UIA_ScrollItemPatternId, UIA_SliderControlTypeId, UIA_SplitButtonControlTypeId,
-    UIA_TabItemControlTypeId, UIA_TextControlTypeId, UIA_TextPatternId, UIA_ValueValuePropertyId,
+    IUIAutomationValuePattern, UIA_TabItemControlTypeId, UIA_TextControlTypeId, UIA_TextPatternId,
+    UIA_ValuePatternId, UIA_ValueValuePropertyId,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -936,6 +937,34 @@ pub(crate) fn document_text(win: &Win) -> Option<String> {
     let range = unsafe { pattern.DocumentRange() }.ok()?;
     let text = unsafe { range.GetText(-1) }.ok()?;
     Some(bstr_string(text))
+}
+
+/// Put a value into the window's typing area through UIA, the way a screen reader would.
+///
+/// The only write UIA offers is "this is the new value" — no append, and no caret. Callers that
+/// mean to add a line must check the document is empty first; this function does exactly what it
+/// says and nothing about what that means for the owner's text.
+pub(crate) fn set_document_value(win: &Win, text: &str) -> Option<()> {
+    let (automation, root) = uia_root(win.hwnd).ok()?;
+    let walker = unsafe { automation.RawViewWalker() }.ok()?;
+    let mut nodes: Vec<UiaNode> = Vec::new();
+    let mut visited = 0i32;
+    walk_tree(&walker, &root, 0, &mut visited, Instant::now(), &mut nodes);
+    let area = nodes
+        .iter()
+        .filter(|node| is_text_area(node.role))
+        .max_by_key(|node| {
+            node.rect
+                .map(|rect| (rect.right - rect.left) as i64 * (rect.bottom - rect.top) as i64)
+                .unwrap_or(-1)
+        })?;
+    let pattern = unsafe {
+        area.element
+            .GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)
+    }
+    .ok()?;
+    unsafe { pattern.SetValue(&BSTR::from(text)) }.ok()?;
+    Some(())
 }
 
 /// Whether a role is something the owner types into.
