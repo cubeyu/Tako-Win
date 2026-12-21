@@ -95,6 +95,7 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
     // rect. `ink::show` answers false when there is no window to draw in, and that is the answer the
     // bubble repeats rather than a mark nobody can see.
     let typed_before = document_text(&win);
+    say_body(&typed_before, "填之前");
     let ringed = ink::show(ink::Rect {
         x: area.left,
         y: area.top,
@@ -164,6 +165,7 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
     // that answer in `verified`; believing a bare `ok` is what let a dropped fill stay green for
     // months, and reading it a second time here is what lets the two answers disagree.
     let typed_after = document_text(&win);
+    say_body(&typed_after, "填之后");
     let landed = landed(&fill, &typed_before, &typed_after);
     // The ring promises to leave by itself. Its 900 ms ran out while the click and the fill were
     // happening, so by now the window has its own answer to "did it go away" — and a ring still
@@ -305,6 +307,35 @@ fn pick(candidates: &[(Option<&str>, i64)], may_hold_words: bool) -> Option<usiz
 /// that would cost the owner their text, so the match is the whole body and nothing less.
 fn ours(words: &str) -> bool {
     words.trim() == LINE
+}
+
+/// What the document holds, as numbers, so a body that prints the same in a console can still be
+/// told apart afterwards.
+///
+/// The first real pass left sixteen characters and the second pass found seventeen, and no log line
+/// said which one was extra: 「dTako 到 Windows 了」 and 「Tako 到 Windows 了」 print almost alike. One
+/// code point per character is the reading that names the difference.
+fn codepoints(body: &str) -> String {
+    if body.is_empty() {
+        return "（空）".to_string();
+    }
+    body.chars()
+        .map(|it| (it as u32).to_string())
+        .collect::<Vec<String>>()
+        .join(",")
+}
+
+/// One log line about what a document holds at a given moment of the check.
+fn say_body(body: &Option<String>, when: &str) {
+    match body.as_deref() {
+        Some(text) => eprintln!(
+            "Tako self-check: {}正文 {} 个字：{}",
+            when,
+            text.chars().count(),
+            codepoints(text)
+        ),
+        None => eprintln!("Tako self-check: {}正文读不到（这个窗口不给读）", when),
+    }
 }
 
 /// Whether the field has to be emptied before typing into it: only when what is in it is this
@@ -591,6 +622,22 @@ mod tests {
         assert!(said.contains("前台"), "{said}");
         assert!(!said.contains("needsFront"), "{said}");
         assert_eq!(reason(&json!({ "ok": false })), "没有说为什么");
+    }
+
+    #[test]
+    fn a_body_is_printed_by_code_point_so_one_extra_character_can_be_named() {
+        assert_eq!(codepoints("dA"), "100,65");
+        assert_eq!(codepoints(""), "（空）", "an empty body is said, not printed as nothing");
+        assert_eq!(
+            codepoints(LINE).split(',').count(),
+            LINE.chars().count(),
+            "one number per character, not per byte"
+        );
+        assert_eq!(
+            codepoints(&format!("d{LINE}")).split(',').next(),
+            Some("100"),
+            "the extra character a console hides comes first, as it did in the real pass"
+        );
     }
 
     #[test]
