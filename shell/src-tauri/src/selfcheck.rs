@@ -10,8 +10,9 @@
 //! It goes through `reach::run` and `ink::show`, the same two the brain's commands go through — a
 //! check on a private path would prove nothing about the path that matters.
 //!
-//! What it will not do: clear what the window already holds (`clear: false`, so an unsaved Notepad is
-//! never emptied), press any send key, or take the foreground by itself. The pointer is only touched
+//! What it will not do: clear what the window already holds — `clear` is only ever asked for a body
+//! that is exactly this check's own line, so an unsaved Notepad is never emptied — press any send
+//! key, or take the foreground by itself. The pointer is only touched
 //! on `reach.rs`'s own terms: background `PostMessage` first, the real input path only when that is
 //! refused and the owner has left the mouse and keyboard alone.
 
@@ -137,8 +138,17 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
     // is not the same as keeping it untouched: a line appended here dirties their file, and one save
     // afterwards writes the line into it. The ring and the click cost nothing and prove two of the
     // three steps, so they stand; the typing does not happen at all.
+    //
+    // One exception: a line this check typed itself on an earlier run. Win11's Notepad restores the
+    // tabs it had last time, dirty buffer and all, so the file this check opens can come back holding
+    // its own sixteen characters and nothing else. Calling that "your words" stopped the next check
+    // before its third step every single time. Ours is ours: it gets emptied and written again.
+    let leftover = clear_first(&typed_before);
     if let Some(words) = typed_before.as_deref().map(str::trim).filter(|it| !it.is_empty()) {
-        return say(app, &not_ours(words.chars().count()));
+        if !ours(words) {
+            return say(app, &not_ours(words.chars().count()));
+        }
+        eprintln!("Tako self-check: 记事本里是上一轮自己留下的那行，清掉再来一遍");
     }
     // Not a gate any more: `fill` tries the window's own value pattern first, and that writes
     // with the window behind everything else. Waiting in front of it turned the one route that
@@ -147,7 +157,7 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
     let _ = crate::reach::wait_front(&win, FRONT_WAIT_MS);
     let fill = crate::reach::run(
         "fill",
-        &json!({ "command": "fill", "window": id, "at": at, "value": LINE, "clear": false }),
+        &json!({ "command": "fill", "window": id, "at": at, "value": LINE, "clear": leftover }),
         steps,
     );
     // Whether the sentence is in the document now. `fill` reads the document back itself and puts
@@ -190,10 +200,10 @@ fn blank_file() -> Option<std::path::PathBuf> {
 ///
 /// A window the owner already has still comes first — 0.4.x is about the hands working on the
 /// desktop as it is, not on a stage built for the occasion. What it does not do is type into the
-/// document that was open: that is the file they were writing, `clear: false` only keeps it from
-/// being emptied, and one appended line dirtied it. Starting Notepad writes nothing to disk, so a
-/// fresh window is the one thing worth typing into. When even that fails the check settles on a
-/// window it will not type into, so the bubble can say what is in it.
+/// document that was open: that is the file they were writing, and a body of theirs is never
+/// cleared and never typed over. Starting Notepad writes nothing to disk, so a fresh window is the
+/// one thing worth typing into. When even that fails the check settles on a window it will not type
+/// into, so the bubble can say what is in it.
 fn notepad() -> Result<Win, String> {
     if let Some(win) = target() {
         return Ok(win);
@@ -287,9 +297,30 @@ fn pick(candidates: &[(Option<&str>, i64)], may_hold_words: bool) -> Option<usiz
         .map(|(index, _)| index)
 }
 
-/// Whether a document holds words that are somebody's own: empty is empty, `None` is "no idea".
+/// Whether a document holds a line this check typed itself, and nothing else.
+///
+/// [`LINE`] is this check's own sixteen characters, so a body that trims to exactly that is the
+/// check's own leftover, not the owner's writing. Anything else is not called ours — the line with
+/// words around it, or two copies of it. Emptying a document on a near-match is the one mistake here
+/// that would cost the owner their text, so the match is the whole body and nothing less.
+fn ours(words: &str) -> bool {
+    words.trim() == LINE
+}
+
+/// Whether the field has to be emptied before typing into it: only when what is in it is this
+/// check's own leftover. An empty field needs no clearing, and the owner's words are never typed
+/// into at all.
+fn clear_first(before: &Option<String>) -> bool {
+    before
+        .as_deref()
+        .map(str::trim)
+        .is_some_and(|words| !words.is_empty() && ours(words))
+}
+
+/// Whether a document holds words that are somebody's own: empty is empty, `None` is "no idea",
+/// and a body that is exactly this check's own line is this check's, not the owner's.
 fn holds_words(words: &Option<&str>) -> bool {
-    matches!(words, Some(text) if !text.trim().is_empty())
+    matches!(words, Some(text) if !text.trim().is_empty() && !ours(text))
 }
 
 /// Empty, then unknown, then the owner's own words.
@@ -560,6 +591,36 @@ mod tests {
         assert!(said.contains("前台"), "{said}");
         assert!(!said.contains("needsFront"), "{said}");
         assert_eq!(reason(&json!({ "ok": false })), "没有说为什么");
+    }
+
+    #[test]
+    fn a_document_holding_nothing_but_our_own_line_is_ours() {
+        assert!(ours(LINE));
+        assert!(ours(&format!("{LINE}\n")), "Notepad's trailing newline is not a word");
+        assert!(ours(&format!("  {LINE}  ")));
+        assert!(!ours(&format!("旧的正文{LINE}")), "words around it are the owner's");
+        assert!(!ours(&format!("{LINE}{LINE}")), "two copies are not the one we clean");
+        assert!(!ours(""), "an empty field is empty, not ours");
+    }
+
+    #[test]
+    fn our_own_leftover_counts_as_empty_when_a_window_is_chosen() {
+        let seen = [(Some(LINE), 900_000)];
+        assert!(!holds_words(&seen[0].0), "nothing of the owner's is in it");
+        assert_eq!(rank(&seen[0].0), 0, "it sorts with the empty windows");
+        assert_eq!(pick(&seen, false), Some(0), "and may be typed into");
+    }
+
+    #[test]
+    fn the_field_is_cleared_only_for_our_own_leftover() {
+        assert!(clear_first(&Some(LINE.to_string())));
+        assert!(clear_first(&Some(format!("{LINE}\r\n"))));
+        assert!(!clear_first(&Some(String::new())), "an empty field needs no clearing");
+        assert!(
+            !clear_first(&Some("旧文".to_string())),
+            "the owner's words are never emptied"
+        );
+        assert!(!clear_first(&None), "no idea is not ours");
     }
 
     #[test]
