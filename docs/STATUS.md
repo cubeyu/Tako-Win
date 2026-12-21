@@ -2,12 +2,12 @@
 
 > 一眼看「现在到哪了」。缝什么、按什么顺序缝在 [`ROADMAP.md`](./ROADMAP.md)；验收三档在 [`ACCEPTANCE.md`](./ACCEPTANCE.md)；流水账在 [`PROGRESS.md`](./PROGRESS.md)（**还是 Mac 时代的记录，尚未迁过来**）。
 > 本文件只回答三件事：版本是多少、每个模块真到哪一步、还差什么才算「能用」。
-> 最后核对：2026-12-21 12:50 CST（0.4.x 第 ① 条真机过了：记事本上圈、点、填三样都中；磁盘文件仍是 0 字节，它没有代按保存）。
+> 最后核对：2026-12-21 13:10 CST（同一个 12:50 的事实，外加这一轮：墨圈窗口现在会自己报「上屏了没、落在哪」——`ink::last_shown()`，自检日志里多一行，肉眼那一眼仍等真机截屏）。
 > 0.4.x 的验收也搬回来了：托盘「试一下手」（`selfcheck.rs`）不经模型，自己找记事本、圈正文、点一下、填一行，再在气泡里报哪一步过、哪一步没过。
 
 ## 一句话
 
-版本 **0.4.0**，手长出来了：`click` / `fill` 进了 main（`reach.rs`），先 `PostMessage`（目标不必在前台、不动真指针），不行才 `SendInput`，主人一动就让位。**对 checkout 的编译与测试已经全绿：113 passed / 0 failed（run `50727456768`，`TEST_EXIT=0 / EXIT=0`）**；真机也过了：12-21 12:47 在空白记事本上「圈画了、点中了、16 个字填进去了」，正文用 UIA 读回核过，磁盘文件仍是 0 字节——按 ACCEPTANCE 的口径这就叫「能用」，不是「一半」。0.5 的两条已落地：`say` 窗口与气泡定位（`say.rs::place`）、逐字浮现与停留时长（`say.html` + `say.rs::hold_ms_for`），以及新手提示只出现一次（`hints.rs` + `hints.json`）。0.5.x 第一条也开了头：场景里的颜色都收进 `goo-1-core.js` 的 `PALETTE`，`window.tako.palette()` 换一个 token，下一帧就换色；Rust 侧也补上了命令（`palette_set`）和落盘（`palette.json`），换过的颜色重启回来还在；`axes` 与第一件配饰（头顶蝴蝶结）也进了页面，`window.tako.dress()` 换得动，不戴时一帧不差，换过的配饰也存得下来（`dress_set` + `dress.json`），重启回来还戴着。0.5.x 第 4 条三个懒散动作全了：指针两分钟没碰它，它自己睡着，碰一下就醒；闲着四十秒，它从右腰偷偷伸出一只手再收回（`nap.rs` 的 `stir()` + `goo-2-body.js::drawStretchArm`）；闲着九十秒，它从脚边喷一小摊墨、停一会儿再吸回去（`squirt()` + `drawInkSpill`）。语音、记录器 loop 仍是空的。0.4.x 第 2 条也推进了一段：`point` 的墨圈不再由 `hands.rs` 里那段 GDI 代码直接在服务大脑的线程上画（那条路上还要 `sleep` 900 ms），改名搬进自己的窗（`ink.rs` + `assets/ink.html`：无边框、透明、置顶、不进任务栏、click-through），但仍**一次真机都没见过**。
+版本 **0.4.0**，手长出来了：`click` / `fill` 进了 main（`reach.rs`），先 `PostMessage`（目标不必在前台、不动真指针），不行才 `SendInput`，主人一动就让位。**对 checkout 的编译与测试已经全绿：113 passed / 0 failed（run `50727456768`，`TEST_EXIT=0 / EXIT=0`）**；真机也过了：12-21 12:47 在空白记事本上「圈画了、点中了、16 个字填进去了」，正文用 UIA 读回核过，磁盘文件仍是 0 字节——按 ACCEPTANCE 的口径这就叫「能用」，不是「一半」。0.5 的两条已落地：`say` 窗口与气泡定位（`say.rs::place`）、逐字浮现与停留时长（`say.html` + `say.rs::hold_ms_for`），以及新手提示只出现一次（`hints.rs` + `hints.json`）。0.5.x 第一条也开了头：场景里的颜色都收进 `goo-1-core.js` 的 `PALETTE`，`window.tako.palette()` 换一个 token，下一帧就换色；Rust 侧也补上了命令（`palette_set`）和落盘（`palette.json`），换过的颜色重启回来还在；`axes` 与第一件配饰（头顶蝴蝶结）也进了页面，`window.tako.dress()` 换得动，不戴时一帧不差，换过的配饰也存得下来（`dress_set` + `dress.json`），重启回来还戴着。0.5.x 第 4 条三个懒散动作全了：指针两分钟没碰它，它自己睡着，碰一下就醒；闲着四十秒，它从右腰偷偷伸出一只手再收回（`nap.rs` 的 `stir()` + `goo-2-body.js::drawStretchArm`）；闲着九十秒，它从脚边喷一小摊墨、停一会儿再吸回去（`squirt()` + `drawInkSpill`）。语音、记录器 loop 仍是空的。0.4.x 第 2 条也推进了一段：`point` 的墨圈不再由 `hands.rs` 里那段 GDI 代码直接在服务大脑的线程上画（那条路上还要 `sleep` 900 ms），改名搬进自己的窗（`ink.rs` + `assets/ink.html`：无边框、透明、置顶、不进任务栏、click-through），自检日志里从这一轮起能看到它自己报的 `visible` 与窗口**实际**落点/尺寸（`ink::last_shown()`，读的是 `is_visible` / `outer_position` / `inner_size`，不是算出来的期望值），但**肉眼那一眼还没截过屏**。
 
 ## 版本
 
@@ -122,7 +122,7 @@ Python sidecar 与网关在 12-17 之前已通（面板回复截图在 `pkg-r19`
 
 ## 下一步
 
-- `point` 墨圈的肉眼那一眼：0.4.x 第 ① 条（`click` / `fill`）已在真机上过了，剩下第 ② 条——`ink.rs` + `assets/ink.html` 的独立透明窗（`tauri.conf.json` 里 `transparent` / `decorations:false` / `alwaysOnTop` / `skipTaskbar` / `focus:false` 都在，`paint` 里 `set_ignore_cursor_events(true)`）自检也报「圈画了」，但「肉眼看见 + 约 900 ms 后自己消失」还没截过一次屏。下一步就是把它拍下来。
+- `point` 墨圈的肉眼那一眼：0.4.x 第 ① 条（`click` / `fill`）已在真机上过了，剩下第 ② 条。此前它只能报「调用排队了」；从这一轮起会自己报一次真身——`ink::last_shown()` 记下窗口 `visible` 与**实际**落点/尺寸（`outer_position` / `inner_size` 读回），自检在 `show` 之后停 120 ms 打一行 `Tako self-check: 墨圈 <w>x<h> @ (<x>, <y>) visible=<true|false>`。下一步：真机上先看这一行，再截一次屏，确认「看得见 + 约 900 ms 后自己消失」。
 
 见 [`ROADMAP.md`](./ROADMAP.md)。`0.4.x` 的代码已经齐了，卡在没上过真机；`0.5` 的 1、2 两条代码都已落地（`say` 窗 + `place()` + 逐字浮现 + 提示去重）；`0.5.x` 第 3 条**打扮轴**的第一步也落了（颜色收进 `PALETTE` + `window.tako.palette()`），但要让「换装」真的到人手里，还缺 Rust 那条命令和落盘——先不急着补。第 4 条**懒散动作**的前半截也落了：`nap.rs` 量着「指针多久没碰过身体」，`NAP_AFTER = 120 s` 一到它就自己睡、再一碰就醒（真机上要这么长还是更短，等一次亲眼看，改一个数的事）。第 4 条的三个懒散动作全落了（睡、伸、喷墨）；第 3 条**打扮轴**的第二截也落了：`palette_set` 命令 + `palette.json` 落盘 + 页面加载完就还原，换过的颜色重启还在。配饰的家已经落好（`dress.rs` + `dress.json`，重启还戴着）。下一小步是这一轴剩下的最后一截：面板里选颜色 / 选配饰的界面（面板 UI 在 Python sidecar 里，`assets/index.html` 只是占位）——界面一有，「换装」才算到人手里。
 
@@ -254,3 +254,18 @@ Python sidecar 与网关在 12-17 之前已通（面板回复截图在 `pkg-r19`
 - 自己又核了一遍，不只信它自报：UIA 的 `TextPattern` 和 `ValuePattern` 都读到 16 字符「Tako 到 Windows 了」；`%TEMP%\tako-selfcheck.txt` 仍是 **0 B、时间戳 11:59:23 没变**——它没有代按保存，那行字还在主人手里。主人原来那 5 个标签全在，全「未修改」。
 - **0.4.x 第 ① 条按 ACCEPTANCE 从「一半」升到「能用」：记事本上点得中、填得进。** 走的是 UIA 值模式（`hands.rs::set_document_value`），不是坐标视觉，也不是前台真键鼠。
 - 顺手记一条副作用：`--self-check` 跑完，`tako-shell.exe` 不自己退，还把 `brain\Tako.exe` 一起拉着驻留（这一轮收尾时手工结束了 pid 38692 / 21092）。这是自检的收尾没做，不是手的事，下一轮单独看。
+
+## 12-21 补记之十二：让它自己说「我在屏幕上」，不必等那一眼
+
+第 ② 条一直卡在同一件事上：`ink::show` 返回 `true` 只说明窗口找得到、`eval` 排上了主线程；那块透明窗到底有没有上屏、落在哪，代码里没人问过。所以「没见过墨圈」这件事，从日志里区分不出是「画了但被别的窗口盖住」「落在屏幕外」，还是「压根没 `show`」。
+
+`ink.rs` 加了 `Shot { visible, x, y, w, h }` 与 `last_shown()`：`paint` 在 `window.show()` 之后立刻读 `is_visible()` / `outer_position()` / `inner_size()`，存进 `SHOWN`。自检在 `ink::show` 之后停 120 ms（给主线程的画一次机会），再取这个值打一行：
+
+```
+Tako self-check: 墨圈 <w>x<h> @ (<x>, <y>) visible=<true|false>
+```
+
+数字是窗口**自己**报的，不是 `ring_for` 算出来的期望值——两者不一致就说明 `set_size` / `set_position` 没生效，这一行当场看得见。
+
+- 补丁 2,944 B：`723ef55a`（推）→ `4532deb3`（apply，补丁在 main 上 404）→ CI run `50732766269`，**113 passed / 0 failed / `TEST_EXIT=0` / `EXIT=0`**。线上 `ink.rs` 8,941 B / sha256 `a4ddae27…`、`selfcheck.rs` 24,850 B / `f13080da…`，与本地补丁应用后的字节逐位相同。
+- 这一行不是「肉眼那一眼」的替代：截图仍是判据。它只把「猜为什么没看见」这一步省掉。
