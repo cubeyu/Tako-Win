@@ -12,10 +12,10 @@ index cbf314f..880ba0b 100644
 +- 这一条只记 0.4.x 的东西。气泡、提示只说一次、打扮、懒散动作的代码已经在 main 里，等打到 0.5 时单独写。
 +
  ## 0.3.20 2026-12-13
-diff --git a/STATUS.md b/STATUS.md
-index e8002ab..e30ce1b 100644
---- a/STATUS.md
-+++ b/STATUS.md
+diff --git a/docs/STATUS.md b/docs/STATUS.md
+index e8002ab..e3ca1a0 100644
+--- a/docs/STATUS.md
++++ b/docs/STATUS.md
 @@ -5,2 +5,3 @@
  > 03:35 这一轮没有代码改动（环境只有云主机，`cargo test` 跑不了），只把 77 ms 的候选拿旧数字筛了一遍、记了补记之二十七；下面那行 02:55 仍是最后一次代码核对。
 +> 05:49 补：`CHANGELOG.md` 的 0.4.0 条目补上了（见补记之二十八），这一轮仍未动代码——环境只有云主机，没有 Windows 桌面，`cargo test` 跑不了；CI 是本轮开头按 `1353df3e` 读的，`137 passed`（run `50883743816`）。下面那行 02:55 仍是最后一次真机核对。
@@ -28,6 +28,6 @@ index e8002ab..e30ce1b 100644
 +- 环境仍是只有云主机：`manage_environment list` 只回 `vm`（在线）。本机 `~/.cargo/bin` 有 `cargo 1.100.1` / `rustc 1.100.1`，`x86_64-pc-windows-msvc` 的 target 也装着；但 `test` 要链接、要跑，Linux 上没有那套工具，所以 Rust 一行不动。
 +- 这一轮补的是 `ROADMAP.md` 五、与上一段末尾都点名的欠账：`CHANGELOG.md` 的 0.4.0 条目。写法照 0.3.x 的老样子，写给用的人看，只写真在真机上过过的那几条：记事本上点得中填得进（UIA 值接口，目标不必在前台、不动真指针，窗口不收才退到真按键）、托盘「试一下手」不经模型自己验、`point` 的墨圈真画在屏幕上并约 900 ms 自收。
 +- 装配上没含糊：0.5 的内容（气泡、提示只说一次、打扮轴、懒散动作）不混进 0.4.0，标题写「未发布」——`VERSION` 是 0.4.0，仓库里只有 `windows-preview` / `tako-win-preview` 两个 tag，没有 0.4.0 的 tag，日期不能凭空造。
-+- 改法：`CHANGELOG.md` 42,613 B 超单文件写入上限，走 `patch/59` + `patch-apply.yml`。补丁正文由 `/tmp` 里只含这两份文件的仓库 `git diff -U1` 生成，插入点用 Python 脚本做、每条 `assert` 只命中一次，apply 到干净副本后与编辑结果比 sha256。
++- 改法：`CHANGELOG.md` 42,613 B 超单文件写入上限，走 `patch/59` + `patch-apply.yml`。补丁正文由 `/tmp` 里只含这两份文件的仓库 `git diff -U1` 生成，插入点用 Python 脚本做、每条 `assert` 只命中一次，apply 到干净副本后与编辑结果比 sha256。补丁里的路径按真树写（`CHANGELOG.md` 在根、`STATUS.md` 在 `docs/`），生成前先按提交 sha 确认这两条路径存在——`git apply` 找不到文件会整份失败，补丁留在原地。
 +- 还欠着：`PROGRESS.md` 仍是 Mac 时代的内容；77 ms 仍分不开（要 Windows）；横向 87 px 的处置等你拍板，`place` 没动。
 +
