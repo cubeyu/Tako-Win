@@ -1,8 +1,0 @@
-diff --git a/docs/STATUS.md b/docs/STATUS.md
-index 05207f4..a4b4518 100644
---- a/docs/STATUS.md
-+++ b/docs/STATUS.md
-@@ -8,2 +8,3 @@
- > 07:01 这一轮有代码改动（见补记之三十）：只开一份——`alone.rs` 用本会话命名互斥体（`Local\top.techisle.tako.shell`）占名，第二份壳看到名字已被占就自己退，不起第二个托盘、不起第二份大脑；`Cargo.toml` 为此打开 `Win32_Security`（`CreateMutexW` 挂在它后面，不新增 crate）。三条 `alone::tests` 在 `windows-latest` 上真跑过（`145 passed`，run `50920054886`）。下面那行 02:55 仍是最后一次真机核对。
-+> 08:05 这一轮有代码改动（见补记之三十一）：只开一份的「第二下双击」不再等两只手——`alone.rs` 多了 `--alone-probe`，自检用 `current_exe()` 起一个自己的子进程，看它退出码是 `3`（看见名字被占、自己退了）还是 `0`（也拿到了名字，会多一个托盘、多一份大脑），八秒不退按「没问成」算；`main()` 一进门先读这个参数再 `claim()`。`147 passed`（run `50929147950`；文档那次 run `50931110762`）。下面那行 02:55 仍是最后一次真机核对。
- > 最后核对：2026-12-22 02:55 CST（逐字浮现的「字一个个出来」这一轮由页面自己报数：`say.html` 每写一个字就调一次 `say_progress { shown, ms }`（`ms` 取 `performance.now() - began`），`say.rs` 的 `Drawn` 只认当前 serial 的报告，记下第 1 / 第 2 / 最后一个字的时刻与通报次数；`--self-check` 真机读到 `气泡页面自己报 49 次：第 1 字 @ 0 ms，第 2 字 @ 69 ms，第 49 字 @ 3697 ms；壳算写 3415 ms`。49 次通报说明字是真的一字一字出来的（一次跳到头只会有 1 次、`second_ms` 为 `None`）；但同一行数也量出新问题：实测约 77 ms 一个字，比两边写着的 55 ms 慢。本机与 CI 都是 `137 passed`（run `50873845542`）。见补记之二十六）。
