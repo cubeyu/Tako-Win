@@ -13,9 +13,10 @@ name: Eyes
 # `.ci/eyes.txt`, the capture to `.ci/eyes.png`, both committed with GITHUB_TOKEN. `.ci/**` is ignored
 # by `check.yml`, so this commit starts nothing else.
 #
-# Every phase has its own catch, and the log is written in `finally`: the first version of this job had
-# none, failed somewhere in the middle, and left nothing behind to say where — a workflow whose only
-# answer is "failing" teaches nobody anything.
+# Every phase has its own catch: a workflow whose only answer is "failing" teaches nobody anything.
+# Results live in a hashtable rather than plain variables — the first version ran each phase as a
+# dot-sourced scriptblock inside a helper function, so every assignment landed in the helper's scope
+# and the verdict read a screen it had already measured as empty.
 
 on:
   workflow_dispatch:
@@ -38,38 +39,24 @@ jobs:
       - name: Ask the desktop
         shell: powershell
         run: |
+          $ErrorActionPreference = 'Stop'
           $log = New-Object System.Collections.Generic.List[string]
           function Say([string]$t) { Write-Host $t; $log.Add([string]$t) }
-          # Runs one phase in this scope (dot-source, so what it assigns survives) and keeps going
-          # when it throws. GitHub wraps this script with `$ErrorActionPreference = 'stop'`, so without
-          # a catch the first error ends the step and the log never explains it.
-          function Phase([string]$name, [scriptblock]$body) {
-            try { . $body } catch {
-              Say "phase '$name' threw: $($_.Exception.GetType().Name): $($_.Exception.Message)"
-              Say "  at line $($_.InvocationInfo.ScriptLineNumber): $($_.InvocationInfo.Line.Trim())"
-            }
+          function Why([string]$name, $err) {
+            Say "phase '$name' threw: $($err.Exception.GetType().Name): $($err.Exception.Message)"
+            Say "  at line $($err.InvocationInfo.ScriptLineNumber): $($err.InvocationInfo.Line.Trim())"
           }
 
-          $screen = $null
-          $np = $null
-          $h = [IntPtr]::Zero
-          $visible = $false
-          $doc = $null
-          $hwnd = [IntPtr]::Zero
-          $posted = $false
-          $value = $null
-          $clicked = $false
-          $after = $null
-          $lit = 0
-          $n = 0
+          # One hashtable, not a pile of variables: entries mutate whatever scope the phase runs in.
+          $p = @{ screen = $null; np = $null; hwnd = [IntPtr]::Zero; visible = $false; doc = $null; posted = $false; value = $null; clicked = $false; after = $null; lit = 0; n = 0 }
 
-          Phase 'assemblies' {
+          $phase = 'assemblies'
+          try {
             Add-Type -AssemblyName System.Windows.Forms
             Add-Type -AssemblyName System.Drawing
             Add-Type -AssemblyName UIAutomationClient
             Add-Type -AssemblyName UIAutomationTypes
             Add-Type @"
-
           using System;
           using System.Runtime.InteropServices;
           public class Eye {
@@ -82,116 +69,126 @@ jobs:
           }
           "@
             Say "assemblies: loaded"
-          }
+          } catch { Why $phase $_ }
 
           Say "when: $((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')) UTC"
-          Say "host: $env:COMPUTERNAME  user: $env:USERNAME  session: $env:SESSIONNAME  id $((Get-Process -Id $PID).SessionId)"
+          Say "host: $env:COMPUTERNAME  user: $env:USERNAME  session '$env:SESSIONNAME'  id $((Get-Process -Id $PID).SessionId)"
           Say "os: $((Get-CimInstance Win32_OperatingSystem).Caption)"
 
-          Phase 'screen' {
-            $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-            Say "screen: $($screen.Width)x$($screen.Height) at $($screen.X),$($screen.Y)"
-          }
+          $phase = 'screen'
+          try {
+            $p.screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            Say "screen: $($p.screen.Width)x$($p.screen.Height) at $($p.screen.X),$($p.screen.Y)"
+          } catch { Why $phase $_ }
 
-          Phase 'notepad' {
-            $np = Start-Process notepad -PassThru
+          $phase = 'notepad'
+          try {
+            $p.np = Start-Process notepad -PassThru
             Start-Sleep -Seconds 4
-            $np.Refresh()
-            $h = $np.MainWindowHandle
-            $visible = [Eye]::IsWindowVisible($h)
-            Say "notepad: pid $($np.Id)  hwnd $h  visible $visible  title '$($np.MainWindowTitle)'"
+            $p.np.Refresh()
+            $h = $p.np.MainWindowHandle
+            $p.visible = [Eye]::IsWindowVisible($h)
+            Say "notepad: pid $($p.np.Id)  hwnd $h  visible $($p.visible)  title '$($p.np.MainWindowTitle)'"
             $r = [Eye+RECT]::new()
             if ([Eye]::GetWindowRect($h, [ref]$r)) {
               Say "notepad rect: $($r.Left),$($r.Top) - $($r.Right),$($r.Bottom)"
             } else {
               Say "notepad rect: (none)"
             }
-          }
+          } catch { Why $phase $_ }
 
-          Phase 'uia' {
+          $phase = 'uia'
+          try {
             $root = [System.Windows.Automation.AutomationElement]::RootElement
-            $byPid = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $np.Id)
+            # Cast: the constructor rejects an Id it cannot see as Int32.
+            $byPid = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, [int]$p.np.Id)
             $win = $root.FindFirst([System.Windows.Automation.TreeScope]::Children, $byPid)
             if ($null -eq $win) {
-              Say "uia window: (not found by pid $($np.Id))"
-              return
+              Say "uia window: (not found by pid $($p.np.Id))"
+            } else {
+              Say "uia window: '$($win.Current.Name)' class '$($win.Current.ClassName)'"
+              $byDoc = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Document)
+              $doc = $win.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $byDoc)
+              if ($null -eq $doc) {
+                $byEdit = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)
+                $doc = $win.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $byEdit)
+              }
+              if ($null -eq $doc) {
+                Say "uia text area: (not found)"
+              } else {
+                $p.doc = $doc
+                $p.hwnd = [IntPtr]$doc.Current.NativeWindowHandle
+                Say "uia text area: class '$($doc.Current.ClassName)' hwnd $($p.hwnd)  rect $($doc.Current.BoundingRectangle)"
+              }
             }
-            Say "uia window: '$($win.Current.Name)' class '$($win.Current.ClassName)'"
-            $byDoc = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Document)
-            $doc = $win.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $byDoc)
-            if ($null -eq $doc) {
-              $byEdit = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)
-              $doc = $win.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $byEdit)
-            }
-            if ($null -eq $doc) {
-              Say "uia text area: (not found)"
-              return
-            }
-            $hwnd = [IntPtr]$doc.Current.NativeWindowHandle
-            Say "uia text area: class '$($doc.Current.ClassName)' hwnd $hwnd  rect $($doc.Current.BoundingRectangle)"
-          }
+          } catch { Why $phase $_ }
 
           # Built from code points, not typed into this file: a .ps1 the runner writes may not keep a
           # non-ASCII literal, and a mangled test string would fail for the wrong reason.
           $han = [string][char]0x5230
           $line = 'Tako ' + $han + ' Windows'
 
-          Phase 'fill' {
-            if ($hwnd -eq [IntPtr]::Zero) { Say "fill: no text area to send to"; return }
+          $phase = 'fill'
+          try {
+            if ($p.hwnd -eq [IntPtr]::Zero) { throw 'no text area to send to' }
             foreach ($c in $line.ToCharArray()) {
-              [Eye]::PostMessage($hwnd, 0x0102, [IntPtr][int]$c, [IntPtr]1) | Out-Null
+              [Eye]::PostMessage($p.hwnd, 0x0102, [IntPtr][int]$c, [IntPtr]1) | Out-Null
             }
             Start-Sleep -Milliseconds 600
             try {
-              $value = $doc.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+              $p.value = $p.doc.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
             } catch {
-              $value = $doc.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern).DocumentRange.GetText(-1)
+              $p.value = $p.doc.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern).DocumentRange.GetText(-1)
             }
-            $posted = ($value -eq $line)
-            Say "fill by WM_CHAR: sent '$line', read back '$value' -> $(if ($posted) { 'took' } else { 'did not take' })"
-          }
+            $p.posted = ($p.value -eq $line)
+            Say "fill by WM_CHAR: sent '$line', read back '$($p.value)' -> $(if ($p.posted) { 'took' } else { 'did not take' })"
+          } catch { Why $phase $_ }
 
-          Phase 'click' {
-            if (-not $posted) { Say "click: skipped, the text never landed"; return }
+          $phase = 'click'
+          try {
+            if (-not $p.posted) { throw 'the text never landed' }
             # Click near the start of the first line, then type one more letter: if it comes out in
             # front, the posted click really moved the caret — "delivered" is not "took".
-            $box = $doc.Current.BoundingRectangle
-            $p = [Eye+POINT]::new()
-            $p.X = [int]$box.Left + 8
-            $p.Y = [int]$box.Top + 12
-            [Eye]::ScreenToClient($hwnd, [ref]$p) | Out-Null
-            $lp = [IntPtr]((($p.Y -band 0xFFFF) -shl 16) -bor ($p.X -band 0xFFFF))
-            [Eye]::PostMessage($hwnd, 0x0201, [IntPtr]1, $lp) | Out-Null
-            [Eye]::PostMessage($hwnd, 0x0202, [IntPtr]0, $lp) | Out-Null
+            $box = $p.doc.Current.BoundingRectangle
+            $pt = [Eye+POINT]::new()
+            $pt.X = [int]$box.Left + 8
+            $pt.Y = [int]$box.Top + 12
+            [Eye]::ScreenToClient($p.hwnd, [ref]$pt) | Out-Null
+            $lp = [IntPtr]((($pt.Y -band 0xFFFF) -shl 16) -bor ($pt.X -band 0xFFFF))
+            [Eye]::PostMessage($p.hwnd, 0x0201, [IntPtr]1, $lp) | Out-Null
+            [Eye]::PostMessage($p.hwnd, 0x0202, [IntPtr]0, $lp) | Out-Null
             Start-Sleep -Milliseconds 300
-            [Eye]::PostMessage($hwnd, 0x0102, [IntPtr][int][char]'Z', [IntPtr]1) | Out-Null
+            [Eye]::PostMessage($p.hwnd, 0x0102, [IntPtr][int][char]'Z', [IntPtr]1) | Out-Null
             Start-Sleep -Milliseconds 400
-            $after = $doc.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
-            $clicked = ($null -ne $after) -and $after.StartsWith('Z')
-            Say "click by WM_LBUTTONDOWN: typed Z after it, read back '$after' -> $(if ($clicked) { 'caret moved' } else { 'caret did not move' })"
-          }
+            $p.after = $p.doc.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+            $p.clicked = ($null -ne $p.after) -and $p.after.StartsWith('Z')
+            Say "click by WM_LBUTTONDOWN: typed Z after it, read back '$($p.after)' -> $(if ($p.clicked) { 'caret moved' } else { 'caret did not move' })"
+          } catch { Why $phase $_ }
 
           # The eye itself: a capture that is not uniformly black means something is being drawn.
-          Phase 'capture' {
+          $phase = 'capture'
+          try {
             New-Item -ItemType Directory -Force -Path .ci | Out-Null
-            if ($null -eq $screen) { Say "capture: no screen size to capture"; return }
-            $bmp = [System.Drawing.Bitmap]::new([int]$screen.Width, [int]$screen.Height)
+            $bmp = [System.Drawing.Bitmap]::new([int]$p.screen.Width, [int]$p.screen.Height)
             $g = [System.Drawing.Graphics]::FromImage($bmp)
-            $g.CopyFromScreen($screen.X, $screen.Y, 0, 0, $bmp.Size)
+            $g.CopyFromScreen($p.screen.X, $p.screen.Y, 0, 0, $bmp.Size)
             for ($y = 0; $y -lt $bmp.Height; $y += 16) {
               for ($x = 0; $x -lt $bmp.Width; $x += 16) {
-                $n++
-                if ($bmp.GetPixel($x, $y).GetBrightness() -gt 0.12) { $lit++ }
+                $p.n++
+                if ($bmp.GetPixel($x, $y).GetBrightness() -gt 0.12) { $p.lit++ }
               }
             }
             $bmp.Save((Join-Path $PWD '.ci\eyes.png'), [System.Drawing.Imaging.ImageFormat]::Png)
             $g.Dispose()
-            Say "capture: $lit / $n sampled points brighter than 0.12, saved .ci/eyes.png ($((Get-Item .ci/eyes.png).Length) bytes)"
-          }
+            Say "capture: $($p.lit) / $($p.n) sampled points brighter than 0.12, saved .ci/eyes.png ($((Get-Item .ci/eyes.png).Length) bytes)"
+          } catch { Why $phase $_ }
 
-          if ($null -ne $np -and $np.HasExited -eq $false) { Stop-Process -Id $np.Id -Force }
+          try {
+            if ($null -ne $p.np -and $p.np.HasExited -eq $false) { Stop-Process -Id $p.np.Id -Force }
+          } catch { Say "cleanup: $($_.Exception.Message)" }
 
-          Say "verdict: screen $(if ($n -gt 0) { 'yes' } else { 'no' }) | window $(if ($visible) { 'yes' } else { 'no' }) | uia $(if ($null -ne $doc) { 'yes' } else { 'no' }) | fill $(if ($posted) { 'yes' } else { 'no' }) | click $(if ($clicked) { 'yes' } else { 'no' }) | pixels $(if ($lit -gt 0) { 'yes' } else { 'no' })"
+          function Yes($v) { if ($v) { 'yes' } else { 'no' } }
+          Say "verdict: screen $(Yes $p.n) | window $(Yes $p.visible) | uia $(Yes ($null -ne $p.doc)) | fill $(Yes $p.posted) | click $(Yes $p.clicked) | pixels $(Yes $p.lit)"
 
           New-Item -ItemType Directory -Force -Path .ci | Out-Null
           Set-Content -LiteralPath .ci/eyes.txt -Value ($log -join "`n") -Encoding utf8
