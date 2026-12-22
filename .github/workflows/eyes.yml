@@ -17,6 +17,10 @@ name: Eyes
 # Results live in a hashtable rather than plain variables — the first version ran each phase as a
 # dot-sourced scriptblock inside a helper function, so every assignment landed in the helper's scope
 # and the verdict read a screen it had already measured as empty.
+#
+# `CharSet.Unicode` on `PostMessage` is not decoration: the A binding turned U+5230 into `0` on the
+# way in, and the read-back said `Tako 0 Windows`. `reach.rs` posts through `PostMessageW`, so the
+# probe only speaks for the app with the W binding.
 
 on:
   workflow_dispatch:
@@ -65,7 +69,7 @@ jobs:
             [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
             [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
             [DllImport("user32.dll")] public static extern bool ScreenToClient(IntPtr h, ref POINT p);
-            [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
             [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
             [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, System.Text.StringBuilder l);
           }
