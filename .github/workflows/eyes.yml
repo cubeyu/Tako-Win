@@ -48,7 +48,7 @@ jobs:
           }
 
           # One hashtable, not a pile of variables: entries mutate whatever scope the phase runs in.
-          $p = @{ screen = $null; np = $null; hwnd = [IntPtr]::Zero; visible = $false; doc = $null; posted = $false; value = $null; clicked = $false; after = $null; lit = 0; n = 0 }
+          $p = @{ screen = $null; np = $null; hwnd = [IntPtr]::Zero; visible = $false; doc = $null; posted = $false; value = $null; clicked = $false; after = $null; lit = 0; n = 0; found = '' }
 
           $phase = 'assemblies'
           try {
@@ -66,6 +66,8 @@ jobs:
             [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
             [DllImport("user32.dll")] public static extern bool ScreenToClient(IntPtr h, ref POINT p);
             [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, System.Text.StringBuilder l);
           }
           "@
             Say "assemblies: loaded"
@@ -107,26 +109,57 @@ jobs:
               Say "uia window: (not found by pid $($p.np.Id))"
             } else {
               Say "uia window: '$($win.Current.Name)' class '$($win.Current.ClassName)'"
-              $byDoc = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Document)
-              $doc = $win.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $byDoc)
-              if ($null -eq $doc) {
-                $byEdit = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)
-                $doc = $win.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $byEdit)
-              }
-              if ($null -eq $doc) {
-                Say "uia text area: (not found)"
-              } else {
-                $p.doc = $doc
-                $p.hwnd = [IntPtr]$doc.Current.NativeWindowHandle
-                Say "uia text area: class '$($doc.Current.ClassName)' hwnd $($p.hwnd)  rect $($doc.Current.BoundingRectangle)"
+              # Walked, not filtered: the first version asked for ControlType Document, then Edit, and
+              # got neither from a classic Notepad. The tree is printed so a miss says what is there.
+              $all = $win.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+              Say "uia descendants: $($all.Count)"
+              $shown = 0
+              foreach ($el in $all) {
+                $type = $el.Current.ControlType.ProgrammaticName
+                $cls = $el.Current.ClassName
+                if ($shown -lt 14) {
+                  Say "  $type class '$cls' hwnd $($el.Current.NativeWindowHandle)"
+                  $shown++
+                }
+                if ($null -eq $p.doc -and ($cls -eq 'Edit' -or $cls -eq 'RichEditD2DPT' -or $cls -eq '_WwG' -or $type -match 'Document|Edit')) {
+                  $p.doc = $el
+                  $p.hwnd = [IntPtr]$el.Current.NativeWindowHandle
+                  $p.found = "uia $type '$cls'"
+                }
               }
             }
+            if ($null -eq $p.doc -and $null -ne $win) {
+              # Second route, the one a Win32 shell would take: the edit control is a child window.
+              $edit = [Eye]::FindWindowEx([IntPtr]$win.Current.NativeWindowHandle, [IntPtr]::Zero, 'Edit', $null)
+              if ($edit -ne [IntPtr]::Zero) {
+                $p.hwnd = $edit
+                $p.found = 'FindWindowEx Edit'
+              }
+            }
+            Say "text area: $(if ($null -ne $p.doc -or $p.hwnd -ne [IntPtr]::Zero) { "$($p.found) hwnd $($p.hwnd)" } else { '(not found)' })"
           } catch { Why $phase $_ }
 
           # Built from code points, not typed into this file: a .ps1 the runner writes may not keep a
           # non-ASCII literal, and a mangled test string would fail for the wrong reason.
           $han = [string][char]0x5230
           $line = 'Tako ' + $han + ' Windows'
+
+          function Read-Text($el, $h) {
+            try {
+              if ($null -ne $el) {
+                return $el.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+              }
+            } catch { }
+            try {
+              if ($null -ne $el) {
+                return $el.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern).DocumentRange.GetText(-1)
+              }
+            } catch { }
+            # A raw edit control answers WM_GETTEXT; that is the fallback when UIA has no pattern.
+            $sb = New-Object System.Text.StringBuilder 4096
+            [Eye]::SendMessage($h, 0x000D, [IntPtr]4096, $sb) | Out-Null
+            return $sb.ToString()
+          }
 
           $phase = 'fill'
           try {
@@ -135,11 +168,7 @@ jobs:
               [Eye]::PostMessage($p.hwnd, 0x0102, [IntPtr][int]$c, [IntPtr]1) | Out-Null
             }
             Start-Sleep -Milliseconds 600
-            try {
-              $p.value = $p.doc.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
-            } catch {
-              $p.value = $p.doc.GetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern).DocumentRange.GetText(-1)
-            }
+            $p.value = Read-Text $p.doc $p.hwnd
             $p.posted = ($p.value -eq $line)
             Say "fill by WM_CHAR: sent '$line', read back '$($p.value)' -> $(if ($p.posted) { 'took' } else { 'did not take' })"
           } catch { Why $phase $_ }
@@ -149,10 +178,17 @@ jobs:
             if (-not $p.posted) { throw 'the text never landed' }
             # Click near the start of the first line, then type one more letter: if it comes out in
             # front, the posted click really moved the caret — "delivered" is not "took".
-            $box = $p.doc.Current.BoundingRectangle
             $pt = [Eye+POINT]::new()
-            $pt.X = [int]$box.Left + 8
-            $pt.Y = [int]$box.Top + 12
+            if ($null -ne $p.doc) {
+              $box = $p.doc.Current.BoundingRectangle
+              $pt.X = [int]$box.Left + 8
+              $pt.Y = [int]$box.Top + 12
+            } else {
+              $r = [Eye+RECT]::new()
+              [Eye]::GetWindowRect($p.hwnd, [ref]$r) | Out-Null
+              $pt.X = $r.Left + 8
+              $pt.Y = $r.Top + 12
+            }
             [Eye]::ScreenToClient($p.hwnd, [ref]$pt) | Out-Null
             $lp = [IntPtr]((($pt.Y -band 0xFFFF) -shl 16) -bor ($pt.X -band 0xFFFF))
             [Eye]::PostMessage($p.hwnd, 0x0201, [IntPtr]1, $lp) | Out-Null
@@ -160,7 +196,7 @@ jobs:
             Start-Sleep -Milliseconds 300
             [Eye]::PostMessage($p.hwnd, 0x0102, [IntPtr][int][char]'Z', [IntPtr]1) | Out-Null
             Start-Sleep -Milliseconds 400
-            $p.after = $p.doc.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).Current.Value
+            $p.after = Read-Text $p.doc $p.hwnd
             $p.clicked = ($null -ne $p.after) -and $p.after.StartsWith('Z')
             Say "click by WM_LBUTTONDOWN: typed Z after it, read back '$($p.after)' -> $(if ($p.clicked) { 'caret moved' } else { 'caret did not move' })"
           } catch { Why $phase $_ }
