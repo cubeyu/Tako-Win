@@ -201,8 +201,11 @@ jobs:
             [Eye]::PostMessage($p.hwnd, 0x0102, [IntPtr][int][char]'Z', [IntPtr]1) | Out-Null
             Start-Sleep -Milliseconds 400
             $p.after = Read-Text $p.doc $p.hwnd
-            $p.clicked = ($null -ne $p.after) -and $p.after.StartsWith('Z')
-            Say "click by WM_LBUTTONDOWN: typed Z after it, read back '$($p.after)' -> $(if ($p.clicked) { 'caret moved' } else { 'caret did not move' })"
+            # Landing at the very start was a guess: x = left + 8 puts the caret past the first glyph,
+            # and the first run called that "did not move" while the reading said 'TZako ...'. The
+            # question is only whether the caret left the end of the line; where it went is logged.
+            $p.clicked = ($null -ne $p.after) -and $p.after.Contains('Z') -and $p.after -ne ($line + 'Z')
+            Say "click by WM_LBUTTONDOWN: typed Z after it, read back '$($p.after)', Z at $($p.after.IndexOf('Z')) -> $(if ($p.clicked) { 'caret moved' } else { 'caret did not move' })"
           } catch { Why $phase $_ }
 
           # The eye itself: a capture that is not uniformly black means something is being drawn.
