@@ -1,0 +1,13 @@
+﻿assemblies: loaded
+when: 2026-12-22 02:44:57 UTC
+host: runnervm8z2it  user: runneradmin  session:   id 2
+os: Microsoft Windows Server 2025 Datacenter
+screen: 1024x768 at 0,0
+notepad: pid 5912  hwnd 66068  visible True  title 'Untitled - Notepad'
+notepad rect: 78,78 - 846,597
+phase 'uia' threw: MethodInvocationException: Exception calling ".ctor" with "2" argument(s): "PropertyCondition value for property 'AutomationElementIdentifiers.ProcessIdProperty' must be 'Int32'."
+  at line 74: $byPid = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $np.Id)
+fill: no text area to send to
+click: skipped, the text never landed
+capture: no screen size to capture
+verdict: screen no | window no | uia no | fill no | click no | pixels no
