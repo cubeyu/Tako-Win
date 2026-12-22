@@ -507,7 +507,7 @@ Tako self-check: 墨圈 <w>x<h> @ (<x>, <y>) visible=<true|false>
 
 ## 12-22 补记之三十四：把 CI 的 Windows 跑测机当眼睛试了一遍
 
-- 开工读数：head `61dfb43b`（上一轮收尾那个 ci 提交）；60按该 sha 读 `.ci/last-check.txt`：`run: 50956040101` / `149 passed` / `TEST_EXIT=0` / `EXIT=0`；`patch/70`、`patch/71` 已 404。
+- 开工读数：head `61dfb43b`（上一轮收尾那个 ci 提交）；按该 sha 读 `.ci/last-check.txt`：`run: 50956040101` / `149 passed` / `TEST_EXIT=0` / `EXIT=0`；`patch/70`、`patch/71` 已 404。
 - 起点不是新功能，是一个前提问题：`ACCEPTANCE` 三、里 `point` / `step` / `fill` 都要「真机上验」，而环境列表里只有云主机（Linux），主人的 Windows 桌面不在。于是先问「`check.yml` 那台 `windows-latest` 到底有没有桌面」。新建 `.github/workflows/eyes.yml`：起记事本、走 UIA、贴 `WM_CHAR` / `WM_LBUTTONDOWN`、抓屏，结果写 `.ci/eyes.txt` + `.ci/eyes.png` 并自己提交（`.ci/**` 在 `check.yml` 的 `paths-ignore` 里，两边不互相触发）。
 - 五跑之后的答案：`Microsoft Windows Server 2025 Datacenter`、`host runnervm8z2it`、`screen 1024x768 at 0,0`、记事本 `Untitled - Notepad` `visible True` `rect 78,78 - 846,597`、UIA 只按 pid 找窗口就够；截图 `2406 / 3072` 个采样点亮于 0.12（图已读回看过：任务栏、浏览器里的 runner 日志、记事本的经典菜单栏与状态栏 `Ln 1, Col 1` 都在）；`WM_CHAR` 发的 `Tako 到 Windows` 读回逐字相同；`WM_LBUTTONDOWN` 之后补一个 `Z`，读回 `TZako 到 Windows`、`Z` 在第 1 位。末行 `verdict: screen yes | window yes | uia yes | fill yes | click yes | pixels yes`。
 - 所以「跑测机能当眼睛」在原理上成立：有真桌面，能起窗口、能抓到像素、`PostMessageW` 的消息（含中文）真进得了经典记事本的正文。但它**不是**「0.4.x 能用」的证人——这里验的是消息投递这条路，不是 `tako-shell --self-check` 走通；这两件事今天还没同时成立过。三档验收因此一个字没改。
