@@ -177,32 +177,43 @@ jobs:
             Select-Object -First 25 |
             ForEach-Object { Write-Output "::notice::$_" }
 
-      # A branch of its own, force-pushed every run. `main` is where `check.yml` commits the same
-      # answer to the same kind of file, and two jobs committing to one branch on one push is a race
-      # this one kept losing; a log branch has no second writer and cannot conflict. The file is read
-      # back at `ci/selfcheck-log`, and the run page still carries the annotations above.
-      - name: Put the answer on its own branch
+      # The answer goes back through the contents API, not through `git push`. The push in this job
+      # kept coming back refused while the same token pushed fine from a twenty-second probe job —
+      # a git-state problem, not a permission one — and the answer is worth more than the argument
+      # about why. `gitprobe.yml` is the record of the probe.
+      - name: Put the answer back in the repo
         if: always()
-        shell: powershell
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           if (-not (Test-Path .ci/selfcheck.txt)) { "no log was written"; exit 0 }
-          $branch = 'ci/selfcheck-log'
-          git config user.name "tako-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          (& git checkout -B $branch 2>&1 | Out-String).Trim()
-          git add .ci/selfcheck.txt
-          foreach ($shot in @('.ci/selfcheck.png', '.ci/selfcheck-ring.png', '.ci/selfcheck-ring2.png')) {
-            if (Test-Path $shot) { git add $shot }
+          # Notes are collected and printed once at the end: a function that printed as it went would
+          # return its own sentences mixed into its exit code, and `Put` has to return just the code.
+          $notes = New-Object System.Collections.Generic.List[string]
+          function Put($path) {
+            $name = Split-Path $path -Leaf
+            for ($try = 1; $try -le 3; $try++) {
+              $sha = ''
+              try { $sha = (& gh api "repos/$env:GITHUB_REPOSITORY/contents/$path?ref=main" --jq .sha 2>$null) } catch { $sha = '' }
+              $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $PWD $path)))
+              $body = @('api', "repos/$env:GITHUB_REPOSITORY/contents/$path", '-X', 'PUT', '-f', "message=ci: what the hands said on the runner ($name)", '-f', "content=$b64", '-f', 'branch=main')
+              if ($sha) { $body += @('-f', "sha=$sha") }
+              $out = (& gh @body 2>&1 | Out-String)
+              $code = $LASTEXITCODE
+              $notes.Add("${name} try ${try} exit=$code")
+              if ($code -eq 0) { return 0 }
+              $why = (($out -split "`n") | Where-Object { $_.Trim() } | Select-Object -First 2) -join ' / '
+              $notes.Add("::error title=$name did not land::$why")
+              Start-Sleep -Seconds 4
+            }
+            return 1
           }
-          git diff --cached --quiet
-          if ($LASTEXITCODE -eq 0) { "nothing changed"; exit 0 }
-          (& git commit -m "ci: what the hands said on the runner" 2>&1 | Out-String).Trim()
-          for ($try = 1; $try -le 3; $try++) {
-            $out = (& git push --force origin "HEAD:refs/heads/$branch" 2>&1 | Out-String)
-            $code = $LASTEXITCODE
-            "push ${try} exit=$code`n$($out.Trim())"
-            if ($code -eq 0) { "pushed to $branch"; exit 0 }
-            Start-Sleep -Seconds 5
+          $bad = 0
+          if ((Put '.ci/selfcheck.txt') -ne 0) { $bad++ }
+          foreach ($shot in @('.ci/selfcheck-ring.png', '.ci/selfcheck.png')) {
+            if (Test-Path $shot) { if ((Put $shot) -ne 0) { $bad++ } }
           }
-          Write-Output "::error title=the answer did not land::push refused three times"
-          exit 1
+          $notes | ForEach-Object { Write-Output $_ }
+          if ($bad -gt 0) { exit 1 }
+          "landed"
