@@ -7,7 +7,7 @@ name: Self-check on the runner
 #
 # This job builds the shell here, starts the check on this runner's own desktop, and puts what it
 # said back in the repo: the build's own output, the check's stderr (every step, the ring's size and
-# whether it was visible, `fill`'s route and its read-back chain), plus two captures taken while the
+# whether it was visible, `fill`'s route and its read-back chain), plus the captures taken while the
 # ring was up and one after the sentence landed. That is evidence about this build, on a machine
 # nobody is using — not a stand-in for the owner's desktop, and not a change to ACCEPTANCE's three
 # columns.
@@ -215,7 +215,10 @@ jobs:
           }
           $bad = 0
           if ((Put '.ci/selfcheck.txt') -ne 0) { $bad++ }
-          foreach ($shot in @('.ci/selfcheck-ring.png', '.ci/selfcheck.png')) {
+          # Both captures, not just the first: `ring2` is the frame a quarter second later, and the
+          # pair is what tells a mark that stayed from one caught mid-paint. The first version of
+          # this step uploaded only one of them, and a picture nobody can reach is not evidence.
+          foreach ($shot in @('.ci/selfcheck-ring.png', '.ci/selfcheck-ring2.png', '.ci/selfcheck.png')) {
             if (Test-Path $shot) { if ((Put $shot) -ne 0) { $bad++ } }
           }
           $notes | ForEach-Object { Write-Output $_ }
