@@ -1,0 +1,14 @@
+﻿assemblies: loaded
+when: 2026-12-22 07:39:28 UTC
+host: runnervm8z2it  session ''  id 2
+os: Microsoft Windows Server 2025 Datacenter
+asked line: 'Tako 到 Windows' (14 chars)
+notepad: pid 9564  hwnd 262666  title 'Untitled - Notepad'
+uia window: 'Untitled - Notepad' class 'Notepad'
+uia descendants: 2
+  ControlType.Pane class 'Edit' hwnd 66076
+  ControlType.Pane class 'msctls_statusbar32' hwnd 66078
+text area: uia 'Edit' hwnd 66076
+phase 'value' threw: MethodInvocationException: Exception calling "GetCurrentPattern" with "1" argument(s): "Unsupported Pattern."
+  at line 75: $vp = $p.doc.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+verdict: pattern no | exact no
