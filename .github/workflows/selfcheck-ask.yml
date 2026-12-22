@@ -1,0 +1,55 @@
+name: Ask for a self-check
+
+# `selfcheck.yml` runs when it is dispatched or when that file itself changes. The second half was
+# the only handle we had, so every re-run meant pushing a 13 KB workflow back unchanged — rewriting
+# the thing being tested in order to test it, and putting the run's YAML through a writer that had
+# nothing to say about it.
+#
+# This job is the cheap half. `selfcheck-ask.txt` holds one line: what this run is for. Change that
+# line, push it, and this dispatches `selfcheck.yml` on the same commit, with the line printed on the
+# run page so the question sits next to the answer instead of in a commit message.
+#
+# A GITHUB_TOKEN commit does not replay as a trigger, so the dispatch is `gh workflow run` under the
+# same `actions: write` that `patch-apply.yml` already uses. The ask file is read here, not by the
+# self-check: the check is dispatched by name and takes no inputs, and adding inputs to it would put
+# this run's shape inside the file whose shape is the answer.
+
+on:
+  push:
+    paths:
+      - 'selfcheck-ask.txt'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  ask:
+    name: dispatch the self-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Say what this run is for
+        run: |
+          set -euo pipefail
+          if [ ! -s selfcheck-ask.txt ]; then
+            echo "::error title=no question::selfcheck-ask.txt is empty — a run with no question is a run nobody can read"
+            exit 1
+          fi
+          ask=$(tr -s '[:space:]' ' ' < selfcheck-ask.txt)
+          echo "ask: $ask"
+          echo "::notice title=asking::${ask}"
+
+      - name: Dispatch the self-check on this commit
+        run: |
+          set -euo pipefail
+          # `main`, not this commit's sha: `--ref` wants a branch or tag, and this commit is what
+          # `main` points at by the time the job starts.
+          head=$(git rev-parse HEAD)
+          gh workflow run selfcheck.yml --ref main
+          echo "dispatched selfcheck.yml on main at $head"
