@@ -1,0 +1,39 @@
+diff --git a/docs/STATUS.md b/docs/STATUS.md
+index 0fdf9a8..911a849 100644
+--- a/docs/STATUS.md
++++ b/docs/STATUS.md
+@@ -12,5 +12,5 @@
+ > 10:57 这一轮有代码改动，但不在 `shell/`：新增 `.github/workflows/eyes.yml`，只为问一句「CI 那台 Windows 到底有没有桌面」（见补记之三十四）。五跑之后六项全 yes：`Microsoft Windows Server 2025 Datacenter`、`1024x768` 的屏、记事本 `visible True`、截图 `2406 / 3072` 个采样点亮着（图已读回看过，是真桌面不是黑屏）、`WM_CHAR` 发的 `Tako 到 Windows` 读回逐字相同、`WM_LBUTTONDOWN` 之后补的 `Z` 落在第 1 位（光标真动了）。顺带撞出一处真缺口：经典记事本的正文在 UIA 里是 `ControlType.Pane` + class `Edit`，而 `hands.rs::is_text_area` 只认 `Edit` / `Document`——这类窗口今天会被判成「这个窗口里没有能打字的地方」，改动留到下一轮。`check.yml` 本轮开工按 `734360b3` 读：`149 passed`（run `50956040101`，`TEST_EXIT=0 / EXIT=0`）。
+-> 11:53 这一轮有代码改动（见补记之三十五）：`hands.rs::is_text_area` 认下「`Pane` + class `Edit`」——三十四在 CI 跑测机上量到的那类经典记事本正文，不再被判成「这个窗口里没有能打字的地方」。判据抽成 `text_area_role(role, class)`，`class` 只在 `Pane` 那层多读一次；配一条不碰桌面的单测（七个断言）。Linux 上 `cargo check --tests --target x86_64-pc-windows-msvc` 0 error，断言要 Windows 才真跑。另：VIBEBOOK（Windows 桌面）这一轮进了环境列表，真机那一步的入口第一次打开。下面那行 02:55 仍是最后一次真机核对。
+-下面那行 02:55 仍是最后一次真机核对。
+-> 最后核对：2026-12-22 02:55 CST（逐字浮现的「字一个个出来」这一轮由页面自己报数：`say.html` 每写一个字就调一次 `say_progress { shown, ms }`（`ms` 取 `performance.now() - began`），`say.rs` 的 `Drawn` 只认当前 serial 的报告，记下第 1 / 第 2 / 最后一个字的时刻与通报次数；`--self-check` 真机读到 `气泡页面自己报 49 次：第 1 字 @ 0 ms，第 2 字 @ 69 ms，第 49 字 @ 3697 ms；壳算写 3415 ms`。49 次通报说明字是真的一字一字出来的（一次跳到头只会有 1 次、`second_ms` 为 `None`）；但同一行数也量出新问题：实测约 77 ms 一个字，比两边写着的 55 ms 慢。本机与 CI 都是 `137 passed`（run `50873845542`）。见补记之二十六）。
++> 11:53 这一轮有代码改动（见补记之三十五）：`hands.rs::is_text_area` 认下「`Pane` + class `Edit`」——三十四在 CI 跑测机上量到的那类经典记事本正文，不再被判成「这个窗口里没有能打字的地方」。判据抽成 `text_area_role(role, class)`，`class` 只在 `Pane` 那层多读一次；配一条不碰桌面的单测（七个断言）。Linux 上 `cargo check --tests --target x86_64-pc-windows-msvc` 0 error，断言要 Windows 才真跑。另：VIBEBOOK（Windows 桌面）这一轮进了环境列表，真机那一步的入口第一次打开。下一行是 12:38 那次真机自检的读数。
++> 最后核对：2026-12-22 12:38 CST（真机第一次跑在主人自己的桌面上，见补记之三十六）：墨圈 `893x923 @ (779,189) visible=true`、上屏 96 ms、在屏 900 ms（从请求算 924 ms）；记事本 `hwnd=1641016` 里「圈画了、点中了」，但 UIA 读回 22 个字，比 `LINE` 多出 `wa'j'a` 六个字符，来源未查明；气泡 `480x138 @ (2080,889)`、上屏 98 ms、63 字、停 6145 ms、在屏 6074 ms；章鱼 `270x270 @ (2272,1035)`、屏 `2560x1440`、缝 8 px、中心偏 -87 px。按 `ACCEPTANCE` 口径：0.4.x 第 2 条（墨圈）拿到了「能用」的证据；第 1 条（点得中、填得进）还差那 6 个字。当轮 CI `50966234632`、150 passed、`TEST_EXIT=0 / EXIT=0`。
++> 上一轮核对（02:55 CST，`say.html` 口径）：2026-12-22 02:55 CST（逐字浮现的「字一个个出来」这一轮由页面自己报数：`say.html` 每写一个字就调一次 `say_progress { shown, ms }`（`ms` 取 `performance.now() - began`），`say.rs` 的 `Drawn` 只认当前 serial 的报告，记下第 1 / 第 2 / 最后一个字的时刻与通报次数；`--self-check` 真机读到 `气泡页面自己报 49 次：第 1 字 @ 0 ms，第 2 字 @ 69 ms，第 49 字 @ 3697 ms；壳算写 3415 ms`。49 次通报说明字是真的一字一字出来的（一次跳到头只会有 1 次、`second_ms` 为 `None`）；但同一行数也量出新问题：实测约 77 ms 一个字，比两边写着的 55 ms 慢。本机与 CI 都是 `137 passed`（run `50873845542`）。见补记之二十六）。
+ > 0.4.x 的验收也搬回来了：托盘「试一下手」（`selfcheck.rs`）不经模型，自己找记事本、圈正文、点一下、填一行，再在气泡里报哪一步过、哪一步没过。
+@@ -551 +551,25 @@ Tako self-check: 墨圈 <w>x<h> @ (<x>, <y>) visible=<true|false>
+ - 还欠着：`shell/README.md` 那三条（要主人点头才动）；77 ms 仍要 Windows 才量得清；横向 87 px 等你拍板，`place` 没动；`PROGRESS.md` 还是 Mac 时代的内容；面板里选色 / 选配饰的界面仍没有。
++
++## 12-22 补记之三十六：真机第一次跑在主人的桌面上，多出 6 个不是我们写的字符
++
++- 开工读数：head 仍 `9cbe1415`（`7b9dcb44` 的 ci 提交），按该 sha 读 `.ci/last-check.txt`：`run: 50966234632` / `150 passed; 0 failed` / `TEST_EXIT=0` / `EXIT=0`，`hands.rs` 记的是 `2B12B407…`；`patch/74` 已 404。main 自上轮起没有新提交。
++- 免编译路径上真机：`get_latest_release` 仍 404（仓库只有 prerelease），`list_releases` 那两条看不到重打时间；改读资产头，`content-length: 15342456`、`last-modified: Tue, 22 Dec 2026 03:50:28 GMT`——构建落在 `7b9dcb44` 之后，已含 `is_text_area` 那处修复。下载大小与资产一致，解压只有 `tako-shell.exe`（9,644,032 B）与 `brain\Tako.exe`（3,337,833 B）。
++- `tako-shell.exe --self-check` 在 VIBEBOOK（Windows 桌面，PowerShell 7.6.4）上跑，stderr 日志 1,313 B，逐条值：
++  - `记事本 hwnd=1641016 app=Notepad title="记事本" 899x1080`（Win11 新版记事本）
++  - `填之前正文 0 个字：（空）`
++  - `墨圈 893x923 @ (779, 189) visible=true 上屏 96 ms 前`
++  - `填之后正文 22 个字：119,97,39,106,39,97,84,…` —— 解码是 `wa'j'aTako 到 Windows 了`，即 `LINE` 那 16 字前面多了 6 个字符
++  - `墨圈已收 visible=false 在屏上挂了 900 ms（从请求算 924 ms）`
++  - `手过得去：圈画了、点中了、16 个字填进去了`
++  - `气泡 480x138 @ (2080, 889) visible=true 上屏 98 ms 前`；`气泡 63 字：逐字 55 ms ＋ 6 个停顿 × 180 ms ＝ 写 4545 ms；停 6145 ms`；`在屏上挂了 6074 ms`
++  - `章鱼 270x270 @ (2272, 1035)；气泡在它上方，缝 8 px 正好，中心偏 -87 px；屏 2560x1440 @ (0, 0)`
++  - `气泡页面自己报 63 次：第 1 字 @ 0 ms，第 2 字 @ 64 ms，第 63 字 @ 4921 ms；壳算写 4545 ms` —— 实际约 79 ms/字，再次坐实「计划 55 ms、实测 77–79 ms」，成因仍未分离
++  - `单实例：第二下双击自己退了`（`PROBE_ASIDE` 那一档）；`hello` 提示因 `hints.json` 里已有而未再吭声
++- 这一轮坐实两件事：0.4.x 第 2 条（墨圈）在真机上**可见、可见时长 900 ms、坐标落在正文矩形上**，`ink::last_shown()` 报的是窗口实际落点与尺寸；0.4.x 第 1 条在真机上**点中了、填进去了**。
++- 但第 1 条不能算「能用」：读回 22 个字，多出 6 个。**来源未查明**，三个候选都没有证据——上一轮的残留被 Win11 记事本标签恢复、输入法组字残留、`post_text` 路径的额外投递。日志里「填之前」读的是 0 字，所以这 6 个字符是在 `fill` 过程中与 `LINE` 一起落的，顺序在前。
++- 一个连带推论（未在真机第二次验证）：`selfcheck.rs` 的 `ours()` 只在整篇 trim 后**恰好等于 `LINE`** 时才认作自己上一轮留下的，`not_ours(chars)` 会在正文属于用户时停在第 3 步之前。这 22 字既不是空、也不等于 `LINE`，所以同一个记事本下次按「试一下手」会被判成「已经有 22 个字」，从而拒填。
++- 收尾出过一次事故：跑完没关进程（`tako-shell 39904`、`Tako 36616`、两个记事本 20052 / 38140），主人从手机端说「给我电脑整卡了」。当即 `Stop-Process -Force` 掉这四个、删 `D:\Temp\tako-hb`（约 55 MB）与 `%TEMP%\tako-selfcheck.txt`，只留那 1,313 B 日志。累计 CPU 前八里没有这四个进程（是 `DoubaoWork`、`Trae CN`、`llama-server`、`daozai` 等），但从我起的进程确实一直没关。**此后真机验证跑完即收进程、即删临时目录**；要不要改成「主人说可以才跑」已经问了，还没答。
++- 上游同轮看过（`JoeSangAI/Tako`，head `9f82c4ac`，12-20 04:51Z）：自 12-14 的基线起 17 个 commit 里只有两个动 `Sources/`——`672b912f`（0.3.21：`hands.py` +292/−80、`Hands.swift` +277/−33、`webfill` / `lecture` / `listen_worker`，新增 `FrontLoan.swift`）与 `74ad3765`（`turns.py` 一行）。本仓库的 `Sources/brain` 已与上游分叉（多 `intent` / `judge` / `ledger` / `portrait` / `tako_acp` 等模块，上游把同类逻辑并进了 `turns.py`），整目录同步不可行，只借行为。
++- 借的两条：① 0.3.21 的「填入结果不确定时提醒你核对，不自动重复粘贴，也不发送」——正对上面那 6 个字符；② `FrontLoan` 的借前台边界（只借这一轮点名的应用、手停 5 秒、30 秒窗口、一动就还、最多 2 分钟）。②**不照搬**：`reach.rs` 已经守着「`real_click` / `real_text` 只在目标已在前台且手停 900 ms 时发，否则回 `needsFront`、一个键都不发」，`wait_front` 只等不抢；而 `shell/design/coreui-spike/REPORT.md` 在同一台机器上量过 `SetForegroundWindow` 被前台锁拒（`ime_focus_ok = 0`，先发 F24 也不成），并记着一次未加保险时按键落进前台另一个窗口的事故。改为「挂起续做」：`needsFront` 时把目标与剩下几个字挂起，等主人把窗口点上来、手停就续做，超时清掉——零抢前台，等主人拍板。
++- 没动的：`ACCEPTANCE.md` 三档一个字没改（真机只跑过一次，且读回多 6 个字）；`STATUS.md` 第 13 / 124 行与 `ACCEPTANCE` `step` / `fill` 两行的冲突照旧写明、不替它拍板；`place` 的横向 87 px、`shell/README.md`、`PROGRESS.md` 都还欠着。
++- 这一轮没有代码改动，所以没有新 run（`50966234632` 仍是最近一次绿）。
