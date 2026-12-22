@@ -1,17 +1,16 @@
 ﻿assemblies: loaded
-when: 2026-12-22 02:50:29 UTC
+when: 2026-12-22 02:52:56 UTC
 host: runnervm8z2it  user: runneradmin  session ''  id 2
 os: Microsoft Windows Server 2025 Datacenter
 screen: 1024x768 at 0,0
-notepad: pid 5796  hwnd 131590  visible True  title 'Untitled - Notepad'
+notepad: pid 1180  hwnd 66082  visible True  title 'Untitled - Notepad'
 notepad rect: 78,78 - 846,597
 uia window: 'Untitled - Notepad' class 'Notepad'
 uia descendants: 2
-  ControlType.Pane class 'Edit' hwnd 131596
-  ControlType.Pane class 'msctls_statusbar32' hwnd 131600
-text area: uia ControlType.Pane 'Edit' hwnd 131596
-fill by WM_CHAR: sent 'Tako 到 Windows', read back 'Tako 0 Windows' -> did not take
-phase 'click' threw: RuntimeException: the text never landed
-  at line 138: if (-not $p.posted) { throw 'the text never landed' }
-capture: 2454 / 3072 sampled points brighter than 0.12, saved .ci/eyes.png (200821 bytes)
-verdict: screen yes | window yes | uia yes | fill no | click no | pixels yes
+  ControlType.Pane class 'Edit' hwnd 66100
+  ControlType.Pane class 'msctls_statusbar32' hwnd 66102
+text area: uia ControlType.Pane 'Edit' hwnd 66100
+fill by WM_CHAR: sent 'Tako 到 Windows', read back 'Tako 到 Windows' -> took
+click by WM_LBUTTONDOWN: typed Z after it, read back 'TZako 到 Windows' -> caret did not move
+capture: 2456 / 3072 sampled points brighter than 0.12, saved .ci/eyes.png (199684 bytes)
+verdict: screen yes | window yes | uia yes | fill yes | click no | pixels yes
