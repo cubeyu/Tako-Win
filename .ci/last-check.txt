@@ -1,7 +1,7 @@
-commit:   fca40b16f605abf7899d933ac0fd000756561456
+commit:   7b9dcb446f410cd46b8d740d2bc779fb593b44f4
 ref:      main
-run:      50959092055
-when:     2026-12-22 03:01:01 UTC
+run:      50966234632
+when:     2026-12-22 03:48:28 UTC
 rustc:    rustc 1.100.1 (20ddd0171 2026-11-25)
 cargo:    cargo 1.100.1 (3acc79c0c 2026-11-05)
 source:   the checkout, no tarball
@@ -10,7 +10,7 @@ src/alone.rs : A8755631F838C673E6CB147C4F67BF1AD0C4724F5B3056664559B725E07047B6
 src/bridge.rs : 5DC0892FD94309A659938737E2249A62829C95A04E96078507055C643E9CB601
 src/dress.rs : 4A25EAAA23A8D1A7AA0894DA67ACEF2D5CEAA964BF5571BB8A9EEBE85EBBB3E6
 src/goo.rs : 39076F2762F92A2B159A728BD458AC098CE765C54627117298BA9FE616C21D7F
-src/hands.rs : B96B7A93CB27AF3EBC90415B6EB80497DCB395F6D468EED30E32C85801348AC7
+src/hands.rs : 2B12B407DC349DBB8C92113FBC7326C34C968CFBE6D1469B09025962AB537652
 src/hints.rs : 99364E898B8878E1A63FE4398FD19EB798AE1515536F3F677DF99A82DF42D866
 src/ink.rs : CB206E582A35024190FF3AF65A90574DCE31C37C4FBB179B2D89487D0F055AC1
 src/main.rs : A4EFAC00581C3DA4FB70D82D99B1E656E7CDDA9143D4B1DD0750CAFCF45433D4
@@ -494,14 +494,14 @@ warning: method `path` is never used
     |            ^^^^
 
 warning: `tako-shell` (bin "tako-shell" test) generated 50 warnings
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 27.87s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 37.29s
      Running unittests src\main.rs (shell\src-tauri\target\x86_64-pc-windows-msvc\debug\build\tako-shell/28f9312893ead366\out\tako_shell-28f9312893ead366.exe)
 
-running 149 tests
-test agent::tests::exit_code_decides_the_resting_face ... ok
+running 150 tests
 test agent::tests::mapped_states_are_page_states ... ok
-test agent::tests::every_printed_line_maps_to_a_state_the_page_has ... ok
+test agent::tests::exit_code_decides_the_resting_face ... ok
 test agent::tests::a_failed_session_leaves_a_note_behind ... ok
+test agent::tests::every_printed_line_maps_to_a_state_the_page_has ... ok
 test agent::tests::the_flag_is_what_hands_reads ... ok
 test agent::tests::the_request_is_background_on_one_named_app_with_yes_and_nothing_else ... ok
 test alone::tests::a_name_that_could_not_be_asked_is_neither_answer ... ok
@@ -512,24 +512,25 @@ test dress::tests::a_damaged_file_reads_as_nothing_worn ... ok
 test dress::tests::a_listed_value_is_kept ... ok
 test dress::tests::a_patch_leaves_the_axes_it_does_not_name_alone ... ok
 test dress::tests::a_value_the_page_would_refuse_is_dropped ... ok
-test dress::tests::an_empty_outfit_says_nothing_to_the_page ... ok
 test dress::tests::an_empty_outfit_is_still_a_json_object ... ok
+test dress::tests::an_empty_outfit_says_nothing_to_the_page ... ok
 test dress::tests::an_unknown_axis_is_dropped ... ok
 test dress::tests::the_script_names_the_axis_and_what_is_on_it ... ok
+test hands::tests::a_pane_that_is_a_win32_edit_is_a_page_too ... ok
 test dress::tests::what_is_written_is_what_is_read ... ok
+test hands::tests::a_step_that_never_acted_says_the_after_half_is_missing ... ok
 test hands::tests::a_step_carries_its_pair_of_shots_and_its_index ... ok
 test hands::tests::the_document_is_the_biggest_thing_to_type_in ... ok
-test hands::tests::a_step_that_never_acted_says_the_after_half_is_missing ... ok
 test hands::tests::the_task_tier_starts_on_without_the_ambient_one ... ok
-test hints::tests::a_damaged_file_reads_as_nothing_said ... ok
 test hints::tests::a_new_id_is_remembered ... ok
+test hints::tests::a_damaged_file_reads_as_nothing_said ... ok
 test hints::tests::a_second_id_does_not_displace_the_first ... ok
+test agent::tests::no_client_means_no_session ... ok
 test hints::tests::an_empty_record_is_still_a_json_array ... ok
 test hints::tests::each_answer_names_itself_the_hint_and_the_file ... ok
-test agent::tests::no_client_means_no_session ... ok
+test hints::tests::old_ids_fall_off_the_front ... ok
 test dress::tests::an_outfit_survives_the_file ... ok
 test hints::tests::the_same_id_is_not_said_twice ... ok
-test hints::tests::old_ids_fall_off_the_front ... ok
 test hints::tests::what_is_written_is_what_is_read ... ok
 test ink::tests::a_caret_gets_no_ring ... ok
 test ink::tests::a_finished_mark_leaves_nothing_to_repaint ... ok
@@ -539,8 +540,8 @@ test ink::tests::a_second_mark_owns_the_window ... ok
 test ink::tests::a_window_off_the_origin_keeps_its_own_coordinates ... ok
 test ink::tests::an_element_nobody_can_see_gets_no_ring ... ok
 test ink::tests::an_element_that_fits_is_marked_where_it_is ... ok
-test ink::tests::an_older_ring_cannot_push_the_deadline ... ok
 test ink::tests::corners_stay_soft_and_bounded ... ok
+test ink::tests::an_older_ring_cannot_push_the_deadline ... ok
 test ink::tests::nothing_is_up_before_the_first_mark ... ok
 test ink::tests::the_hider_waits_only_what_is_left_of_the_hold ... ok
 test ink::tests::the_hold_starts_when_the_ring_lands ... ok
@@ -551,8 +552,8 @@ test ink::tests::the_work_area_is_the_limit_not_the_screen ... ok
 test nap::tests::a_sleeping_body_never_spits ... ok
 test nap::tests::a_sleeping_body_never_stirs ... ok
 test nap::tests::a_touch_pushes_the_threshold ... ok
-test nap::tests::a_touch_restarts_the_stir_clock ... ok
 test nap::tests::a_touch_restarts_the_ink_clock ... ok
+test nap::tests::a_touch_restarts_the_stir_clock ... ok
 test nap::tests::a_touch_while_asleep_wakes_it ... ok
 test nap::tests::an_asleep_body_reports_nothing_more ... ok
 test nap::tests::it_spits_once_the_longer_stillness_is_met ... ok
@@ -563,13 +564,13 @@ test palette::tests::a_damaged_file_reads_as_no_colours ... ok
 test palette::tests::a_known_colour_is_kept ... ok
 test palette::tests::a_patch_leaves_the_other_tokens_alone ... ok
 test palette::tests::a_value_that_is_not_a_colour_is_dropped ... ok
-test palette::tests::an_empty_skin_is_still_a_json_object ... ok
-test palette::tests::an_empty_skin_says_nothing_to_the_page ... ok
 test palette::tests::an_unknown_token_is_dropped ... ok
+test palette::tests::an_empty_skin_says_nothing_to_the_page ... ok
+test palette::tests::an_empty_skin_is_still_a_json_object ... ok
 test palette::tests::the_script_names_every_chosen_token ... ok
 test palette::tests::what_is_written_is_what_is_read ... ok
-test reach::tests::a_client_point_packs_y_above_x ... ok
 test reach::tests::a_cleared_document_is_judged_by_its_tail_not_its_length ... ok
+test reach::tests::a_client_point_packs_y_above_x ... ok
 test reach::tests::a_document_that_did_not_grow_did_not_take_the_text ... ok
 test reach::tests::a_dropped_post_says_why_the_real_keys_are_asked_for ... ok
 test reach::tests::a_fill_the_owner_cut_short_is_not_a_finished_fill ... ok
@@ -583,13 +584,13 @@ test recorder::api::tests::limits_are_clamped ... ok
 test recorder::capture::tests::a_zero_sized_frame_still_makes_a_valid_file ... ok
 test recorder::capture::tests::crop_keeps_the_asked_window_and_the_labels ... ok
 test recorder::capture::tests::the_bmp_header_describes_the_frame ... ok
-test recorder::event::tests::error_lines_never_look_like_frames ... ok
 test recorder::capture::tests::the_pixels_are_written_bottom_up ... ok
-test recorder::event::tests::quote_escapes_what_json_requires ... ok
+test recorder::event::tests::error_lines_never_look_like_frames ... ok
 test recorder::api::tests::text_is_chunked_by_chars_not_bytes ... ok
+test recorder::event::tests::quote_escapes_what_json_requires ... ok
 test recorder::phash::tests::first_frame_always_counts ... ok
-test recorder::phash::tests::hex_round_trips ... ok
 test recorder::phash::tests::flat_frames_hash_the_same ... ok
+test recorder::phash::tests::hex_round_trips ... ok
 test recorder::policy::tests::blacklist_wins_over_everything_else ... ok
 test recorder::policy::tests::default_is_closed_and_paused ... ok
 test recorder::policy::tests::enabling_does_not_start_looking ... ok
@@ -620,12 +621,12 @@ test say::tests::the_hold_runs_down_only_while_nobody_is_reading ... ok
 test say::tests::the_logged_writing_time_is_what_the_hold_was_built_from ... ok
 test say::tests::the_looks_do_not_stretch_the_hold ... ok
 test say::tests::the_page_takes_its_breath_after_the_same_characters ... ok
-test say::tests::long_sentences_stop_at_the_ceiling ... ok
 test say::tests::the_page_tells_the_shell_how_far_it_has_written ... ok
 test say::tests::the_page_writes_at_the_speed_the_shell_waits_for ... ok
+test say::tests::long_sentences_stop_at_the_ceiling ... ok
 test selfcheck::tests::a_blank_notepad_wins_over_the_one_holding_the_owners_words ... ok
-test selfcheck::tests::a_body_is_printed_by_code_point_so_one_extra_character_can_be_named ... ok
 test selfcheck::tests::a_check_the_owner_took_over_says_so_instead_of_claiming_success ... ok
+test selfcheck::tests::a_body_is_printed_by_code_point_so_one_extra_character_can_be_named ... ok
 test selfcheck::tests::a_document_holding_nothing_but_our_own_line_is_ours ... ok
 test selfcheck::tests::a_document_that_already_has_words_is_not_typed_into ... ok
 test selfcheck::tests::a_document_that_could_not_be_read_comes_before_the_owners_words ... ok
@@ -648,7 +649,7 @@ test tests::the_self_check_flag_is_read_only_after_the_exe ... ok
 test recorder::runner::tests::a_refused_capture_becomes_capture_unavailable_with_the_reason ... ok
 test recorder::runner::tests::one_action_takes_exactly_two_frames_in_order_and_writes_both ... ok
 
-test result: ok. 149 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+test result: ok. 150 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
 
 TEST_EXIT=0
 
@@ -1287,7 +1288,7 @@ warning: constant `PAGE` is never used
    |       ^^^^
 
 warning: `tako-shell` (bin "tako-shell") generated 81 warnings (run `cargo fix --bin "tako-shell" -p tako-shell` to apply 1 suggestion)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.45s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.50s
 
 EXIT=0
 
