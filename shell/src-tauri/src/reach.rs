@@ -704,7 +704,39 @@ fn fill(win: &Win, rect: RECT, text: &str, clear: bool, gate: &mut Gate) -> Valu
         map.insert("ime".to_string(), json!(ime.word()));
         map.insert("imeDetail".to_string(), json!(read.detail));
     }
-    tagged(answer, &trail)
+    let answer = tagged(answer, &trail);
+    // The reading this program still lacks came from a fill nobody asked the check to make: 12-22
+    // 12:38, on the owner's own desk, with the input method on. A press is not the only way a fill
+    // happens, so an unsettled one leaves its line in the same log — the next question about it does
+    // not need the owner to press anything first.
+    if let Some(line) = unsettled(&answer) {
+        crate::selfcheck::keep(&line);
+    }
+    answer
+}
+
+/// The line an unsettled fill leaves in the readings log, or nothing when it settled.
+///
+/// Only the unsettled ones: a fill that read itself back exactly is already answered by the window,
+/// and one line per ordinary fill would bury the reading this exists to keep. The line carries the
+/// route, who stopped it, why, and the read-back chain — the input method's sentence is the tail of
+/// that chain.
+fn unsettled(answer: &Value) -> Option<String> {
+    if answer.get("verified").and_then(|v| v.as_bool()) == Some(true) {
+        return None;
+    }
+    let word = |key: &str| answer.get(key).and_then(|v| v.as_str()).unwrap_or("无");
+    let stopped = match answer.get("stoppedBy").and_then(|v| v.as_str()) {
+        Some(who) => format!(" 停手={who}"),
+        None => String::new(),
+    };
+    Some(format!(
+        "fill 没落定 路数={}{} 说明={} 读回链={}",
+        word("method"),
+        stopped,
+        word("note"),
+        word("readBack")
+    ))
 }
 
 /// The fill itself, reading the document back on both sides of every route it tries.
@@ -1448,5 +1480,30 @@ mod tests {
         let note = early.get("note").and_then(|v| v.as_str()).unwrap_or("");
         assert!(!note.starts_with("三条后台"), "{note}");
         assert!(note.contains("转换中"), "{note}");
+    }
+
+    #[test]
+    fn a_fill_that_settled_leaves_nothing_in_the_log() {
+        // 读回核实过的那一遍已经由窗口自己答了；每填一次都记一行会把要找的那句埋掉
+        let done = tagged(verified(json!({ "ok": true, "method": "uia" }), 16), "before=0");
+        assert!(unsettled(&done).is_none());
+    }
+
+    #[test]
+    fn an_unsettled_fill_leaves_its_route_and_its_chain_in_the_log() {
+        // 12:38 那次的形状：多出来 6 个字符，而且不是自检按的
+        let over = tagged(
+            off_by(json!({ "ok": true, "method": "sendInput" }), Landed::Over(6)),
+            "before=16 → post=22",
+        );
+        let line = unsettled(&over).expect("没落定的那一遍要留一行");
+        assert!(line.starts_with("fill 没落定 路数=sendInput"), "{line}");
+        assert!(line.contains("多 6 个字符"), "{line}");
+        assert!(line.contains("读回链=before=16 → post=22"), "{line}");
+        // 停在输入法上的那一遍：路数是 none，停手的原因也一并留下
+        let stopped = tagged(ime_stopped(false), "before=0");
+        let line = unsettled(&stopped).expect("停手的那一遍要留一行");
+        assert!(line.contains("路数=none 停手=ime"), "{line}");
+        assert!(line.contains("转换中"), "{line}");
     }
 }

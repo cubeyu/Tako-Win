@@ -312,6 +312,15 @@ fn log_line(line: &str) {
     let _ = append_line(&path, line);
 }
 
+/// Keep one dated reading from outside the check.
+///
+/// `fill` runs whenever the model asks it to, and the reading this program is still missing — what
+/// the input method was doing on 12-22 12:38 — comes from that side, not from a press. Same file and
+/// same shape as the check's own lines, one dated line instead of a section.
+pub(crate) fn keep(reading: &str) {
+    log_line(&format!("{} {reading}", now_text()));
+}
+
 fn log_path() -> Option<PathBuf> {
     let base = std::env::var_os("LOCALAPPDATA")?;
     Some(PathBuf::from(base).join("Tako").join("selfcheck.log"))
