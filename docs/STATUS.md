@@ -22,7 +22,9 @@
 > 00:51 这一轮有代码改动（见补记之四十七）：`fill` 在字进去之前先读一眼目标窗口的输入法——`reach.rs` 多了 `Ime` 三档（`无` / `英文` / `转换中`）与 `ime_state`（窗口线程的布局 + 窗口自己的输入上下文），只读、不改任何一条填字路线；这条读数接在读回链末尾（`… → 输入法=无`），也写进答案的 `ime` 键。跑测机自检读数是「无」——那台是英语布局，复现不了 12:38 的 6 个字。
 > 01:46 这一轮有代码改动（见补记之四十八）：`fill` 在三条后台路都没把正文挪动之后、按真键之前，先看一眼上一轮读到的输入法——`转换中` 就**停手**，不再按。理由是 `SendInput` 到窗口是按键，中文档输入法先把它当自己的输入，12:38 多出来的 6 个字符就是这条路上的样子；这条唯一的代价是那台机器上「多六个字」变成「一个字没打，并说清为什么」。`英文` / `无`（含读数没取到）仍照原样往下按真键。答案多了 `stoppedBy: "ime"`（与主人的 `"user"` 分开），`verified: false`、`note` 写「输入法在转换中，先把输入法切到英文再让我填」；读回链末尾多一截 `停手=输入法在转换中`。
 > 02:57 这一轮有代码改动（见补记之四十九）：自检自己开的那份记事本，跑完自己关——`notepad()` 现在把 `spawn()` 的句柄留下（`Picked { win, started }`），`再填一次` 那行之后留 900 ms 给 CI 截图，再 `kill` + `wait`，写一行「自己开的那个已关（…）」；主人自己开的那个一个字节不碰。`selfcheck.yml` 里「字填进去了」那张图的时机也挪了：看见 `再填一次` 就拍（`$doneShot`），不再等日志收尾——否则记事本一关，照片里只剩桌面。单测 163 → 165。
-> 最后核对：2026-12-23 02:57 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半——这一轮只是让自检跑完把自己开的记事本收走）：开工按 `fd95ffcb` 读 `163 passed`（run `51127316885`）；改后 check run `51140261691`（apply 提交 `f90413e`）`165 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`，两条新单测在断言表里（`a_notepad_this_check_did_not_open_is_left_alone ... ok`、`the_notepad_this_check_started_is_stopped_and_waited_for ... ok`）；`selfcheck.yml` 直写提交 `f37b2c61`，跑测机自检 run `51141013729`（读数写回 `b482c45`）：`done line at 12.4 s — shooting`、`记事本 自己开的那个已关（exit code: 1）`、`墨圈已收 900 ms（从请求算 905 ms）`、`ring-shot: yes done-line: yes failure: none`，新的 `.ci/selfcheck.png` 里仍是那两遍 32 个字。`VERSION` 没动，`ACCEPTANCE.md` 三档一字未改。
+> 03:50 这一轮有代码改动（见补记之五十）：自检的读数落盘——托盘按一次没有控制台（`windows_subsystem = "windows"`，stderr 无处可去），以前那些读数只活在一句话的气泡里、八秒后就没了；现在每一行同时进 stderr 与 `%LOCALAPPDATA%\Tako\selfcheck.log`，每次跑先写一行 `=== 2026-12-22 19:49:24 ===`（`GetLocalTime`），气泡末尾多一句「读数写在 …」。单测 165 → 168。
+> 最后核对：2026-12-23 03:50 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半——这一轮只是让那行读数留得下来）：开工按 `28385dc` 读 `165 passed`（run `51141906584`）；改后 check run `51152595778`（apply 提交 `6f6befb`）`168 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`，三条新单测在断言表里；`selfcheck-ask.txt` 换一行派发跑测机自检 run `51153198670`（读数写回 `b04c57b`）：日志第一行是 `=== 2026-12-22 19:49:24 ===`、气泡 102 字、末尾是「读数写在 %LOCALAPPDATA%\Tako\selfcheck.log」、`ring-shot: yes done-line: yes failure: none`；那次提交的 check run `51153150865` 同样 `168 passed`。`VERSION` 没动，`ACCEPTANCE.md` 三档一字未改。
+> 上一轮核对（2026-12-23 02:57 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半——这一轮只是让自检跑完把自己开的记事本收走）：开工按 `fd95ffcb` 读 `163 passed`（run `51127316885`）；改后 check run `51140261691`（apply 提交 `f90413e`）`165 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`，两条新单测在断言表里（`a_notepad_this_check_did_not_open_is_left_alone ... ok`、`the_notepad_this_check_started_is_stopped_and_waited_for ... ok`）；`selfcheck.yml` 直写提交 `f37b2c61`，跑测机自检 run `51141013729`（读数写回 `b482c45`）：`done line at 12.4 s — shooting`、`记事本 自己开的那个已关（exit code: 1）`、`墨圈已收 900 ms（从请求算 905 ms）`、`ring-shot: yes done-line: yes failure: none`，新的 `.ci/selfcheck.png` 里仍是那两遍 32 个字。`VERSION` 没动，`ACCEPTANCE.md` 三档一字未改。
 > 上一轮核对（2026-12-23 01:46 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半——这一轮只是不让它往中文档输入法里按真键）：开工按 `7d7e963` 读 `161 passed`（run `51115198098`）；改后 check run `51126294933`（apply 提交 `e3712f36`）`163 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`，新增两条单测在断言表里（`only_a_composing_input_method_stops_the_keys ... ok`、`a_fill_that_stopped_at_the_input_method_is_not_a_fill ... ok`）。`VERSION` 没动，`ACCEPTANCE.md` 三档一字未改。
 > 上一轮核对（2026-12-23 00:51 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半——这一轮让填字能说出「输入法在干什么」）：开工按 `da04977` 读 `159 passed`；改后 check run `51113355686`（apply 提交 `16e0a0e`）`161 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`；跑测机自检 run `51114143783`（提交 `3f5fc9e`）读回链末尾多了 `输入法=无`，气泡仍是「手过得去」。`VERSION` 没动，`ACCEPTANCE.md` 三档一字未改。
 > 上一轮核对（2026-12-22 23:52 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半——这一轮只是让它的答案不再谎报）：开工按 `64485d11` 读 `157 passed`；改后 check run `51101215728`（apply 提交 `4b5eb899`）`159 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`，新增的两条单测在断言表里（`a_document_that_grew_more_than_the_line_is_not_a_fill ... ok`）。`VERSION` 没动，`ACCEPTANCE.md` 三档一字未改。
@@ -838,3 +840,35 @@ ring-shot: yes  done-line: yes  failure: none
 没动的：`VERSION`（0.4.0）、`ACCEPTANCE.md` 三档（`fill` 仍一半）、`ROADMAP.md`、`reach.rs`、`hands.rs`、`ink.rs`。主人的文档仍然一个字节不碰——`ours(words)` 那条判据没动，别人的正文照旧只描述不写入。
 
 下一步：`fill` 仍等主人那台一次 `--self-check`（现在按一次不会再留一个记事本）；那行读数一到，第 8 条按 `imeHoldsPunctuation` / `openClipboard` 把「填之前切英文档、填完还原」的判据写清再动代码。
+
+## 12-23 补记之五十：读数要留得下来（03:50）
+
+托盘按一次「试一下手」，那个进程没有控制台。`windows_subsystem = "windows"` 让 stderr 无处可去，而气泡说一句就收（这一轮它是 102 个字、停 8.6 秒）。12:38 那次之所以还能查，是因为它跑在带控制台的入口上；主人从托盘按的那条路，读数当场就没了——而取输入法读数要走的正是那条路。
+
+改法只有一处出入口：这个文件里 20 处 `eprintln!` 全部换成 `note!`——宏先 `format!` 一次，然后同时写 stderr 与文件，两处措辞不会漂。文件是 `%LOCALAPPDATA%\Tako\selfcheck.log`（`log_path()` 取环境变量，`append_line()` 建目录、追加一行），每次跑先落一个空行加一行 `=== 2026-12-23 03:20:15 ===`：一小时按两次才分得清哪个读数是新的，`std` 没有日期格式化，这一行直接问 Windows（`GetLocalTime`，照 `reach.rs` 的老样子手写 `extern "system"` 与 `#[repr(C)] struct RawTime`，不新增 crate）。写不进去就只是这一行不留下，press 仍以气泡结束——日志不能变成自检的新失败点。气泡末尾多一句「读数写在 `%LOCALAPPDATA%\Tako\selfcheck.log`」，这个地址短到能直接粘进资源管理器的地址栏。
+
+三条新单测（165 → 168）：两次跑之间留得下分隔（真写一个文件再逐行读回，`the_log_keeps_one_run_apart_from_the_next`）、日志打不开不算答案也不算崩（`a_log_that_cannot_be_opened_is_not_the_checks_answer`）、时间戳的形状（`the_stamp_has_the_shape_of_a_date`，19 个字符、14 个数字、月 1–12、日 1–31）。
+
+自证：Linux 上 `cargo check --tests --target x86_64-pc-windows-msvc` 0 error（`icons/icon.ico` 与 `llvm-rc` 老配方）；CI run `51152595778`（apply 提交 `6f6befb`）`168 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`；跑测机自检 run `51153198670`（`selfcheck-ask.txt` 换一行派发，读数写回 `b04c57b`）：
+
+```
+=== 2026-12-22 19:49:24 ===
+Tako self-check: 单实例：第二下双击自己退了
+Tako self-check: 记事本 hwnd=66136 app=notepad title="tako-selfcheck.txt - Notepad" 768x519
+Tako self-check: 墨圈 764x449 @ (158, 201) visible=true 上屏 112 ms 前
+Tako self-check: fill 路数=uia 读回链=before=0 → post=0 → valueIn=0 → value=16 → 输入法=无
+Tako self-check: 再填一次 ok=true 路数=sendInput 读回链=before=16 → post=16 → valueIn=16 → msgIn=16 → keysIn=16 → keys=32 → 输入法=无 说明=真键鼠打完，正文已读回核实：那行字在里面
+Tako self-check: 记事本 自己开的那个已关（exit code: 1）
+Tako self-check: 墨圈已收 visible=false 在屏上挂了 900 ms（从请求算 908 ms）
+Tako self-check: 手过得去：圈画了、点中了、16 个字填进去了。记事本里该多一行“Tako 到 Windows 了”；单实例：第二下双击自己退了；读数写在 %LOCALAPPDATA%\Tako\selfcheck.log
+气泡 102 字：逐字 55 ms ＋ 8 个停顿 × 180 ms ＝ 写 7050 ms；停 8650 ms
+ring-shot: yes  done-line: yes  failure: none
+```
+
+那一行 `=== 2026-12-22 19:49:24 ===` 是跑测机自己的本地时间——那台机器在 UTC 上，所以它比主人那台的钟慢八小时，不是时间算错。气泡从 22 字（提示）长到 102 字，写 7050 ms、停 8650 ms，一句没截。
+
+没动的：`VERSION`（0.4.0）、`ACCEPTANCE.md` 三档（`fill` 仍一半）、`ROADMAP.md`、`reach.rs`、`hands.rs`、`ink.rs`、`selfcheck.yml`。行数、字数、路线都没变，只是这些读数现在落得下来。
+
+不算进去的那一处：跑测机的 job 不读那个日志文件——「文件真的写成了」这件事在 Windows 上由 `append_line` 那条真写真读的单测兜着，托盘按一次的效果仍要主人那台按过才算数。
+
+下一步：`fill` 仍等主人那台按一次「试一下手」（或 `tako-shell.exe --self-check`）——按完 `%LOCALAPPDATA%\Tako\selfcheck.log` 最后一段就是那行 `读回链=… → 输入法=…`；读数一到，第 8 条按 `asr` 的 `imeHoldsPunctuation` / `openClipboard` 把「填之前切英文档、填完还原」的判据写清再动代码。
