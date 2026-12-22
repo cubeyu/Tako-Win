@@ -133,26 +133,60 @@ fn ime_from(lang: u16, context: bool, conversion: u32) -> Ime {
     }
 }
 
+/// The numbers a `无` came from.
+///
+/// Three very different desks answer `Absent`: an English layout, a Chinese layout on a window that
+/// will not hand over its input context, and a Chinese layout whose input context was there but
+/// would not say what mode it is in. The fill behaves the same on all three — none of them refills a
+/// keystroke — but a reading that says only `无` cannot tell them apart afterwards, and the one desk
+/// still holding the six characters of 12-22 12:38 is exactly one of them. So the trail carries the
+/// layout and what came back from the window beside the word.
+fn ime_detail(lang: u16, context: bool, conversion: Option<u32>) -> String {
+    if !matches!(lang, 0x0804 | 0x0404 | 0x0411 | 0x0412) {
+        return format!("布局={lang:#06x}，不是远东布局");
+    }
+    if !context {
+        return format!("布局={lang:#06x}，窗口不给输入上下文");
+    }
+    match conversion {
+        Some(mode) => format!("布局={lang:#06x}，转换={mode:#06x}"),
+        None => format!("布局={lang:#06x}，上下文在手但读不出状态"),
+    }
+}
+
+/// One look at the window's IME: the three-way answer the fill acts on, and the numbers it came
+/// from, for the log.
+struct ImeRead {
+    ime: Ime,
+    detail: String,
+}
+
 /// What the window's IME is doing right now.
 ///
 /// The layout belongs to the window's thread, the input context to the window itself, so both are
 /// asked of the window the fill is about. Read, never acted on: this shell does not switch a
 /// person's IME, and a fill that said nothing about it while typing into it is the report this
 /// exists to stop.
-fn ime_state(win: &Win) -> Ime {
+fn ime_state(win: &Win) -> ImeRead {
     unsafe {
         let hwnd = win.hwnd.0 as isize;
         let tid = GetWindowThreadProcessId(hwnd, std::ptr::null_mut());
         let lang = (GetKeyboardLayout(tid) as usize & 0xFFFF) as u16;
         let himc = ImmGetContext(hwnd);
         if himc == 0 {
-            return ime_from(lang, false, 0);
+            return ImeRead {
+                ime: ime_from(lang, false, 0),
+                detail: ime_detail(lang, false, None),
+            };
         }
         let mut conversion = 0u32;
         let mut sentence = 0u32;
         let read = ImmGetConversionStatus(himc, &mut conversion, &mut sentence) != 0;
         ImmReleaseContext(hwnd, himc);
-        ime_from(lang, read, conversion)
+        ImeRead {
+            ime: ime_from(lang, read, conversion),
+            detail: ime_detail(lang, true, if read { Some(conversion) } else { None }),
+        }
     }
 }
 
@@ -662,11 +696,13 @@ fn fill(win: &Win, rect: RECT, text: &str, clear: bool, gate: &mut Gate) -> Valu
     // Read before the characters go in, not after: an IME that took them is the difference between
     // "the line is in there" and "the line plus somebody's pinyin is in there", and by the time the
     // answer comes back that difference is behind the same two reads.
-    let ime = ime_state(win);
+    let read = ime_state(win);
+    let ime = read.ime;
     let mut answer = fill_in(win, rect, text, clear, gate, &mut trail, ime);
-    stage_word(&mut trail, "输入法", ime.word());
+    stage_word(&mut trail, "输入法", &format!("{}({})", ime.word(), read.detail));
     if let Some(map) = answer.as_object_mut() {
         map.insert("ime".to_string(), json!(ime.word()));
+        map.insert("imeDetail".to_string(), json!(read.detail));
     }
     tagged(answer, &trail)
 }
@@ -1344,6 +1380,30 @@ mod tests {
         // 英语布局上有上下文也接不走这几个字——跑测机上就是这一档
         assert_eq!(ime_from(0x0409, true, IME_CMODE_NATIVE), Ime::Absent);
         assert_eq!(Ime::Composing.word(), "转换中");
+    }
+
+    #[test]
+    fn a_flat_no_says_which_desk_it_was() {
+        // 跑测机：英语布局，问都不到输入法那一层
+        let english = ime_detail(0x0409, true, Some(IME_CMODE_NATIVE));
+        assert_eq!(english, "布局=0x0409，不是远东布局");
+        // 12:38 那台若走这一档：中文布局，窗口却不给输入上下文——那 6 个字只能来自别处
+        let no_context = ime_detail(0x0804, false, None);
+        assert_eq!(no_context, "布局=0x0804，窗口不给输入上下文");
+        // 上下文在手、停在中文档：这才是「转换中」那一档，读数要能对上
+        let composing = ime_detail(0x0804, true, Some(IME_CMODE_NATIVE));
+        assert_eq!(composing, "布局=0x0804，转换=0x0001");
+        // 上下文在手、状态读不出：既不冒充转换中，也不冒充英文档
+        assert_eq!(
+            ime_detail(0x0804, true, None),
+            "布局=0x0804，上下文在手但读不出状态"
+        );
+        // 三档「无」各说各的，日志里不会读成同一句话
+        let mut said = vec![english, no_context];
+        said.push(ime_detail(0x0804, true, None));
+        said.sort();
+        said.dedup();
+        assert_eq!(said.len(), 3, "{said:?}");
     }
 
     #[test]
