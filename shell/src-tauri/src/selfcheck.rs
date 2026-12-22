@@ -218,9 +218,10 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
     // `fill`'s trail is the only place the answer exists: the two reads below are taken after every
     // route has already run, so they can say what is in the document and never who put it there.
     note!(
-        "Tako self-check: fill 路数={} 读回链={}",
+        "Tako self-check: fill 路数={} 读回链={} 说明={}",
         fill.get("method").and_then(|v| v.as_str()).unwrap_or("无"),
-        fill.get("readBack").and_then(|v| v.as_str()).unwrap_or("无")
+        fill.get("readBack").and_then(|v| v.as_str()).unwrap_or("无"),
+        fill.get("note").and_then(|v| v.as_str()).unwrap_or(""),
     );
     // Whether the sentence is in the document now. `fill` reads the document back itself and puts
     // that answer in `verified`; believing a bare `ok` is what let a dropped fill stay green for
@@ -775,6 +776,16 @@ fn interrupted(fill: &Value) -> bool {
     fill.get("stoppedBy").and_then(|v| v.as_str()) == Some("user")
 }
 
+/// Whether `fill` stopped because the window's input method was composing.
+///
+/// A stop of its own kind, not a failure of the window: every route that does not press a key was
+/// tried and none of them moved the document, and the one left would have handed the line to the
+/// IME. The words are not in the document, so it is not a pass either — but it is not the window
+/// dropping anything, and the bubble must not say it did.
+fn stopped_at_the_ime(fill: &Value) -> bool {
+    fill.get("stoppedBy").and_then(|v| v.as_str()) == Some("ime")
+}
+
 fn verdict(ringed: bool, click: &Value, fill: &Value, landed: bool) -> String {
     if !ringed {
         return "手卡在第 1 步：位置找到了，圈没画出来".to_string();
@@ -796,6 +807,12 @@ fn verdict(ringed: bool, click: &Value, fill: &Value, landed: bool) -> String {
             "手停下了：圈画了、点中了，打了 {} 个字以后你接手了，剩下的 {} 个字没再打——这一行没写完",
             chars, rest
         );
+    }
+    if stopped_at_the_ime(fill) {
+        // The reason is long — three routes tried, the fourth one refused — and the bubble is
+        // 320x92. That sentence goes to the log beside the fill it belongs to; what the owner gets
+        // here is the switch to flip.
+        return "手停在输入法上：圈画了、点中了，这个窗口的输入法在转换中，真键没敢按——把输入法切到英文，再按一次「试一下手」".to_string();
     }
     if !landed {
         // `fill` knows which route it took — a dropped `WM_CHAR`, or real keys the window did not
@@ -844,6 +861,26 @@ mod tests {
         assert!(line.contains("4 个字"), "{line}");
         assert!(line.contains("剩下的 12 个字"), "says how much is left: {line}");
         assert!(line.contains("没写完"), "{line}");
+    }
+
+    #[test]
+    fn a_fill_stopped_at_the_input_method_says_which_switch_to_flip() {
+        let click = json!({ "ok": true, "method": "postMessage" });
+        // `fill`'s own answer for a composing IME: nothing was written, and it says why.
+        let fill = json!({
+            "ok": true,
+            "method": "none",
+            "verified": false,
+            "stoppedBy": "ime",
+            "note": "三条后台写入路都试过了，正文没动；这个窗口的输入法在转换中，真键会被它当成自己的输入，没往里打——先把输入法切到英文再让我填",
+        });
+        let line = verdict(true, &click, &fill, false);
+        assert!(line.starts_with("手停在输入法上："), "{line}");
+        assert!(!line.contains("第 3 步"), "not the window dropping it: {line}");
+        assert!(!line.contains("手过得去"), "{line}");
+        assert!(line.contains("切到英文"), "the owner is told what to do: {line}");
+        // The bubble is 320x92: the long reason belongs in the log, not in the sentence.
+        assert!(line.chars().count() <= 80, "{} characters: {line}", line.chars().count());
     }
 
     #[test]
