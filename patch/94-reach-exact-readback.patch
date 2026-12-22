@@ -1,1 +1,250 @@
-$(cat /tmp/wt/patch/94-reach-exact-readback.patch)
+diff --git a/shell/src-tauri/src/reach.rs b/shell/src-tauri/src/reach.rs
+index 6c6407f..68dc5ae 100644
+--- a/shell/src-tauri/src/reach.rs
++++ b/shell/src-tauri/src/reach.rs
+@@ -607,13 +607,18 @@ fn fill_in(
+             };
+             stage(trail, "post", after.as_deref());
+             match (&before, &after) {
+-                (Some(before), Some(after)) => match grew_by(before, after) {
+-                    // The document moved: this is a fill that happened, not one that was delivered.
+-                    Some(grew) => return verified(done, grew),
++                (Some(before), Some(after)) => match landed_chars(before, after, text) {
++                    // The document moved by exactly the line: this is a fill that happened, not one
++                    // that was delivered.
++                    Landed::Whole => return verified(done, text.chars().count()),
+                     // The frame took the characters and the document did not move — Win11's
+                     // Notepad does exactly this with `WM_CHAR`. Same rule as above: go on to the
+                     // real keys instead of calling the delivery a fill.
+-                    None => dropped = true,
++                    Landed::Nothing | Landed::Unread => dropped = true,
++                    // Part of the line, or the line plus something else. Saying "it is in there"
++                    // here is the false pass of 12-22 12:38, and typing the whole line again on top
++                    // of what already landed would leave half a sentence behind three times over.
++                    off => return off_by(done, off),
+                 },
+                 _ => return done,
+             }
+@@ -657,9 +662,9 @@ fn fill_in(
+     }
+     match &typed_before {
+         Some(before) => {
+-            let (took, after) = wait_took(win, before, text, clear);
++            let (seen, after) = wait_took(win, before, text, clear);
+             stage(trail, "keys", after.as_deref());
+-            landed(typed, took)
++            landed(typed, seen)
+         }
+         // A window whose text cannot be read stays the proposal it was: the keys went out, and
+         // there is nothing to compare against.
+@@ -711,6 +716,54 @@ fn grew_by(before: &str, after: &str) -> Option<usize> {
+     (after > before).then(|| after - before)
+ }
+ 
++/// What the document's growth says about the characters that were meant to go in.
++///
++/// Counting alone held while every route either wrote the whole line or nothing: a document that
++/// grew had taken the fill. It does not hold on a machine with an input method in front of the
++/// field — 12-22 12:38 read back 22 characters for a 16-character line and the answer still said the
++/// line was in there. So the growth is compared with the line itself: only an exact match counts.
++#[derive(Clone, Copy, PartialEq, Eq, Debug)]
++enum Landed {
++    /// Not one character more than before.
++    Nothing,
++    /// The line, whole.
++    Whole,
++    /// Fewer characters than the line.
++    Short(usize),
++    /// More than the line: something besides our own characters got in.
++    Over(usize),
++    /// The document could not be read, so nothing can be said about it.
++    Unread,
++}
++
++/// The growth, named against the line that was meant to land.
++fn landed_chars(before: &str, after: &str, text: &str) -> Landed {
++    let want = text.chars().count();
++    match grew_by(before, after) {
++        None => Landed::Nothing,
++        Some(grew) if grew == want => Landed::Whole,
++        Some(grew) if grew < want => Landed::Short(want - grew),
++        Some(grew) => Landed::Over(grew - want),
++    }
++}
++
++/// The same question when the old text was deleted first, so the document may end shorter.
++///
++/// There the line being in the document is what its tail answers, and a shorter document is a
++/// document that still could have taken it.
++fn landed_shape(before: &str, after: &str, text: &str, clear: bool) -> Landed {
++    if !clear {
++        return landed_chars(before, after, text);
++    }
++    // Notepad's text carries its own line breaks; comparing tails should not hinge on which.
++    let strip = |value: &str| value.trim_end().replace('\r', "");
++    if strip(after).ends_with(&strip(text)) {
++        Landed::Whole
++    } else {
++        Landed::Nothing
++    }
++}
++
+ /// The `postMessage` answer, now that the document has been read back.
+ fn verified(mut done: Value, grew: usize) -> Value {
+     if let Some(map) = done.as_object_mut() {
+@@ -724,52 +777,79 @@ fn verified(mut done: Value, grew: usize) -> Value {
+     done
+ }
+ 
+-/// Whether the document holds the characters now, after the real keys typed them.
++/// The `postMessage` answer when the document grew by something other than the line.
++///
++/// The characters went somewhere; the line did not arrive whole. Not a fill, and not one to build a
++/// second attempt on top of: what is already in the document is the owner's page.
++fn off_by(mut done: Value, seen: Landed) -> Value {
++    if let Some(map) = done.as_object_mut() {
++        map.insert("verified".to_string(), json!(false));
++        map.insert(
++            "note".to_string(),
++            json!(match seen {
++                Landed::Short(miss) => format!("字符投递了，正文比这句话少 {miss} 个字符"),
++                Landed::Over(extra) => {
++                    format!("字符投递了，正文比这句话多 {extra} 个字符——别的字符也进去了")
++                }
++                _ => "字符投递了，正文没变".to_string(),
++            }),
++        );
++    }
++    done
++}
++
++/// What the document holds now, after the real keys typed the line.
+ ///
+ /// `SendInput` only queues the keystrokes: the window reads them after the call returns, so the
+ /// first read can beat the text into the document. A few short waits let the window catch up, and
+ /// they cost nothing when the first read already agrees.
+-fn wait_took(win: &Win, before: &str, text: &str, clear: bool) -> (bool, Option<String>) {
++fn wait_took(win: &Win, before: &str, text: &str, clear: bool) -> (Landed, Option<String>) {
+     let mut last = None;
++    let mut seen = Landed::Unread;
+     for attempt in 0..4 {
+         if attempt > 0 {
+             std::thread::sleep(Duration::from_millis(60));
+         }
+         last = document_text(win);
+-        let took = last
+-            .as_deref()
+-            .is_some_and(|after| took(before, after, text, clear));
+-        if took {
+-            return (true, last);
++        seen = match last.as_deref() {
++            Some(after) => landed_shape(before, after, text, clear),
++            None => Landed::Unread,
++        };
++        if seen == Landed::Whole {
++            break;
+         }
+     }
+-    (false, last)
++    (seen, last)
+ }
+ 
+-/// Whether the typed characters are in the document.
++/// Whether the typed characters are in the document, whole.
+ ///
+-/// Without `clear` the document can only grow, so anything longer means the keys went in — wherever
+-/// the caret was. With `clear` the old text is deleted first and the document may well end up
+-/// shorter, so there the question is whether the line itself is in it, which the tail answers.
++/// Without `clear` a document that grew by more or fewer characters than the line is not a fill:
++/// under an input method the extra characters are exactly what 12-22 could not explain. With `clear`
++/// the old text is deleted first and the document may well end up shorter, so there the question is
++/// whether the line itself is in it, which the tail answers.
+ fn took(before: &str, after: &str, text: &str, clear: bool) -> bool {
+-    if !clear {
+-        return grew_by(before, after).is_some();
+-    }
+-    // Notepad's text carries its own line breaks; comparing tails should not hinge on which.
+-    let strip = |value: &str| value.trim_end().replace('\r', "");
+-    strip(after).ends_with(&strip(text))
++    landed_shape(before, after, text, clear) == Landed::Whole
+ }
+ 
+ /// The real-key answer, now that the document has been read back.
+-fn landed(mut done: Value, took: bool) -> Value {
++fn landed(mut done: Value, seen: Landed) -> Value {
+     if let Some(map) = done.as_object_mut() {
+-        map.insert("verified".to_string(), json!(took));
++        map.insert("verified".to_string(), json!(seen == Landed::Whole));
+         map.insert(
+             "note".to_string(),
+-            json!(if took {
+-                "真键鼠打完，正文已读回核实：那行字在里面"
+-            } else {
+-                "真键鼠打完了，正文和打之前一样——这个窗口没吃进去"
++            json!(match seen {
++                Landed::Whole => "真键鼠打完，正文已读回核实：那行字在里面".to_string(),
++                Landed::Nothing => {
++                    "真键鼠打完了，正文和打之前一样——这个窗口没吃进去".to_string()
++                }
++                Landed::Short(miss) => {
++                    format!("真键鼠打完了，正文比这句话少 {miss} 个字符——只进去了一部分")
++                }
++                Landed::Over(extra) => {
++                    format!("真键鼠打完了，正文比这句话多 {extra} 个字符——别的字符也进去了")
++                }
++                Landed::Unread => "真键鼠打完了，正文读不回来，没法核对".to_string(),
+             }),
+         );
+     }
+@@ -962,14 +1042,49 @@ mod tests {
+ 
+     #[test]
+     fn a_real_typing_that_did_not_land_says_so() {
+-        let answer = landed(json!({ "ok": true, "method": "sendInput" }), false);
++        let answer = landed(json!({ "ok": true, "method": "sendInput" }), Landed::Nothing);
+         assert_eq!(answer.get("verified").and_then(|v| v.as_bool()), Some(false));
+         let note = answer.get("note").and_then(|v| v.as_str()).unwrap_or("");
+         assert!(note.contains("没吃进去"), "{note}");
+-        let good = landed(json!({ "ok": true }), true);
++        let good = landed(json!({ "ok": true }), Landed::Whole);
+         assert_eq!(good.get("verified").and_then(|v| v.as_bool()), Some(true));
+     }
+ 
++    #[test]
++    fn a_document_that_grew_more_than_the_line_is_not_a_fill() {
++        // 12-22 12:38 主人那台：16 个字符的一句话，正文读回 22 个（前面多出 6 个）。
++        // 只比长相的老判据放行了；问「多出来的就是这句话吗」才拦得住。
++        let line = "Tako 到 Windows 了";
++        let dirty = format!("wa'j'a{line}");
++        assert_eq!(landed_chars("", line, line), Landed::Whole);
++        assert_eq!(landed_chars("", &dirty, line), Landed::Over(6));
++        assert_eq!(landed_chars("", "Tako 到", line), Landed::Short(10));
++        assert_eq!(landed_chars("", "", line), Landed::Nothing);
++        assert_eq!(grew_by("", &dirty), Some(22));
++        assert!(!took("", &dirty, line, false));
++        // 打了两遍的正文同样不是一次填完：16 + 16 = 32，比一句话多 16 个
++        assert_eq!(landed_chars(line, &format!("{line}{line}"), line), Landed::Over(16));
++    }
++
++    #[test]
++    fn a_line_that_landed_off_by_a_few_characters_says_how_many() {
++        let over = landed(json!({ "ok": true, "method": "sendInput" }), Landed::Over(6));
++        assert_eq!(over.get("verified").and_then(|v| v.as_bool()), Some(false));
++        let note = over.get("note").and_then(|v| v.as_str()).unwrap_or("");
++        assert!(note.contains("多 6 个"), "{note}");
++        let short = landed(json!({ "ok": true }), Landed::Short(10));
++        let note = short.get("note").and_then(|v| v.as_str()).unwrap_or("");
++        assert!(note.contains("少 10 个"), "{note}");
++        // 投递那条路也要说清楚多出来的字，而不是「核实通过」
++        let posted = off_by(json!({ "ok": true, "method": "postMessage" }), Landed::Over(6));
++        assert_eq!(posted.get("verified").and_then(|v| v.as_bool()), Some(false));
++        let note = posted.get("note").and_then(|v| v.as_str()).unwrap_or("");
++        assert!(note.contains("多 6 个"), "{note}");
++        // 读不回来的正文不冒充核实
++        let unread = landed(json!({ "ok": true }), Landed::Unread);
++        assert_eq!(unread.get("verified").and_then(|v| v.as_bool()), Some(false));
++    }
++
+     #[test]
+     fn a_fill_the_owner_cut_short_is_not_a_finished_fill() {
+         // 主人中途接手：答案带 stoppedBy，说明这一行没打完，于是不套读回、不标「填进去了」
