@@ -100,8 +100,8 @@ Mac 那边的应答方是 `Sources/native/Operate.swift` + `Hands.swift`；Windo
 
 ## 六、还要改的文案（不是代码，但不算验收过）
 
-- `.github/workflows/shell.yml` 里发布那句 notes 还写着「还没有手，也没有小章鱼」，现在两条都不对了，要么改成文件里的说法，要么改成 `gh release create --notes-file docs/RELEASE-WINDOWS.md`。
-- `shell/README.md` 里「What it is not yet」写的还是「有标题栏、没有托盘」，已经过时。
+- ~~`.github/workflows/shell.yml` 里发布那句 notes 还写着「还没有手，也没有小章鱼」~~ —— **已经改了**：`gh release create` 与 `gh release edit` 两条都走 `--notes-file docs/RELEASE-WINDOWS.md`，说明文字随仓库走，不再是 yml 里写死的一句旧话。（12-22 顺带把那份说明里「点一下、往输入框里填字…都还没有」改对了——那句话每次构建都会变成发布页上的字。）
+- `shell/README.md` 里「There is still no hands」与「What it is not yet」三条（有标题栏 / 没有托盘 / `hands.py` 只答 `noHands`）都过时了。**仍欠着，故意没改**：改它要经过 `shell/**`，`patch-apply.yml` 会顺手 `gh workflow run shell.yml`，而那个工作流在 main 上会 `gh release edit` + `gh release upload --clobber`——一行 README 换一次对外发布。等主人点头，或等下一轮本来就要动 `shell/**` 时捎带。
 - 这个仓库的 README 已经把 Windows 版放在前面，Mac 版压到最后一段。
 
 ## 七、什么不算失败
