@@ -1,0 +1,34 @@
+diff --git a/docs/STATUS.md b/docs/STATUS.md
+index 1bf815d..ce54418 100644
+--- a/docs/STATUS.md
++++ b/docs/STATUS.md
+@@ -16,7 +16,9 @@
+ > 16:40 这一轮没有代码改动，只在 CI 跑测机上问了第二句「窗口消息能不能把这一行写进去、还不抢前台」（见补记之三十九）：新增 `.github/workflows/eyes-text.yml`，开两个记事本，第二个占前台，往第一个的 `Edit`（`hwnd 66072`）发 `WM_SETTEXT`。读数是 `WM_SETTEXT returned 1`、`after: 'Tako 到 Windows' (14 chars)`、码点逐位对得上（`84,97,107,111,32,21040,…`）、第二个记事本一个字符没动、第二次写 `abc` 把整段替换（`verdict: exact yes | replace yes | target in foreground no`）；但标题仍是 `Untitled - Notepad`，文档没被标脏。推它的提交是 `1a40c6e2`，探针回写的 `.ci/eyes-text.txt` 在 `3291050`。
+ > 17:52 这一轮有代码改动（见补记之四十）：`WM_SETTEXT` 接成 `set_value` 的兜底——`reach.rs::fill` 多了第三条路 `set_message_text`：取正文元素的原生 `hwnd`（`hands.rs::text_area_hwnd`，靠 UIA 找元素，不认 class 名）发一条 `WM_SETTEXT`，紧跟一条 `EM_SETMODIFY`，再用同一处 `document_text` 读回核对。只在空文档或调用方说了 `clear` 时动手（`may_replace` 管），与值模式同一条规矩。发送用 `SendMessageTimeoutW` + `SMTO_ABORTIFHUNG`、上限一秒：窗口不泵消息时不能把壳一起拖住。答案多了 `dirty`——写完读窗口标题，`*` 开头才算应用认了这次改动，不认就在 `note` 里写明「关窗不会提示保存」。新增 1 条单测（三档答案），老 154 条不动。Linux 上 `cargo check --tests --target x86_64-pc-windows-msvc` 0 error；CI run `51026316218`、`155 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`。
+ > 20:08 这一轮没有代码改动（见补记之四十一）：新增 `.github/workflows/selfcheck.yml`，让 `windows-latest` 的跑测机自己把 release 壳建出来、跑 `tako-shell.exe --self-check`、在墨圈还挂着的那一帧抓两张屏，再把自检的 stderr 与截图写回仓库。七跑才通（`b95fc25`→…→`14ab4e4`），两个真原因各咬掉一跑：这个 job 的 `git push` 一直被拒而同 token 的探针 job 推得动（台账见 `gitprobe.yml`），于是改走 `gh api` 的 contents 接口；接口又因为把 20 万字节的截图 base64 成 27 万字符塞进 `-f`，撞上 Windows 命令行的 32 KB 上限而报「exit code 1、没有一句话」，改走 `--input -` 才落。run `51051978592` Success（6m 02s）。读数在 `.ci/selfcheck.txt`：墨圈 `764x449 @ (158, 201) visible=true`、上屏 111 ms、挂 900 ms 后 `visible=false`，截图 `.ci/selfcheck-ring.png` 与 `.ci/selfcheck.png` 都在仓库里；手卡在第 3 步——圈画了、点中了、字没进去。卡的原因是这台跑测机的记事本**不给读正文**（`填之前正文读不到（这个窗口不给读）`，`读回链=before=? → post=?`），所以「填得进」这半截跑测机答不了，仍要主人那台。`check.yml` 本轮开工按 `c6e01337` 读：`155 passed / 0 failed`（run `51026923131`）。
+-> 最后核对：2026-12-22 20:08 CST（不碰主人的桌面；把 `--self-check` 搬到 CI 跑测机上跑，见补记之四十一）：墨圈在真 Windows 桌面上 `visible=true` 且截屏已入库，`point` 的代码侧与 `tauri.conf.json` 早满足；`fill` 的读回在这台跑测机上不可用，`click` 落在记事本正文上过了，字是否真进去只有主人那台读得回来。CI run `51051978592`（selfcheck，Success）、`51026923131`（check，`155 passed`）；`selfcheck.yml` `c178fa2b…`。
++> 20:38 这一轮有代码改动（见补记之四十二）：`hands::document_text` 在 UIA 文本模式缺席时改问控件自己的 `WM_GETTEXT`（`WM_GETTEXTLENGTH` 取长、`SendMessageTimeoutW` 一秒上限）。上一轮跑测机上 `读回链=before=? → post=?`、「这个窗口不给读」的原因就此消掉：同一台跑测机、同一个记事本，这一轮读成 `填之前正文 0 个字：（空）`、`fill 路数=uia 读回链=before=0 → post=0 → valueIn=0 → value=16`、`填之后正文 16 个字`（码点逐位对上 `Tako 到 Windows 了`），气泡说的是**「手过得去：圈画了、点中了、16 个字填进去了」**——0.4.x ① 在 CI 跑测机上第一次三档全过。`check.yml`：`155 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`（run `51057986126`）；`selfcheck.yml`：Success（run `51057986270`，2m 33s），第二张圈也一并回传。apply 提交 `3ec89cdb`、`hands.rs` `885381BC…`。
++> 最后核对：2026-12-22 20:38 CST（不碰主人的桌面；跑测机自己建壳、自己跑 `--self-check`，见补记之四十二）：`fill` 在跑测机上真的把 16 个字写进了记事本并读回核对，`point` 的墨圈 `visible=true` 且有截屏——0.4.x ①②在 CI 这台上都过了；主人那台 12:38 的 22 字仍差一次复现。CI run `51057986126`（`155 passed`）、`51057986270`（selfcheck，Success）；`hands.rs` `885381BC…`、`selfcheck.yml` `b44cbd56…`。
++> 上一轮核对（2026-12-22 20:08 CST；不碰主人的桌面；把 `--self-check` 搬到 CI 跑测机上跑，见补记之四十一）：墨圈在真 Windows 桌面上 `visible=true` 且截屏已入库，`point` 的代码侧与 `tauri.conf.json` 早满足；`fill` 的读回在这台跑测机上不可用，`click` 落在记事本正文上过了，字是否真进去只有主人那台读得回来。CI run `51051978592`（selfcheck，Success）、`51026923131`（check，`155 passed`）；`selfcheck.yml` `c178fa2b…`。
+ > 上一轮核对（2026-12-22 17:52 CST；不碰主人的桌面，只在跑测机和 CI 上过单测，见补记之四十）：`fill` 的第三条路 `WM_SETTEXT` 已经接上，值模式抛 `Unsupported Pattern.` 之后能落到它；真写进去没有仍是真机那一次说了算，`dirty` 只为让那一刻少一个变量。CI run `51026316218`、`155 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`；apply 提交 `98ac05a`、`reach.rs` `4E8332B1…`、`hands.rs` `9CCD349A…`。
+ > 上一轮核对（16:40 CST，不碰主人的桌面，只在跑测机上量了窗口消息，见补记之三十九）：`WM_SETTEXT` 往经典记事本的 `Edit` 里写，逐字相同、窗口在后台也照写，代价是整段替换且不把文档标脏；`ValuePattern` 那条仍不可用（补记之三十八）。CI 本轮开工按 `de5d7c05` 读：`154 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`（run `51002920691`）。
+ > 上一轮核对（15:39 CST，不碰主人的桌面，只在跑测机上量了一次值模式，见补记之三十八）：`ValuePattern` 在经典记事本（`Pane` + class `Edit`）上不被支持，`reach.rs::set_value` 在那类窗口上必然落到下一路；若主人那台记事本的正文也是同一个 class，12:38 多出的 6 个字就只可能来自 `post_text` 或上一轮残留，而这一点仍要真机那行 `读回链` 定案。CI 本轮开工按 `c1ab00e` 读：`154 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`（run `50993711922`）。
+@@ -651,3 +653,18 @@ Tako self-check: 墨圈 <w>x<h> @ (<x>, <y>) visible=<true|false>
+ - `中心偏 -58 px` 是贴右边缘被夹出来的（章鱼 `x=832`、气泡 320 宽，理想左沿 762，屏上只留到 704），与 `ROADMAP` 五那条「横向 87 px」同源，等主人拍板。
+ - 没动的：`shell/` 一字未改（`check.yml` 一直绿），`VERSION` 没动，`ACCEPTANCE.md` 三档一字未改（跑测机不是主人的桌面，凭证仍要真机那一次），`ROADMAP.md` 没动。
+ - 下一步：给自检一个「读得回来」的靶子——跑测机记事本不给读时，自检自己开一个普通 `Edit` 窗口当第二个靶；或在 `fill` 的答案里把「读不到，等于没验」写明。真机那行 `读回链` 仍是 0.4.x ① 的最终凭证，跑之前要主人点头。
++
++## 12-22 补记之四十二：读不到时换一种读法——`WM_GETTEXT` 当 UIA 文本模式的替补（20:38）
++
++- 上一轮留下的缺口很具体：跑测机的经典记事本不给 UIA 文本模式（`Unsupported Pattern.`），于是 `document_text` 一律返回 `None`，日志写「这个窗口不给读」、`读回链` 全是 `?`。`None` 在下游被当成「空的」：`may_replace` 拿它判能不能整段替换、`ours()` 拿它判断是不是自己留下的字、`fill` 的读回链拿它判到底写进去没有。结果是这台机器上 `fill` 永远只能报「字符已投递」，验收答不了。
++- 改法只有一处（`hands.rs`）：`document_text` 先走 UIA 文本模式（原逻辑原样挪进 `text_pattern_text`），拿不到就问控件自己的 `WM_GETTEXT`——`WM_GETTEXTLENGTH` 量长度、再按长度取正文，两步都用 `SendMessageTimeoutW` + `SMTO_ABORTIFHUNG`、上限一秒，与 `fill` 的写同一个耐心。拿到的正文与 UIA 那条是同一个控件（`text_area_hwnd` 用 UIA 找元素、不认 class 名），只是换了个问法。
++- `Some("")` 与 `None` 仍是两个答案：空文档是「可以写」的，读不到的才是「不可以」。`WM_GETTEXT` 把「零个字」和「没回话」压成同一个值 0，这里按空文档读——真正不回话的窗口由每一条写路径自己的超时兜住，没有一处把这个读当成「字到了」的证据。
++- 这一轮的读数（run `51057986270`，与上一轮同一台跑测机、同一份 release 壳）：
++  - `填之前正文 0 个字：（空）` —— 上一轮这里是「读不到」。
++  - `fill 路数=uia 读回链=before=0 → post=0 → valueIn=0 → value=16` —— 值模式这次真的写进去了，最后一段读回 16。
++  - `填之后正文 16 个字：84,97,107,111,32,21040,32,87,105,110,100,111,119,115,32,20102` —— 逐位是 `Tako 到 Windows 了`。
++  - `手过得去：圈画了、点中了、16 个字填进去了。记事本里该多一行“Tako 到 Windows 了”` —— 气泡第一次在跑测机上说“过得去”。
++  - `墨圈 764x449 @ (158, 201) visible=true`、挂了 901 ms 后 `visible=false`。
++- 顺带把上一轮漏传的 `.ci/selfcheck-ring2.png` 补进回传清单；回传从 `gh api` 换成 `Invoke-RestMethod`（`gh` 那句在文件已存在时把 sha 查空、于是 PUT 撞 409，报错还只说 `does not match`），三张图与日志现在都落。
++- 没动的：`VERSION` 没改，`ACCEPTANCE.md` 三档一字未改（跑测机不是主人的桌面，那一栏的凭证仍要真机），`reach.rs`/`selfcheck.rs` 没动（这一轮只改读，不改写路线），`ROADMAP.md` 没动。单测数不变（155）：`WM_GETTEXT` 本身在 `cargo test --bin tako-shell` 里跑不起来，判定靠跑测机那一轮。
++- 下一步：主人那台 12:38 的 22 字（`LINE` 只有 16 字，多出来的 6 个字符）仍只有真机能定案——现在跑测机给了一份「16 个字、逐位对上」的对照，真机再跑一次就能看出差在哪一段（`读回链` 会指出是 `post` 还是 `value` 写进去的）。
