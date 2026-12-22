@@ -28,8 +28,8 @@ Tako 是**粘在窗口边上的桌宠**，价值在两条腿：
 | 3 | **打扮轴**：配色 / 配饰，`axes` 结构 | `web/coo/figure.json` 的 `axes` | 小章鱼「装扮」= 没有 | 活的 | 低-中 |
 | 4 | **懒散动作**：打瞌睡、偷伸触手、喷墨 | `web/kit/body.js` 的动作集 | 小章鱼「打瞌睡、偷伸触手、喷墨」= 没有 | 活的 | 中 |
 | 5 | **语音输入**：本地 sherpa-onnx（SenseVoiceSmall），流式部分结果 | `asr/sherpa.ts`、`segmenter.ts`、`mic.js` | 手「`listenStart`/`listenStop` 听这个窗口的声音」= 没有 | 活的 + 手 | 中 |
-| 6 | **墨圈**：`point` 真的在屏幕上画出来 | —（我们自己欠的） | 手「`point`：屏幕上不画圈」= 一半 —— **代码已在（`ink.rs` + `assets/ink.html`，独立透明窗），只差真机** | 手 | 低 |
-| 7 | **`click`/`fill` 真机验收** | 我们已写（`reach.rs`） | 手「`step` / `fill`」= 没有 | 手 | 低（只差验；验收入口已备：托盘「试一下手」`selfcheck.rs`，不经模型） |
+| 6 | **墨圈**：`point` 真的在屏幕上画出来 | —（我们自己欠的） | 手「`point`：屏幕上不画圈」= 一半 —— **12-22 22:40 跑测机上画出来了**（run `51084903553`，两帧截图，`ACCEPTANCE` 已升「能用」） | 手 | 低 |
+| 7 | **`click`/`fill` 真机验收** | 我们已写（`reach.rs`） | 手「`step` / `fill`」= 没有 —— **12-22 22:40 跑测机上点中、16 个字填进、再往后面接一遍都过**；`step` 升「能用」，`fill` 仍一半（主人那台中文输入法多出 6 个字符） | 手 | 低（验收入口已备：托盘「试一下手」`selfcheck.rs`，不经模型） |
 | 8 | **IME 判定 + 剪贴板第三通路** | `asr` 的 `imeHoldsPunctuation`、`openClipboard` | 中文输入框填字（目前会吞标点） | 手 | 中 |
 | 9 | **皮肤包**：`axes` 升级成「目录 + `figure.json` + 沙箱」 | `packs.ts`、`pack-import.ts`、`figure-frame.html` | 长远：让别人给 Tako 做皮肤 | 活的 | 高 |
 | 10 | **能力插件格式**（只定格式，不做市场） | `console/.../extensions` 的字段 | 长远：加工具不改 Rust | 手 | 中 |
@@ -92,7 +92,7 @@ WASAPI 采集 → PCM16 16k 单声道 → sidecar 解码
 
 它不能单独当「能用」的证人：验的是消息投递这条路，不是 `tako-shell --self-check` 跑通。要把它变成真见证，先补下面这处缺口。
 
-**缺口（有据）**：这台机器上的记事本是经典 Win32 记事本，正文控件在 UIA 里报 `ControlType.Pane` + class `Edit`；而 `hands.rs::is_text_area` 只认 `ControlType.Edit` / `ControlType.Document`——`locate_document` / `document_text` / `set_document_value` 全走它，于是这类窗口今天会被判成「这个窗口里没有能打字的地方」。**11:53 已还**（见 `STATUS.md` 补记之三十五）：判据改成 `text_area_role(role, class)`，「class 是 `Edit` 的 `Pane`」也算正文，`class` 只在 `Pane` 那层多读一次；单测 `a_pane_that_is_a_win32_edit_is_a_page_too` 只碰纯函数，不碰桌面。**12-22 12:38 在 VIBEBOOK 上按了一次**（见 `STATUS.md` 补记之三十六）：墨圈上屏 96 ms、在屏 900 ms；记事本点中了、16 个字填进去了，但 UIA 读回 22 个字（前面多出 `wa'j'a`）——所以跑测机仍不能单独当「能用」的证人，`ACCEPTANCE` 三档一个字没动。跑测机上按一次 `--self-check` 这条路留着，等这 6 个字符查清再走。
+**缺口（有据）**：这台机器上的记事本是经典 Win32 记事本，正文控件在 UIA 里报 `ControlType.Pane` + class `Edit`；而 `hands.rs::is_text_area` 只认 `ControlType.Edit` / `ControlType.Document`——`locate_document` / `document_text` / `set_document_value` 全走它，于是这类窗口今天会被判成「这个窗口里没有能打字的地方」。**11:53 已还**（见 `STATUS.md` 补记之三十五）：判据改成 `text_area_role(role, class)`，「class 是 `Edit` 的 `Pane`」也算正文，`class` 只在 `Pane` 那层多读一次；单测 `a_pane_that_is_a_win32_edit_is_a_page_too` 只碰纯函数，不碰桌面。**12-22 12:38 在 VIBEBOOK 上按了一次**（见 `STATUS.md` 补记之三十六）：墨圈上屏 96 ms、在屏 900 ms；记事本点中了、16 个字填进去了，但 UIA 读回 22 个字（前面多出 `wa'j'a`）——所以跑测机仍不能单独当「能用」的证人，`ACCEPTANCE` 三档一个字没动。跑测机上按一次 `--self-check` 这条路 12-22 22:40 走通了（run `51084903553`：圈画在正文上、点中、16 个字填进、再接一遍、两次逐字读回），`ACCEPTANCE` 的 `point` / `step` 据此升「能用」；`fill` 仍挂在那 6 个字符上，那是第 8 条（IME）的活。
 
 ## 五、文档同步 TODO
 

@@ -46,12 +46,12 @@ Mac 那边的应答方是 `Sources/native/Operate.swift` + `Hands.swift`；Windo
 | `windows` | 列出开着的窗口 | **能用**：EnumWindows + DWM，跳过 cloaked、工具窗、自己的窗 |
 | `resolve` | 把一句话里的窗口认成具体那个 | **能用**：按 app / 标题匹配 |
 | `look` | 读窗口里的控件名和值 | **能用**：UI Automation RawViewWalker，深度 40 / 节点 6000 / 2.5 秒三道上限 |
-| `point` | 找到那句话并画墨圈 | **一半**：找得到、滚得到、算得出相对窗口的坐标，也回报窗口在不在前台；**墨圈已实现**（`ink.rs` + `assets/ink.html`：独立透明窗，无边框 / 置顶 / 不进任务栏 / click-through，`set_ignore_cursor_events(true)`，900 ms 后自己隐藏；画不出来返回「找到了位置，但画不出来」，不谎报 `marked`），但**一次真机都没看到过** |
+| `point` | 找到那句话并画墨圈 | **能用**：找得到、滚得到、算得出相对窗口的坐标，也回报窗口在不在前台；**墨圈已实现**（`ink.rs` + `assets/ink.html`：独立透明窗，无边框 / 置顶 / 不进任务栏 / click-through，`set_ignore_cursor_events(true)`，900 ms 后自己隐藏；画不出来返回「找到了位置，但画不出来」，不谎报 `marked`）；**12-22 22:40 在跑测机的真桌面上画出来过一次**：`墨圈 764x449 @ (28, 71) visible=true`、上屏 111 ms、挂 900 ms 后 `visible=false`，两张截图 `.ci/selfcheck-ring.png` / `selfcheck-ring2.png` 在仓库里（run `51084903553`），圈是章鱼那支墨色 `#0E0E0F`、2.5 px、贴着记事本正文那块的边（对着截图逐像素量：上 72–73、下 517–518、左 29–30，都落在报出的 764×449 里面 1–3 px，2.5 px 的笔宽一半压在边上） |
 | `bringForward` | 把窗口提到最上层 | **能用**：`SetWindowPos` + `SWP_NOACTIVATE`，不调 `SetForegroundWindow`，不动指针 |
 | `isBack` | 主人在不在这个窗口前 | **能用**：前台窗口 + `GetLastInputInfo`，1 秒内有键鼠就算「手不空」 |
 | `titles` | 一次读回所有窗口标题（给聊天窗口用的那串标题） | **没有**：占位，返回 `ok:false` 和空列表。它要的是窗口里的文字，Windows 这边还没有截取和识别，理由写在 `shell/NOTES.md` |
-| `step` | 点一下 | **一半**：`reach.rs` 已接（`hands.rs:545` 把 `"click" \| "fill"` 分发过去），`PostMessage` 打客户区坐标 → 目标不必前台、不动真指针；不行才退 `SendInput`，且要求「已前台 + 主人静默 900 ms」，否则返回 `needsFront`。**一次真机都没跑过** |
-| `fill` | 往输入框里填字 | **一半**：逐 UTF-16 单元发 `WM_CHAR`，每 4 字查一次主人是否接手（`stoppedBy: "user"` + 剩余文字）；`clear` 走 Ctrl+A + Delete。**一次真机都没跑过** |
+| `step` | 点一下 | **能用**：`reach.rs` 已接（`hands.rs:545` 把 `"click" \| "fill"` 分发过去），`PostMessage` 打客户区坐标 → 目标不必前台、不动真指针；不行才退 `SendInput`，且要求「已前台 + 主人静默 900 ms」，否则返回 `needsFront`。**跑测机上过了**：点中之后真键打进去的字落在正文里（第二遍 `fill` 走 `sendInput`，读回 `keys=32`，光标在 `Ln1 Col33`），说明那一下点把焦点按在了正文上（run `51084903553`）；`needsFront` 那条兜底仍只有代码，没在真机上走到过 |
+| `fill` | 往输入框里填字 | **一半**：逐 UTF-16 单元发 `WM_CHAR`，每 4 字查一次主人是否接手（`stoppedBy: "user"` + 剩余文字）；`clear` 走 Ctrl+A + Delete。**跑测机上两遍都过了**：第一遍 `uia`（`before=0 → value=16`），第二遍往已有的 16 个字后面接（`sendInput`，`keysIn=16 → keys=32`），两次都逐字读回核实，截图里记事本正文是「Tako 到 Windows 了Tako 到 Windows 了」（run `51084903553`）。**没有算进去的那次**：12-22 12:38 在开着中文输入法的 VIBEBOOK 上，读回 22 个字、前面多出 `wa'j'a` 六个字符——干净桌面上（跑测机，US 键盘）复现不出来，IME 那条路还没判，见 `ROADMAP.md` 第 8 条 |
 | `script` | 用脚本操作 Office / iWork / 浏览器 | **没有**：AppleScript 没有对应物 |
 | `openDocument` / `closeDocument` / `closeFileChooser` | 开、关文档和文件选择框 | **没有** |
 | `followTo` / `followDone` | 把结果交到另一件事的窗口 | **没有** |
@@ -59,7 +59,7 @@ Mac 那边的应答方是 `Sources/native/Operate.swift` + `Hands.swift`；Windo
 | `listenStart` / `listenStop` | 听这个窗口的声音 | **没有** |
 | `openChat` / `chatMessages` | 读微信 / 钉钉的当前对话 | **没有** |
 
-这一栏是下一步的主战场。**代码这一层已经没有欠账**：`step` / `fill` 在 `reach.rs`，`point` 的墨圈在 `ink.rs` + `assets/ink.html`（`hands.rs::show_marker` 只剩委托）。**验收入口也有了**：托盘「试一下手」（`selfcheck.rs`）不经过模型，自己找记事本、圈它的正文、点一下、填一行「Tako 到 Windows 了」，再在气泡里说哪一步过、哪一步没过——只追加不清空、不按发送键。剩下的全部是「在真机上跑过一次」——按这份清单的口径，没跑过就还是「一半」，不因为 CI 绿就升成「能用」。
+这一栏是下一步的主战场。**代码这一层已经没有欠账**：`step` / `fill` 在 `reach.rs`，`point` 的墨圈在 `ink.rs` + `assets/ink.html`（`hands.rs::show_marker` 只剩委托）。**验收入口也有了**：托盘「试一下手」（`selfcheck.rs`）不经过模型，自己找记事本、圈它的正文、点一下、填一行「Tako 到 Windows 了」，再在气泡里说哪一步过、哪一步没过——只追加不清空、不按发送键。剩下的全部是「在真机上跑过一次」——按这份清单的口径，没跑过就还是「一半」，不因为 CI 绿就升成「能用」。**12-22 22:40 跑了一次**（run `51084903553`，入口 `tako-shell.exe --self-check`，与托盘「试一下手」同一条路，在 GitHub 的 `windows-latest` 上，一张 1024×768 的真桌面）：圈画在记事本正文上、点中了、16 个字填进去、再往后面接一遍、两次都逐字读回。所以 `point` 与 `step` 升到「能用」；`fill` 留在一半，因为主人那台开着中文输入法时多出过 6 个字符，那一处没有读数。
 
 ## 四、大脑（没改的那部分，不等于没风险）
 
