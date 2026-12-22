@@ -1,0 +1,17 @@
+﻿assemblies: loaded
+when: 2026-12-22 08:38:57 UTC
+host: runnervm8z2it  session ''  id 2
+os: Microsoft Windows Server 2025 Datacenter
+asked line: 'Tako 到 Windows' (14 chars)
+first notepad: pid 9064 hwnd 131590
+second notepad: pid 7460 hwnd 66116
+first text area: Edit hwnd 66072
+foreground: 66116 | first: False | second: True
+before: '' (0 chars)
+WM_SETTEXT returned 1
+after: 'Tako 到 Windows' (14 chars)
+after codes: 84,97,107,111,32,21040,32,87,105,110,100,111,119,115
+first title now: 'Untitled - Notepad'
+second still: ''
+after second write 'abc': 'abc' (3 chars)
+verdict: exact yes | replace yes | target in foreground no
