@@ -9,6 +9,7 @@
 > 08:05 这一轮有代码改动（见补记之三十一）：只开一份的「第二下双击」不再等两只手——`alone.rs` 多了 `--alone-probe`，自检用 `current_exe()` 起一个自己的子进程，看它退出码是 `3`（看见名字被占、自己退了）还是 `0`（也拿到了名字，会多一个托盘、多一份大脑），八秒不退按「没问成」算；`main()` 一进门先读这个参数再 `claim()`。`147 passed`（run `50929147950`；文档那次 run `50931110762`）。下面那行 02:55 仍是最后一次真机核对。
 > 08:43 这一轮有代码改动（见补记之三十二）：只开一份那条命令的答案不再含糊——`alone.rs` 给「互斥体没做成」单独一个退出码 `4`（`PROBE_UNSURE`），不再折进 `0` 去赖「第二份也拿到了名字」；自检那头的 `ask_alone()` 把「起不来 / 等不到 / 八秒没退」三件分别带回来，起不来时连系统给的原因一起写进气泡。`149 passed`（apply 提交 `9663dbbb`，run `50937726990`）。下面那行 02:55 仍是最后一次真机核对。
 > 09:40 这一轮没有代码改动（见补记之三十三）：只把四份文档里「指着已经还掉的账」的句子改对——`STATUS` 版本表还写着「0.4.0 的条目还没有」（05:49 就补了）、`ROADMAP` 五、还点名「`CHANGELOG.md` 缺 0.4.0 条目」、`ACCEPTANCE` 六、还写着 `shell.yml` 的发布说明是旧的那句（实际两条 `gh release` 早已走 `--notes-file`）、而 `RELEASE-WINDOWS.md` 自己还写着「点一下、往输入框里填字…都还没有」——那句话每次构建都会变成发布页上的字。CI 本轮开工按 `79019115` 读：`149 passed`（run `50938307651`，`TEST_EXIT=0 / EXIT=0`）。下面那行 02:55 仍是最后一次真机核对。
+> 10:57 这一轮有代码改动，但不在 `shell/`：新增 `.github/workflows/eyes.yml`，只为问一句「CI 那台 Windows 到底有没有桌面」（见补记之三十四）。五跑之后六项全 yes：`Microsoft Windows Server 2025 Datacenter`、`1024x768` 的屏、记事本 `visible True`、截图 `2406 / 3072` 个采样点亮着（图已读回看过，是真桌面不是黑屏）、`WM_CHAR` 发的 `Tako 到 Windows` 读回逐字相同、`WM_LBUTTONDOWN` 之后补的 `Z` 落在第 1 位（光标真动了）。顺带撞出一处真缺口：经典记事本的正文在 UIA 里是 `ControlType.Pane` + class `Edit`，而 `hands.rs::is_text_area` 只认 `Edit` / `Document`——这类窗口今天会被判成「这个窗口里没有能打字的地方」，改动留到下一轮。`check.yml` 本轮开工按 `734360b3` 读：`149 passed`（run `50956040101`，`TEST_EXIT=0 / EXIT=0`）。下面那行 02:55 仍是最后一次真机核对。
 > 最后核对：2026-12-22 02:55 CST（逐字浮现的「字一个个出来」这一轮由页面自己报数：`say.html` 每写一个字就调一次 `say_progress { shown, ms }`（`ms` 取 `performance.now() - began`），`say.rs` 的 `Drawn` 只认当前 serial 的报告，记下第 1 / 第 2 / 最后一个字的时刻与通报次数；`--self-check` 真机读到 `气泡页面自己报 49 次：第 1 字 @ 0 ms，第 2 字 @ 69 ms，第 49 字 @ 3697 ms；壳算写 3415 ms`。49 次通报说明字是真的一字一字出来的（一次跳到头只会有 1 次、`second_ms` 为 `None`）；但同一行数也量出新问题：实测约 77 ms 一个字，比两边写着的 55 ms 慢。本机与 CI 都是 `137 passed`（run `50873845542`）。见补记之二十六）。
 > 0.4.x 的验收也搬回来了：托盘「试一下手」（`selfcheck.rs`）不经模型，自己找记事本、圈正文、点一下、填一行，再在气泡里报哪一步过、哪一步没过。
 > 真机两遍（2026-12-21 22:05 CST）：两遍都是 16 个字、都走到「手过得去」——第一遍在现开的空白文件上填进去，第二遍认出上一轮自己留下的那 16 个字、清掉再填。补记之十九那个挡路的 `d` 没再出现；那一晚它的现场是「记事本标题带 `*`、填之前正文读到 1 个字符 13（CR）」的脏标签页，这一轮从 0 字节的干净文件起跑，见补记之二十一。
@@ -503,6 +504,20 @@ Tako self-check: 墨圈 <w>x<h> @ (<x>, <y>) visible=<true|false>
 - 走法：`patch/67`（10,601 B）一次带 `alone.rs` 与 `selfcheck.rs`；正文 `git diff -U3` 出，干净副本 `git apply --check` 过后与编辑结果比 sha256 全同；推上去按提交 sha `8a2fe9a2` 读回，10,601 B、`fe45b501…` 与本地逐位相同；apply 成 `9663dbbb`，两份源码按该 sha 读回 `a8755631…`（8,076 B）/ `b5085f4d…`（40,924 B）与本地同，`patch/67` 已 404。
 - 未验（口径照旧）：`4` 这条路要在真机上才会走到（`CreateMutexW` 正常时不会失败），所以它这一档在真机上多半永远看不到——留着是为了「真失败时不撒谎」，不是为了让谁去看。`--alone-probe` 本身仍没在真机上跑过。
 - 还欠着：77 ms 仍要 Windows 才量得清；横向 87 px 等你拍板，`place` 没动；`PROGRESS.md` 还是 Mac 时代的内容；面板里选色 / 选配饰的界面仍没有。
+
+## 12-22 补记之三十四：把 CI 的 Windows 跑测机当眼睛试了一遍
+
+- 开工读数：head `61dfb43b`（上一轮收尾那个 ci 提交）；60按该 sha 读 `.ci/last-check.txt`：`run: 50956040101` / `149 passed` / `TEST_EXIT=0` / `EXIT=0`；`patch/70`、`patch/71` 已 404。
+- 起点不是新功能，是一个前提问题：`ACCEPTANCE` 三、里 `point` / `step` / `fill` 都要「真机上验」，而环境列表里只有云主机（Linux），主人的 Windows 桌面不在。于是先问「`check.yml` 那台 `windows-latest` 到底有没有桌面」。新建 `.github/workflows/eyes.yml`：起记事本、走 UIA、贴 `WM_CHAR` / `WM_LBUTTONDOWN`、抓屏，结果写 `.ci/eyes.txt` + `.ci/eyes.png` 并自己提交（`.ci/**` 在 `check.yml` 的 `paths-ignore` 里，两边不互相触发）。
+- 五跑之后的答案：`Microsoft Windows Server 2025 Datacenter`、`host runnervm8z2it`、`screen 1024x768 at 0,0`、记事本 `Untitled - Notepad` `visible True` `rect 78,78 - 846,597`、UIA 只按 pid 找窗口就够；截图 `2406 / 3072` 个采样点亮于 0.12（图已读回看过：任务栏、浏览器里的 runner 日志、记事本的经典菜单栏与状态栏 `Ln 1, Col 1` 都在）；`WM_CHAR` 发的 `Tako 到 Windows` 读回逐字相同；`WM_LBUTTONDOWN` 之后补一个 `Z`，读回 `TZako 到 Windows`、`Z` 在第 1 位。末行 `verdict: screen yes | window yes | uia yes | fill yes | click yes | pixels yes`。
+- 所以「跑测机能当眼睛」在原理上成立：有真桌面，能起窗口、能抓到像素、`PostMessageW` 的消息（含中文）真进得了经典记事本的正文。但它**不是**「0.4.x 能用」的证人——这里验的是消息投递这条路，不是 `tako-shell --self-check` 走通；这两件事今天还没同时成立过。三档验收因此一个字没改。
+- 撞出的真缺口（有据，不是假设场景）：这台机器上的记事本是经典 Win32 记事本，正文控件在 UIA 里报 `ControlType.Pane` + class `Edit`（`uia descendants: 2`，另一个是 `msctls_statusbar32`），既不是 `Document` 也不是 `Edit`；而 `hands.rs::is_text_area` 只认 `UIA_EditControlTypeId` / `UIA_DocumentControlTypeId`（第 971–973 行），`locate_document` / `document_text` / `set_document_value` 全靠它。于是这类窗口会被判成「这个窗口里没有能打字的地方」——不是读不到，是没认出来。改动留到下一轮（`hands.rs` 45 KB，必走 `patch/`），与这一轮的基建不是同一件事，不合并。
+- 探针自己踩的两个坑，留给下次读的人：
+  - 第一版的判据是「猜」：点击取正文左上 +8/+12，落点在第一个字形之后，于是 `Z` 落在第 1 位、读回 `TZako 到 Windows`，而断言只写了 `StartsWith('Z')`——把「光标确实动了」判成「没动」。改成「`Z` 在、且不等于行尾追加」才对。这与 `reach.rs::took()` 是同一个道理：判据问「变了吗」，不问「变成我猜的那个样子」。
+  - P/Invoke 的 `[DllImport("user32.dll")]` 默认 `CharSet.Ansi`，`PostMessage` 绑成了 `PostMessageA`，中文 `到`(U+5230) 被截成 `0`(U+0030)，读回 `Tako 0 Windows`。这是探针的 bug，不是 App 的（`reach.rs` 用的是 `PostMessageW`）。
+- 走法：`eyes.yml` 连推五版（`734360b3` → `005582e2`｜`e8d8e65a`），每版都在本地用 pwsh 7.4.6 的 `[Parser]::ParseFile` 做解析级校验（只抓解析错，抓不到运行期错）；每版推完按具体 sha 读 `.ci/eyes.txt`，不按 `main`（CDN 缓存）；workflow 成败没有日志可读（`gh` 未登录、未认证 API 被限流 `101.47.168.179`），改用徽章 `eyes.yml/badge.svg` 判。末版 13,328 B，`git hash-object` 与本地逐位相同。
+- 未验（口径照旧）：`point` 的墨圈仍没在真机上截过屏；`--alone-probe` 仍没在主人的 Windows 上按下过；逐字浮现 77 ms 的成因仍未分开；`STATUS` 第 13 / 124 行与 `ACCEPTANCE` 三、那处「有没有跑过真机」的内部冲突照旧未决。
+- 还欠着：`hands.rs::is_text_area` 认不出 `Pane` + class `Edit` 的正文（下一轮就改这一处）；`shell/README.md` 那三条（要主人点头才动）；横向 87 px 等你拍板，`place` 没动；`PROGRESS.md` 还是 Mac 时代的内容；面板里选色 / 选配饰的界面仍没有。
 
 ## 12-22 补记之三十三：四份文档还在指着一笔已经还掉的账
 

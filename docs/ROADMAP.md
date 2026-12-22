@@ -86,6 +86,14 @@ WASAPI 采集 → PCM16 16k 单声道 → sidecar 解码
 
 `PostMessage(WM_CHAR)` 直接投递，不经过键盘队列和 IME，中文反而能进。**唯一会吞标点的是 `real_text` 的 `SendInput` 路径**，`GetGUIThreadInfo` + `ImmGetDefaultIMEWnd` + `IMC_GETOPENSTATUS` 只挂在那里。这条要写进代码注释，否则以后会有人把判定提到最前面，白白多一次系统调用。
 
+### 0.4.x 的见证：CI 的 Windows 桌面能当半只眼（12-22 量过）
+
+`.github/workflows/eyes.yml` 在 `windows-latest` 上问了一遍「这台跑测机有没有桌面」，五跑之后六项全 yes：`Server 2025 Datacenter`、1024×768 的屏、记事本 `visible True`、截图 2406/3072 个采样点亮着（图读回看过：任务栏、浏览器、记事本都在）、`PostMessageW` 的 `WM_CHAR` 把 `Tako 到 Windows` 打进正文并读回一致、`WM_LBUTTONDOWN` 把光标挪到了（补的 `Z` 落在第 1 位）。结论：跑测机能看、能点、能填字，`check.yml` 那台机器可以当 0.4.x 的**部分**见证。
+
+它不能单独当「能用」的证人：验的是消息投递这条路，不是 `tako-shell --self-check` 跑通。要把它变成真见证，先补下面这处缺口。
+
+**缺口（有据）**：这台机器上的记事本是经典 Win32 记事本，正文控件在 UIA 里报 `ControlType.Pane` + class `Edit`；而 `hands.rs::is_text_area` 只认 `ControlType.Edit` / `ControlType.Document`——`locate_document` / `document_text` / `set_document_value` 全走它，于是这类窗口今天会被判成「这个窗口里没有能打字的地方」。下一轮只改这一处：让「class 是 `Edit` 的 `Pane`」也算正文，配一条不需要桌面的单测（判据是纯函数，Linux 上就能跑）。改完再谈「在跑测机上按一次自检」。
+
 ## 五、文档同步 TODO
 
 - ~~`ACCEPTANCE.md` 第三节「手」表：`step` / `fill` 从「没有」改成「一半（代码绿，未真机）」，`point` 那行写清墨圈已实现~~ —— **12-20 已改**。原来那句「屏幕上不画圈」本身就是错的：`hands.rs::show_marker` 一直在画。**墨圈后来搬进 `ink.rs` + `assets/ink.html` 的独立透明窗**（12-20，第 24 条），文档跟着改成新位置。
