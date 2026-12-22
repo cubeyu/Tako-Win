@@ -16,7 +16,7 @@
 //! on `reach.rs`'s own terms: background `PostMessage` first, the real input path only when that is
 //! refused and the owner has left the mouse and keyboard alone.
 
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
@@ -41,6 +41,12 @@ const LAUNCH_STEP_MS: u64 = 250;
 /// real-key route only acts on a window that is already in front. Waiting here is the difference
 /// between failing on the button press and failing on the hands.
 const FRONT_WAIT_MS: u64 = 6000;
+
+/// How long the Notepad this check started stays on screen after the second fill's line is printed.
+///
+/// The CI job reads that line and takes its picture of the filled document; this is the window it
+/// has to do that in. On the owner's desktop it is a second of a temp window, nothing more.
+const NOTEPAD_SHOT_MS: u64 = 900;
 
 /// Which window counts as Notepad, in the order tried: the title first (a Chinese Windows calls it
 /// 「无标题 - 记事本」), then the executable name, which is `notepad` on every Windows.
@@ -95,8 +101,8 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
     // of this same program and reads what it leaves with.
     let alone = ask_alone();
     eprintln!("Tako self-check: 单实例{}", alone_line(&alone));
-    let win = match notepad() {
-        Ok(win) => win,
+    let Picked { win, started } = match notepad() {
+        Ok(it) => it,
         Err(line) => return say(app, &line),
     };
     // Which window it settled on, before asking it anything: "no typing area" reads very
@@ -221,6 +227,13 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
         again.get("readBack").and_then(|v| v.as_str()).unwrap_or("无"),
         again.get("note").and_then(|v| v.as_str()).unwrap_or(""),
     );
+    // The one window on screen this check owns: the Notepad it started, holding a temp file of its
+    // own making. On the owner's desktop nothing else ever puts it away — the check ran from a tray
+    // press, and the window stayed there afterwards. It goes now, and the 900 ms is for the capture:
+    // the CI job takes its picture when it reads `再填一次` above, and a window killed in the same
+    // millisecond as that line would leave the picture showing an empty desktop.
+    std::thread::sleep(Duration::from_millis(NOTEPAD_SHOT_MS));
+    eprintln!("Tako self-check: 记事本 {}", close_ours(started));
     // The ring promises to leave by itself. Its 900 ms ran out while the click and the fill were
     // happening, so by now the window has its own answer to "did it go away" — and a ring still
     // standing over the control it named is the one failure worse than no ring at all.
@@ -323,9 +336,9 @@ fn blank_file() -> Option<std::path::PathBuf> {
 /// cleared and never typed over. Starting Notepad writes nothing to disk, so a fresh window is the
 /// one thing worth typing into. When even that fails the check settles on a window it will not type
 /// into, so the bubble can say what is in it.
-fn notepad() -> Result<Win, String> {
+fn notepad() -> Result<Picked, String> {
     if let Some(win) = target() {
-        return Ok(win);
+        return Ok(Picked { win, started: None });
     }
     // Notepad on Win11 restores the tabs it had last time — its command line carries
     // `/SESSION:...` — so starting it bare brings back the owner's own documents and nothing else,
@@ -337,18 +350,49 @@ fn notepad() -> Result<Win, String> {
     if let Some(path) = blank.as_deref() {
         opened.arg(path);
     }
-    let _ = opened.spawn();
+    let spawned = opened.spawn().ok();
     let began = Instant::now();
     while began.elapsed() < Duration::from_millis(LAUNCH_WAIT_MS) {
         std::thread::sleep(Duration::from_millis(LAUNCH_STEP_MS));
         if let Some(win) = target() {
-            return Ok(win);
+            return Ok(Picked { win, started: spawned });
         }
     }
     if let Some(win) = fallback() {
-        return Ok(win);
+        return Ok(Picked { win, started: spawned });
     }
     Err("手这次没出去：没找到记事本，自己开一个也没等它出来".to_string())
+}
+
+/// A Notepad to work in, and the process behind it when this check started it.
+///
+/// `started` is the whole difference between the owner's document and this check's own scratch file:
+/// the first is described in the bubble and never touched, the second is emptied, typed into and —
+/// once the answer is in — stopped. Which one it is cannot be read back off the window afterwards,
+/// so it is carried from the moment it is known.
+struct Picked {
+    win: Win,
+    /// `Some` only for a Notepad this check started itself.
+    started: Option<Child>,
+}
+
+/// Put away the Notepad this check started, and say what came of it.
+///
+/// `kill` and not `WM_CLOSE`: the document holds the line this check typed, so it is dirty, and a
+/// close would put a save prompt in front of the owner for a temp file they never asked for. A
+/// process started here, writing a file named here, is the one thing this check may stop without
+/// asking. When the owner's own Notepad is the one on screen, `started` is `None` and nothing happens.
+fn close_ours(started: Option<Child>) -> String {
+    let Some(mut child) = started else {
+        return "没开新的：主人自己开的一个也没碰".to_string();
+    };
+    match child.kill() {
+        Ok(()) => match child.wait() {
+            Ok(status) => format!("自己开的那个已关（{status}）"),
+            Err(e) => format!("自己开的那个已发停止，等不到它退（{e}）"),
+        },
+        Err(e) => format!("自己开的那个没能关掉（{e}）"),
+    }
 }
 
 /// The Notepad this check may type into: the widest one that is empty, or — when none is empty —
@@ -921,5 +965,37 @@ mod tests {
             unsure.contains("退出码 4"),
             "says which code came back, so the log can be read against alone.rs: {unsure}"
         );
+    }
+
+    #[test]
+    fn a_notepad_this_check_did_not_open_is_left_alone() {
+        // The common case on the owner's desktop: they had Notepad open, the check worked in it, and
+        // closing it afterwards would be closing their document.
+        let line = close_ours(None);
+        assert!(line.contains("主人自己开的一个也没碰"), "{line}");
+        assert!(!line.contains("已关"), "nothing was closed: {line}");
+    }
+
+    #[test]
+    fn the_notepad_this_check_started_is_stopped_and_waited_for() {
+        // `kill` on its own says the signal was sent; the answer the log needs is that the process
+        // is gone, which is `wait` returning a status. A child that outlives the check is what made
+        // a desktop with two Notepads on it after one press.
+        let child = Command::new("cmd")
+            .args(["/c", "ping", "-n", "30", "127.0.0.1"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("the test needs a process to stop");
+        let line = close_ours(Some(child));
+        assert!(line.contains("自己开的那个已关"), "{line}");
+        assert!(
+            !line.contains("没能关掉") && !line.contains("等不到"),
+            "the signal and the wait both answered: {line}"
+        );
+        // Rust prints the status as `exit code: N` on Windows and `exit status: N` elsewhere, so what
+        // is asserted is that the parenthesis carries a status at all, not the word in front of it.
+        assert!(line.ends_with('）'), "carries what it left with: {line}");
     }
 }
