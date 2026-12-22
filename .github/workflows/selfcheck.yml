@@ -1,0 +1,149 @@
+name: Self-check on the runner
+
+# 0.4.x asks three things of the hands: a ring on the right spot, a click that lands, a line that
+# reaches the field. The tray's 「试一下手」 answers all three, and `tako-shell.exe --self-check`
+# asks the same question from a command line — but until now the answer only existed as a sentence
+# in a bubble on somebody's own desktop, and a bubble cannot be read from a log.
+#
+# This job builds the shell here, starts the check on this runner's own desktop, and puts what it
+# said back in the repo: the check's own stderr (every step, the ring's size and whether it was
+# visible, `fill`'s route and its read-back chain) plus two captures taken while the ring was up and
+# after the sentence landed. That is evidence about this build, on a machine nobody is using — not a
+# stand-in for the owner's desktop, and not a change to any of ACCEPTANCE's three columns.
+#
+# It runs when asked, and when this file changes. A check on every push would spend ten minutes of
+# build for an answer that only moves when the hands move.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/selfcheck.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  selfcheck:
+    name: tako-shell --self-check on windows-latest
+    runs-on: windows-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: shell/src-tauri
+
+      # tauri-build wants an .ico beside the config and the repo keeps its artwork as PNG — the same
+      # step `check.yml` and `shell.yml` run.
+      - name: Make the icon
+        shell: pwsh
+        run: |
+          $png = [IO.File]::ReadAllBytes("docs/assets/icon.png")
+          $ms = New-Object IO.MemoryStream
+          $bw = New-Object IO.BinaryWriter($ms)
+          $bw.Write([UInt16]0); $bw.Write([UInt16]1); $bw.Write([UInt16]1)
+          $bw.Write([Byte]0); $bw.Write([Byte]0); $bw.Write([Byte]0); $bw.Write([Byte]0)
+          $bw.Write([UInt16]1); $bw.Write([UInt16]32)
+          $bw.Write([UInt32]$png.Length); $bw.Write([UInt32]22)
+          $bw.Write($png)
+          New-Item -ItemType Directory -Force -Path shell/src-tauri/icons | Out-Null
+          [IO.File]::WriteAllBytes("shell/src-tauri/icons/icon.ico", $ms.ToArray())
+          "icon.ico: $((Get-Item shell/src-tauri/icons/icon.ico).Length) bytes"
+
+      # Release, not debug: the preview people download is built this way, and the check should be
+      # about the binary that ships.
+      - name: Build the shell
+        shell: pwsh
+        run: |
+          cargo build --release --manifest-path shell/src-tauri/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exe = "shell/src-tauri/target/release/tako-shell.exe"
+          "exe: $((Get-Item $exe).Length) bytes"
+
+      # The check speaks on stderr (`windows_subsystem = "windows"` leaves it no console, but a
+      # redirected handle is still a handle). The captures are taken from the outside, on the frame
+      # the ring line appears in the log — the ring is on screen for 900 ms, and a shot taken after
+      # it has gone would be a picture of an empty desktop claiming to be the mark.
+      - name: Ask the hands
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          Add-Type -AssemblyName System.Drawing
+          New-Item -ItemType Directory -Force -Path .ci | Out-Null
+          foreach ($stale in @('.ci/selfcheck.txt', '.ci/selfcheck.png', '.ci/selfcheck-ring.png', '.ci/selfcheck-ring2.png')) {
+            Remove-Item -LiteralPath $stale -ErrorAction SilentlyContinue
+          }
+          $exe = "shell/src-tauri/target/release/tako-shell.exe"
+          $raw = Join-Path $env:RUNNER_TEMP 'selfcheck-stderr.txt'
+          Remove-Item -LiteralPath $raw -ErrorAction SilentlyContinue
+          $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          function Shot($path) {
+            $bmp = [System.Drawing.Bitmap]::new($bounds.Width, $bounds.Height)
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($bounds.X, $bounds.Y, 0, 0, $bmp.Size)
+            $bmp.Save((Join-Path $PWD $path), [System.Drawing.Imaging.ImageFormat]::Png)
+            $g.Dispose(); $bmp.Dispose()
+            "$path $((Get-Item $path).Length) bytes"
+          }
+          $began = Get-Date
+          $p = Start-Process -FilePath $exe -ArgumentList '--self-check' -PassThru `
+            -RedirectStandardOutput (Join-Path $env:RUNNER_TEMP 'selfcheck-stdout.txt') `
+            -RedirectStandardError $raw
+          $ring = $false
+          $done = $false
+          while (((Get-Date) - $began).TotalSeconds -lt 90) {
+            $text = ''
+            if (Test-Path $raw) {
+              try { $text = [IO.File]::ReadAllText($raw) } catch { $text = '' }
+            }
+            if (-not $ring -and $text -match '墨圈') {
+              $ring = $true
+              Shot '.ci/selfcheck-ring.png'
+              Start-Sleep -Milliseconds 250
+              Shot '.ci/selfcheck-ring2.png'
+            }
+            if ($text -match '墨圈已收') { $done = $true; break }
+            if ($p.HasExited) { break }
+            Start-Sleep -Milliseconds 100
+          }
+          "$([math]::Round(((Get-Date) - $began).TotalSeconds, 1)) s: ring=$ring done=$done exited=$($p.HasExited)"
+          Start-Sleep -Milliseconds 400
+          Shot '.ci/selfcheck.png'
+          try {
+            if ($p.HasExited -eq $false) { Stop-Process -Id $p.Id -Force }
+          } catch { "stop: $($_.Exception.Message)" }
+          # The Notepad the check opened is this job's own; it holds a blank temp file of the
+          # check's making. Leaving it running would keep the runner's session awake for nothing.
+          Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
+          $body = ''
+          if (Test-Path $raw) { $body = [IO.File]::ReadAllText($raw) }
+          $head = @(
+            "commit:   ${{ github.sha }}",
+            "run:      ${{ github.run_id }}",
+            "when:     $((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')) UTC",
+            "runner:   $($env:RUNNER_OS) $($env:RUNNER_ARCH) $([System.Environment]::OSVersion.VersionString)",
+            "ring-shot: $(if ($ring) { 'yes' } else { 'no' })  done-line: $(if ($done) { 'yes' } else { 'no' })"
+          ) -join "`n"
+          Set-Content -LiteralPath .ci/selfcheck.txt -Value ($head + "`n`n== tako-shell --self-check, stderr ==`n" + $body) -Encoding utf8
+          "---- last 40 lines ----"
+          ($body -split "`n" | Select-Object -Last 40) -join "`n"
+
+      - name: Put the answer back in the repo
+        if: always()
+        shell: pwsh
+        run: |
+          if (-not (Test-Path .ci/selfcheck.txt)) { "no log was written"; exit 0 }
+          git config user.name "tako-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .ci/selfcheck.txt
+          foreach ($shot in @('.ci/selfcheck.png', '.ci/selfcheck-ring.png', '.ci/selfcheck-ring2.png')) {
+            if (Test-Path $shot) { git add $shot }
+          }
+          if (git diff --cached --quiet) { "nothing changed"; exit 0 }
+          git commit -m "ci: what the hands said on the runner"
+          git pull --rebase --autostash origin main
+          git push
