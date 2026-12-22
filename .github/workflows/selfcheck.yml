@@ -19,6 +19,10 @@ name: Self-check on the runner
 #
 # It runs when asked, and when this file changes. A check on every push would spend ten minutes of
 # build for an answer that only moves when the hands move.
+#
+# The check now also asks `fill` a second time, onto the sixteen characters it just wrote, with
+# nothing cleared: `再填一次` in the log is that answer. A write that refuses to land on text already
+# there is what keeps a doubled line from being explained by "it simply ran twice".
 
 on:
   workflow_dispatch:
