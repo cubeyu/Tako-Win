@@ -20,7 +20,9 @@
 > 22:44 这一轮只改文档（见补记之四十五）：自检的开关做便宜了（`selfcheck-ask.yml` 2,142 B + 一行 `selfcheck-ask.txt`），跑测机上按了一次——`再填一次 … keysIn=16 → keys=32 说明=真键鼠打完，正文已读回核实`，上一轮修掉的「主人接手了」没再出现；`point` / `step` 升「能用」，`fill` 仍一半。
 > 23:45 这一轮有代码改动（见补记之四十六）：`fill` 的读回从「正文长了就算填进去了」改成「多出来的必须是这句话」——12-22 12:38 那 22 个字之所以被当成一次成功的填充，就是因为 `took()` 只看 `after > before`。现在按字数与这句话逐字对齐：正好的算填进去了，少了的说「少 N 个」，多出来的说「多 N 个——别的字符也进去了」，读不回来就说读不回来；一条都没进去才往下走别的路（已经落进去半句话时不再整句重打，免得留三份）。新增 2 条单测，把 16 与 22 那组真实读数钉成断言。
 > 00:51 这一轮有代码改动（见补记之四十七）：`fill` 在字进去之前先读一眼目标窗口的输入法——`reach.rs` 多了 `Ime` 三档（`无` / `英文` / `转换中`）与 `ime_state`（窗口线程的布局 + 窗口自己的输入上下文），只读、不改任何一条填字路线；这条读数接在读回链末尾（`… → 输入法=无`），也写进答案的 `ime` 键。跑测机自检读数是「无」——那台是英语布局，复现不了 12:38 的 6 个字。
-> 最后核对：2026-12-23 00:51 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半——这一轮让填字能说出「输入法在干什么」）：开工按 `da04977` 读 `159 passed`；改后 check run `51113355686`（apply 提交 `16e0a0e`）`161 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`；跑测机自检 run `51114143783`（提交 `3f5fc9e`）读回链末尾多了 `输入法=无`，气泡仍是「手过得去」。`VERSION` 没动，`ACCEPTANCE.md` 三档一字未改。
+> 01:46 这一轮有代码改动（见补记之四十八）：`fill` 在三条后台路都没把正文挪动之后、按真键之前，先看一眼上一轮读到的输入法——`转换中` 就**停手**，不再按。理由是 `SendInput` 到窗口是按键，中文档输入法先把它当自己的输入，12:38 多出来的 6 个字符就是这条路上的样子；这条唯一的代价是那台机器上「多六个字」变成「一个字没打，并说清为什么」。`英文` / `无`（含读数没取到）仍照原样往下按真键。答案多了 `stoppedBy: "ime"`（与主人的 `"user"` 分开），`verified: false`、`note` 写「输入法在转换中，先把输入法切到英文再让我填」；读回链末尾多一截 `停手=输入法在转换中`。
+> 最后核对：2026-12-23 01:46 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半——这一轮只是不让它往中文档输入法里按真键）：开工按 `7d7e963` 读 `161 passed`（run `51115198098`）；改后 check run `51126294933`（apply 提交 `e3712f36`）`163 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`，新增两条单测在断言表里（`only_a_composing_input_method_stops_the_keys ... ok`、`a_fill_that_stopped_at_the_input_method_is_not_a_fill ... ok`）。`VERSION` 没动，`ACCEPTANCE.md` 三档一字未改。
+> 上一轮核对（2026-12-23 00:51 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半——这一轮让填字能说出「输入法在干什么」）：开工按 `da04977` 读 `159 passed`；改后 check run `51113355686`（apply 提交 `16e0a0e`）`161 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`；跑测机自检 run `51114143783`（提交 `3f5fc9e`）读回链末尾多了 `输入法=无`，气泡仍是「手过得去」。`VERSION` 没动，`ACCEPTANCE.md` 三档一字未改。
 > 上一轮核对（2026-12-22 23:52 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半——这一轮只是让它的答案不再谎报）：开工按 `64485d11` 读 `157 passed`；改后 check run `51101215728`（apply 提交 `4b5eb899`）`159 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`，新增的两条单测在断言表里（`a_document_that_grew_more_than_the_line_is_not_a_fill ... ok`）。`VERSION` 没动，`ACCEPTANCE.md` 三档一字未改。
 > 上一轮核对（2026-12-22 22:44 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半）：自检 run `51084903553`、check run `51084802439`、`157 passed / 0 failed`；`ACCEPTANCE.md` 三行与 `ROADMAP.md` 第 6、7 条已同步，`VERSION` 没动。
 > 上一轮核对（2026-12-22 21:05 CST（不碰主人的桌面；跑测机自跑 `--self-check`，见补记之四十三）：第二遍 `fill` 的答案终于进了日志——同一句话填第二遍时 `fill` 换了一条路（`sendInput` 真的按键，不是第一遍的 `uia`），而它在第 4 个字上停手，理由是「主人接手了」，可跑测机上没有人：这是 `reach.rs` 里「最后输入」把自家按键当成主人之手的误报。0.4.x ①「填得进」的凭证不变（第一遍 `uia` 16 字逐位对上），②墨圈 `visible=true`、在屏 900 ms。CI run `51062141431`（`155 passed`）、`51062141739`（selfcheck，Success）；`selfcheck.yml` 13,434 B。
@@ -783,3 +785,19 @@ fill 路数=uia 读回链=before=0 → post=0 → valueIn=0 → value=16 → 输
 没动的：`VERSION`（0.4.0）、`ACCEPTANCE.md` 三档（`fill` 仍一半）、`ROADMAP.md`、`selfcheck.rs`、`hands.rs`、`ink.rs`。
 
 下一步：读一次主人那台的读数再定第 8 条（剪贴板第三通路）怎么接——顺序是 `asr` 的 `imeHoldsPunctuation` / `openClipboard` 先读、判据写清，再动代码；若那台报的是「英文」，说明 6 个字不是 IME 吃的，得回头查 `post_text` 那条路。
+
+## 12-23 补记之四十八：输入法在转换中，就不按真键（01:46）
+
+上一轮把「输入法在干什么」读出来了，但它只是链尾的一段字，没人用它。这一轮让它挡一次：
+
+- `fill_in` 多收一个 `ime`。三条后台写入路（`post_text` 的 `WM_CHAR` → UIA `set_value` → `WM_SETTEXT`）跑完、正文没动、`dropped` 已记下之后，先问 `keys_are_the_imes_input`：`Composing` 就停手，`Direct` / `Absent` 照原样去按真键。
+- 判据只有一条：`SendInput` 交给窗口的是**按键**，中文档输入法先把它当自己的输入，12-22 12:38 那 16 个字读回 22 个（多出 `wa'j'a`）就是这条路上会发生的样子。`WM_CHAR` 交给窗口的是**字符**，暴露面不同，所以没一并禁掉——它仍在嫌疑里，但不动它；`Ime` 的文档注释按这个分寸重写了一遍（原来那句把两条路说成同一回事）。
+- 停手是一条正式的答案，不是异常：`ok: true`、`method: "none"`、`verified: false`、`stoppedBy: "ime"`（主人的 `"user"` 仍是 `"user"`）、`note` 为「三条后台写入路都试过了，正文没动；这个窗口的输入法在转换中，真键会被它当成自己的输入，没往里打——先把输入法切到英文再让我填」（连点都没点上时没有前半句）。`selfcheck` 的气泡 `verdict` 读的是 `verified` 与 `note`，所以那台机器上会报「手卡在第 3 步（…转换中…）」，不会报成「手过得去」。
+- 读回链末尾多一截 `停手=输入法在转换中`，紧挨着 `输入法=转换中`：看日志一眼能分清是「读数说转换中」还是「因此停手」。
+- 两条单测：`only_a_composing_input_method_stops_the_keys`（三档各一次，`Direct` / `Absent` 不许停）、`a_fill_that_stopped_at_the_input_method_is_not_a_fill`（`ok` 真而 `verified` 假、`stoppedBy` 是 `ime`、`method` 是 `none`、点都没点上时不许带「三条后台路」那句）。`161` → `163 passed`。
+
+这一轮的取舍要写明：主人那台若真是「转换中」，结果从「填进去了但多六个字」变成「一个字没往里打，并说清原因」。前者脏了正文，后者只脏一次操作——`fill` 在 `ACCEPTANCE` 里仍是「一半」，两种结果都不算过，但后者不改主人的文档。改动只在一个分支上生效（`Ime::Composing`）；跑测机读数是 `无`，那里行为逐字不变，所以这一轮没有新的真机读数，只有单测和 CI。
+
+没动的：`VERSION`（0.4.0）、`ACCEPTANCE.md` 三档、`ROADMAP.md`、`selfcheck.rs`、`hands.rs`、`ink.rs`。
+
+下一步：仍等主人那台一次 `--self-check`，但那一行现在直接给结论——若日志写 `… → 输入法=转换中 → 停手=输入法在转换中`、气泡说卡在第 3 步，6 个字就落在真键这条路上，第 8 条（`IME 判定 + 剪贴板第三通路`）该先把 `asr` 的 `imeHoldsPunctuation` 读一遍，写清「填之前把窗口的输入法切到英文档、填完还原」的判据；若是 `输入法=英文`，说明 6 个字不是 IME 吃的，回头查 `post_text`。
