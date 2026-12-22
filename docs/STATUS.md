@@ -19,7 +19,7 @@
 > 20:38 这一轮有代码改动（见补记之四十二）：`hands::document_text` 在 UIA 文本模式缺席时改问控件自己的 `WM_GETTEXT`（`WM_GETTEXTLENGTH` 取长、`SendMessageTimeoutW` 一秒上限）。上一轮跑测机上 `读回链=before=? → post=?`、「这个窗口不给读」的原因就此消掉：同一台跑测机、同一个记事本，这一轮读成 `填之前正文 0 个字：（空）`、`fill 路数=uia 读回链=before=0 → post=0 → valueIn=0 → value=16`、`填之后正文 16 个字`（码点逐位对上 `Tako 到 Windows 了`），气泡说的是**「手过得去：圈画了、点中了、16 个字填进去了」**——0.4.x ① 在 CI 跑测机上第一次三档全过。`check.yml`：`155 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`（run `51057986126`）；`selfcheck.yml`：Success（run `51057986270`，2m 33s），第二张圈也一并回传。apply 提交 `3ec89cdb`、`hands.rs` `885381BC…`。
 > 22:44 这一轮只改文档（见补记之四十五）：自检的开关做便宜了（`selfcheck-ask.yml` 2,142 B + 一行 `selfcheck-ask.txt`），跑测机上按了一次——`再填一次 … keysIn=16 → keys=32 说明=真键鼠打完，正文已读回核实`，上一轮修掉的「主人接手了」没再出现；`point` / `step` 升「能用」，`fill` 仍一半。
 > 23:45 这一轮有代码改动（见补记之四十六）：`fill` 的读回从「正文长了就算填进去了」改成「多出来的必须是这句话」——12-22 12:38 那 22 个字之所以被当成一次成功的填充，就是因为 `took()` 只看 `after > before`。现在按字数与这句话逐字对齐：正好的算填进去了，少了的说「少 N 个」，多出来的说「多 N 个——别的字符也进去了」，读不回来就说读不回来；一条都没进去才往下走别的路（已经落进去半句话时不再整句重打，免得留三份）。新增 2 条单测，把 16 与 22 那组真实读数钉成断言。
-> 最后核对：2026-12-22 23:45 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半——这一轮只是让它的答案不再谎报）：check run `51086996861`（`64485d11`，`157 passed / 0 failed`）为开工读数；`VERSION` 没动，`ACCEPTANCE.md` 三档一字未改。
+> 最后核对：2026-12-22 23:52 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半——这一轮只是让它的答案不再谎报）：开工按 `64485d11` 读 `157 passed`；改后 check run `51101215728`（apply 提交 `4b5eb899`）`159 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`，新增的两条单测在断言表里（`a_document_that_grew_more_than_the_line_is_not_a_fill ... ok`）。`VERSION` 没动，`ACCEPTANCE.md` 三档一字未改。
 > 上一轮核对（2026-12-22 22:44 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半）：自检 run `51084903553`、check run `51084802439`、`157 passed / 0 failed`；`ACCEPTANCE.md` 三行与 `ROADMAP.md` 第 6、7 条已同步，`VERSION` 没动。
 > 上一轮核对（2026-12-22 21:05 CST（不碰主人的桌面；跑测机自跑 `--self-check`，见补记之四十三）：第二遍 `fill` 的答案终于进了日志——同一句话填第二遍时 `fill` 换了一条路（`sendInput` 真的按键，不是第一遍的 `uia`），而它在第 4 个字上停手，理由是「主人接手了」，可跑测机上没有人：这是 `reach.rs` 里「最后输入」把自家按键当成主人之手的误报。0.4.x ①「填得进」的凭证不变（第一遍 `uia` 16 字逐位对上），②墨圈 `visible=true`、在屏 900 ms。CI run `51062141431`（`155 passed`）、`51062141739`（selfcheck，Success）；`selfcheck.yml` 13,434 B。
 > 上一轮核对（2026-12-22 20:38 CST（不碰主人的桌面；跑测机自己建壳、自己跑 `--self-check`，见补记之四十二）：`fill` 在跑测机上真的把 16 个字写进了记事本并读回核对，`point` 的墨圈 `visible=true` 且有截屏——0.4.x ①②在 CI 这台上都过了；主人那台 12:38 的 22 字仍差一次复现。CI run `51057986126`（`155 passed`）、`51057986270`（selfcheck，Success）；`hands.rs` `885381BC…`、`selfcheck.yml` `b44cbd56…`。
@@ -751,3 +751,5 @@ Tako self-check: 墨圈 <w>x<h> @ (<x>, <y>) visible=<true|false>
 没动的：`VERSION`、`ACCEPTANCE.md` 三档、`ROADMAP.md`、`selfcheck.rs`、`hands.rs`、`ink.rs`。
 
 下一步：在主人那台开中文输入法按一次 `--self-check`——现在日志会直接说「多 6 个字符」，那 6 个字落在 `读回链` 的哪一段也就一并有了；据此再决定第 8 条的剪贴板通路怎么接（先读 `asr` 的 `imeHoldsPunctuation`/`openClipboard`，不动代码）。
+
+自证里那条错：新单测的第一版把「正文里已有一遍、再接一遍」写成 `Over(16)`——增长正好是一句话，其实是 `Whole`。CI 首跑（run `51099636408`，`158 passed / 1 failed`）就红在它，改成「从空文档起读回 32 个 → `Over(16)`」，另补一条「接上第二遍 → `Whole`」把两种情形分开。
