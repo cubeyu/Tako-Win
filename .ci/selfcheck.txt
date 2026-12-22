@@ -1,6 +1,6 @@
-commit:   73fa6f225aac01ea3f0f7899249a9b9bb8545174
-run:      51060980041
-when:     2026-12-22 12:46:36 UTC
+commit:   3e6d32510fd4c929ce0bab5a7a776e72ce7633dd
+run:      51062141739
+when:     2026-12-22 12:52:47 UTC
 runner:   Windows X64 Microsoft Windows NT 10.0.26100.0
 icon.ico: 25779 bytes
 
@@ -644,25 +644,30 @@ warning: constant `PAGE` is never used
    |       ^^^^
 
 warning: `tako-shell` (bin "tako-shell") generated 81 warnings (run `cargo fix --bin "tako-shell" -p tako-shell` to apply 1 suggestion)
-    Finished `release` profile [optimized] target(s) in 1m 01s
+    Finished `release` profile [optimized] target(s) in 1m 22s
 BUILD_EXIT=0
 exe: 9701888 bytes
 screen: 1024x768 at (0, 0)
-ring line at 9.5 s — shooting
-.ci/selfcheck-ring.png 191665 bytes
-.ci/selfcheck-ring2.png 191871 bytes
-check ran 10.8 s: ring=True done=True exited=False
-.ci/selfcheck.png 192519 bytes
+ring line at 11.4 s — shooting
+.ci/selfcheck-ring.png 203734 bytes
+.ci/selfcheck-ring2.png 204387 bytes
+check ran 15.3 s: ring=True done=True exited=False
+.ci/selfcheck.png 202135 bytes
 
 == tako-shell --self-check, stderr ==
 气泡 22 字：逐字 55 ms ＋ 3 个停顿 × 180 ms ＝ 写 1750 ms；停 3350 ms
 提示 hello 说了，记进 C:\Users\runneradmin\AppData\Roaming\top.techisle.tako\hints.json，往后不再说
 Tako self-check: 单实例：第二下双击自己退了
-Tako self-check: 记事本 hwnd=66176 app=notepad title="tako-selfcheck.txt - Notepad" 768x519
+Tako self-check: 记事本 hwnd=66138 app=notepad title="tako-selfcheck.txt - Notepad" 768x519
 Tako self-check: 填之前正文 0 个字：（空）
-Tako self-check: 墨圈 764x449 @ (28, 71) visible=true 上屏 112 ms 前
+Tako self-check: 墨圈 764x449 @ (158, 201) visible=true 上屏 111 ms 前
 Tako self-check: fill 路数=uia 读回链=before=0 → post=0 → valueIn=0 → value=16
 Tako self-check: 填之后正文 16 个字：84,97,107,111,32,21040,32,87,105,110,100,111,119,115,32,20102
-Tako self-check: 墨圈已收 visible=false 在屏上挂了 900 ms（从请求算 907 ms）
+Tako self-check: 再填一次 ok=true 路数=sendInput 读回链=before=16 → post=16 → valueIn=16 → msgIn=16 → keysIn=16 说明=主人接手了，打了 4 / 16 个字就停手
+Tako self-check: 墨圈已收 visible=false 在屏上挂了 900 ms（从请求算 908 ms）
+Tako self-check: 手过得去：圈画了、点中了、16 个字填进去了。记事本里该多一行“Tako 到 Windows 了”；单实例：第二下双击自己退了
+气泡 63 字：逐字 55 ms ＋ 6 个停顿 × 180 ms ＝ 写 4545 ms；停 6145 ms
+Tako self-check: 气泡 320x92 @ (704, 398) visible=true 上屏 111 ms 前（要停 6145 ms）
+Tako self-check: 章鱼 180x180 @ (832, 498)；气泡在它上方，缝 8 px 正好，中心偏 -58 px；屏 1024x768 @ (0, 0)
 
 ring-shot: yes  done-line: yes  failure: none
