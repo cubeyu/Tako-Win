@@ -92,7 +92,7 @@ WASAPI 采集 → PCM16 16k 单声道 → sidecar 解码
 
 它不能单独当「能用」的证人：验的是消息投递这条路，不是 `tako-shell --self-check` 跑通。要把它变成真见证，先补下面这处缺口。
 
-**缺口（有据）**：这台机器上的记事本是经典 Win32 记事本，正文控件在 UIA 里报 `ControlType.Pane` + class `Edit`；而 `hands.rs::is_text_area` 只认 `ControlType.Edit` / `ControlType.Document`——`locate_document` / `document_text` / `set_document_value` 全走它，于是这类窗口今天会被判成「这个窗口里没有能打字的地方」。**11:53 已还**（见 `STATUS.md` 补记之三十五）：判据改成 `text_area_role(role, class)`，「class 是 `Edit` 的 `Pane`」也算正文，`class` 只在 `Pane` 那层多读一次；单测 `a_pane_that_is_a_win32_edit_is_a_page_too` 只碰纯函数，不碰桌面。下一步二选一：在跑测机上按一次 `--self-check`，或用 VIBEBOOK（这台 Windows 桌面 11:45 已出现在环境列表里）按一次——真机那一步的入口第一次打开。
+**缺口（有据）**：这台机器上的记事本是经典 Win32 记事本，正文控件在 UIA 里报 `ControlType.Pane` + class `Edit`；而 `hands.rs::is_text_area` 只认 `ControlType.Edit` / `ControlType.Document`——`locate_document` / `document_text` / `set_document_value` 全走它，于是这类窗口今天会被判成「这个窗口里没有能打字的地方」。**11:53 已还**（见 `STATUS.md` 补记之三十五）：判据改成 `text_area_role(role, class)`，「class 是 `Edit` 的 `Pane`」也算正文，`class` 只在 `Pane` 那层多读一次；单测 `a_pane_that_is_a_win32_edit_is_a_page_too` 只碰纯函数，不碰桌面。**12-22 12:38 在 VIBEBOOK 上按了一次**（见 `STATUS.md` 补记之三十六）：墨圈上屏 96 ms、在屏 900 ms；记事本点中了、16 个字填进去了，但 UIA 读回 22 个字（前面多出 `wa'j'a`）——所以跑测机仍不能单独当「能用」的证人，`ACCEPTANCE` 三档一个字没动。跑测机上按一次 `--self-check` 这条路留着，等这 6 个字符查清再走。
 
 ## 五、文档同步 TODO
 
