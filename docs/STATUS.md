@@ -473,3 +473,17 @@ Tako self-check: 墨圈 <w>x<h> @ (<x>, <y>) visible=<true|false>
 - 本地只做了类型检查：`cargo check --tests --target x86_64-pc-windows-msvc` 0 error（`icons/icon.ico` 手写、`llvm-rc` 用占位脚本顶住，配方见补记之二十九）。跑测试仍需 Windows，CI 是裁判。
 - 走法：`patch/62`（7,572 B）一次带 `Cargo.toml` + 新增 `alone.rs` + `main.rs`；正文 `git diff -U3` 出，干净副本 `git apply --check` 过后比 sha256 全同；推上去按提交 sha `30c03c0e` 读回，7,572 B、`d1e1aaf3…` 与本地逐位相同；apply 成 `574298f9`，CI `145 passed`。
 - 还欠着：77 ms 仍要 Windows 才量得清；横向 87 px 等你拍板，`place` 没动；`PROGRESS.md` 还是 Mac 时代的内容；面板里选色 / 选配饰的界面仍没有。
+
+## 12-22 补记之三十一：第二下双击改成一条命令问
+
+- 开工读数：head `fc2b35db`（自 23:03:21Z 起没再变）；按该 sha 读 `.ci/last-check.txt`：`commit: 315dfa65` / `run: 50920618744` / `145 passed` / `TEST_EXIT=0` / `EXIT=0`；`docs/STATUS.md` `df91aa3f…`、`docs/ACCEPTANCE.md` `a94a441d…`、`alone.rs` `f9a1d122…` 与上一轮本地逐位相同，`patch/62`、`patch/63` 已 404。
+- 这一轮不添新功能，补的是上一轮结尾那句「只差真机双击」。双击两次要两只手、两只眼睛盯着托盘；而自检（`--self-check` 与托盘「试一下手」）早就在真机上跑过好几轮。把这道题交给它，一个人按一下就有答案。
+- 做法：`alone.rs` 多一个 `pub const PROBE = "--alone-probe"` 与 `probe_exit()`——子进程的一生只有一句「要名字」，答案写在退出码里：`3`（`PROBE_ASIDE`）= 名字被别人占着、它退了；`0` = 名字到手，也就是会开出第二个 Tako。`main()` 第一件事就是读这个参数并 `exit`，在 `claim()` 之前、在任何窗口 / 托盘 / 大脑之前。
+- 自检那头：`walk()` 一进门先 `ask_alone()`——用 `current_exe()` 以 `--alone-probe` 起一个自己的子进程，`try_wait` 每 50 ms 问一次，八秒没退就 `kill` 掉（不留一个没人要的 Tako），记作「没问成」。结果并进气泡末尾：`手过得去：…；单实例：第二下双击自己退了`；起不来、退错了也各有一句，不含糊。
+- 两个坑写在这里：
+  - `--alone-probe` 不能被读成 `--self-check`。互相读错就是子进程自己又跑一遍整份自检、再起一个子进程，一直开到桌面满是 Tako。`main.rs` 的 `the_probe_flag_is_never_the_full_check` 把两个方向都钉住（argv[0] 也不算）。
+  - 子进程「名字到手」不能算过。`0` 正是「多一个托盘、多一份大脑」那一档，气泡里写「没过」而不是「自己退了」；`only_the_aside_answer_is_called_a_second_double_click` 把 `3` / `0` / 没答三种各断言一次，防的是以后有人把「退出了」当成「退对了」。
+- 单测 +2（共 147）。跑的顺序没省：本机 `cargo check --tests --target x86_64-pc-windows-msvc` 0 error、50 条警告与改之前同数；真正的判定交给 CI 的 `windows-latest`——`test tests::the_probe_flag_is_never_the_full_check ... ok`、`test selfcheck::tests::only_the_aside_answer_is_called_a_second_double_click ... ok`，`147 passed`。
+- 走法：`patch/64`（8,894 B）一次带 `alone.rs`、`main.rs`、`selfcheck.rs`；正文 `git diff -U3` 出，干净副本 `git apply --check` 过后与编辑结果比 sha256 全同；推上去按提交 sha `0844185d` 读回，8,894 B、`2b438734…` 与本地逐位相同；apply 成 `e8a9f97f`，三份文件按该 sha 读回与本地同（`b09c4fe7…` / `a4efac00…` / `94ed3497…`），`patch/64` 已 404。
+- 未验（口径照旧）：这一条只把「问」这件事变成一条命令，答案本身仍要在 Windows 上按下自检才有；`--alone-probe` 还没在真机上跑过；资源管理器双击那条壳路径没变，`main()` 之后走的是同一条路。
+- 还欠着：77 ms 仍要 Windows 才量得清；横向 87 px 等你拍板，`place` 没动；`PROGRESS.md` 还是 Mac 时代的内容；面板里选色 / 选配饰的界面仍没有。
