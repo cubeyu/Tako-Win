@@ -594,6 +594,9 @@ struct UiaNode {
     name: String,
     value: String,
     role: i32,
+    /// The Win32 window class, read only for `Pane` nodes (see `uia_node`): classic Notepad reports
+    /// its page as a `Pane` whose class is `Edit`, and the role alone cannot tell that from a frame.
+    class: String,
     rect: Option<RECT>,
     element: IUIAutomationElement,
 }
@@ -660,11 +663,19 @@ fn uia_node(el: &IUIAutomationElement) -> Option<UiaNode> {
             .map(|v| variant_text(&v))
             .unwrap_or_default();
         let role = el.CurrentControlType().map(|r| r.0).unwrap_or(0);
+        // One extra cross-process call, and only where the answer is used: a `Pane` may be the page
+        // (class `Edit`) or a frame, and the class is the only thing that separates them.
+        let class = if role == UIA_PaneControlTypeId.0 {
+            el.CurrentClassName().map(bstr_string).unwrap_or_default()
+        } else {
+            String::new()
+        };
         let rect = el.CurrentBoundingRectangle().ok();
         Some(UiaNode {
             name,
             value,
             role,
+            class,
             rect,
             element: el.clone(),
         })
@@ -879,7 +890,7 @@ pub(crate) fn locate(win: &Win, want: &str) -> Result<RECT, Value> {
     }
 }
 
-/// The window's own typing area: the biggest `Edit`/`Document` inside it.
+/// The window's own typing area: the biggest `Edit`/`Document`/`Edit`-classed `Pane` inside it.
 ///
 /// `locate` looks for words; this looks for the thing words go into, which is what a check on an
 /// empty Notepad needs and what a text search cannot answer. UIA only — the coordinate path is not
@@ -896,13 +907,13 @@ pub(crate) fn locate_document(win: &Win) -> Result<RECT, Value> {
 
     let areas = nodes
         .iter()
-        .filter(|node| is_text_area(node.role))
+        .filter(|node| is_text_area(node))
         .filter_map(|node| node.rect);
     widest(areas).ok_or_else(|| {
         // Where it looked, when it found nothing: a window that answers at all but shows no typing
         // area is usually a shell whose real content lives in a child HWND the walk did not enter,
         // and "0 controls" and "88 controls, none of them typed into" need different next steps.
-        let typed = nodes.iter().filter(|node| is_text_area(node.role)).count();
+        let typed = nodes.iter().filter(|node| is_text_area(node)).count();
         json!({ "ok": false, "error": format!("这个窗口里没有能打字的地方（走了 {} 个控件，其中 {} 个是能打字的但没给出位置）", nodes.len(), typed) })
     })
 }
@@ -923,7 +934,7 @@ pub(crate) fn document_text(win: &Win) -> Option<String> {
 
     let area = nodes
         .iter()
-        .filter(|node| is_text_area(node.role))
+        .filter(|node| is_text_area(node))
         .max_by_key(|node| {
             node.rect
                 .map(|rect| (rect.right - rect.left) as i64 * (rect.bottom - rect.top) as i64)
@@ -952,7 +963,7 @@ pub(crate) fn set_document_value(win: &Win, text: &str) -> Option<()> {
     walk_tree(&walker, &root, 0, &mut visited, Instant::now(), &mut nodes);
     let area = nodes
         .iter()
-        .filter(|node| is_text_area(node.role))
+        .filter(|node| is_text_area(node))
         .max_by_key(|node| {
             node.rect
                 .map(|rect| (rect.right - rect.left) as i64 * (rect.bottom - rect.top) as i64)
@@ -967,9 +978,17 @@ pub(crate) fn set_document_value(win: &Win, text: &str) -> Option<()> {
     Some(())
 }
 
-/// Whether a role is something the owner types into.
-fn is_text_area(role: i32) -> bool {
-    role == UIA_EditControlTypeId.0 || role == UIA_DocumentControlTypeId.0
+/// Whether a node is something the owner types into.
+fn is_text_area(node: &UiaNode) -> bool {
+    text_area_role(node.role, &node.class)
+}
+
+/// The role/class judgement `is_text_area` is: `Edit` and `Document` as they are, and a `Pane`
+/// whose class is a Win32 `Edit` — classic Notepad's page, measured on the CI runner's Windows.
+fn text_area_role(role: i32, class: &str) -> bool {
+    role == UIA_EditControlTypeId.0
+        || role == UIA_DocumentControlTypeId.0
+        || (role == UIA_PaneControlTypeId.0 && class.eq_ignore_ascii_case("edit"))
 }
 
 /// The largest of these rects, by area; a rect with no area is not a target.
@@ -1189,5 +1208,21 @@ mod tests {
         );
         assert_eq!(found, Some(rect(0, 80, 900, 700)), "the page, not the Find box or the status line");
         assert_eq!(widest(Vec::new().into_iter()), None, "nothing to type in says so");
+    }
+
+    #[test]
+    fn a_pane_that_is_a_win32_edit_is_a_page_too() {
+        // Measured on the CI runner's Windows (`.ci/eyes.txt`): classic Notepad reports its page as
+        // `ControlType.Pane` with class `Edit`, and nothing else about it says "type here".
+        assert!(text_area_role(UIA_PaneControlTypeId.0, "Edit"), "the classic page");
+        assert!(text_area_role(UIA_PaneControlTypeId.0, "edit"), "class names are not case-sensitive");
+        assert!(!text_area_role(UIA_PaneControlTypeId.0, "msctls_statusbar32"), "the status line is not a page");
+        assert!(!text_area_role(UIA_PaneControlTypeId.0, ""), "a Pane with no class says nothing");
+        assert!(text_area_role(UIA_EditControlTypeId.0, ""), "an Edit needs no class");
+        assert!(text_area_role(UIA_DocumentControlTypeId.0, ""), "a Document needs no class");
+        assert!(
+            !text_area_role(UIA_TextControlTypeId.0, "Edit"),
+            "a label whose class happens to read Edit is not a page"
+        );
     }
 }

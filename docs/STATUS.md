@@ -9,7 +9,9 @@
 > 08:05 这一轮有代码改动（见补记之三十一）：只开一份的「第二下双击」不再等两只手——`alone.rs` 多了 `--alone-probe`，自检用 `current_exe()` 起一个自己的子进程，看它退出码是 `3`（看见名字被占、自己退了）还是 `0`（也拿到了名字，会多一个托盘、多一份大脑），八秒不退按「没问成」算；`main()` 一进门先读这个参数再 `claim()`。`147 passed`（run `50929147950`；文档那次 run `50931110762`）。下面那行 02:55 仍是最后一次真机核对。
 > 08:43 这一轮有代码改动（见补记之三十二）：只开一份那条命令的答案不再含糊——`alone.rs` 给「互斥体没做成」单独一个退出码 `4`（`PROBE_UNSURE`），不再折进 `0` 去赖「第二份也拿到了名字」；自检那头的 `ask_alone()` 把「起不来 / 等不到 / 八秒没退」三件分别带回来，起不来时连系统给的原因一起写进气泡。`149 passed`（apply 提交 `9663dbbb`，run `50937726990`）。下面那行 02:55 仍是最后一次真机核对。
 > 09:40 这一轮没有代码改动（见补记之三十三）：只把四份文档里「指着已经还掉的账」的句子改对——`STATUS` 版本表还写着「0.4.0 的条目还没有」（05:49 就补了）、`ROADMAP` 五、还点名「`CHANGELOG.md` 缺 0.4.0 条目」、`ACCEPTANCE` 六、还写着 `shell.yml` 的发布说明是旧的那句（实际两条 `gh release` 早已走 `--notes-file`）、而 `RELEASE-WINDOWS.md` 自己还写着「点一下、往输入框里填字…都还没有」——那句话每次构建都会变成发布页上的字。CI 本轮开工按 `79019115` 读：`149 passed`（run `50938307651`，`TEST_EXIT=0 / EXIT=0`）。下面那行 02:55 仍是最后一次真机核对。
-> 10:57 这一轮有代码改动，但不在 `shell/`：新增 `.github/workflows/eyes.yml`，只为问一句「CI 那台 Windows 到底有没有桌面」（见补记之三十四）。五跑之后六项全 yes：`Microsoft Windows Server 2025 Datacenter`、`1024x768` 的屏、记事本 `visible True`、截图 `2406 / 3072` 个采样点亮着（图已读回看过，是真桌面不是黑屏）、`WM_CHAR` 发的 `Tako 到 Windows` 读回逐字相同、`WM_LBUTTONDOWN` 之后补的 `Z` 落在第 1 位（光标真动了）。顺带撞出一处真缺口：经典记事本的正文在 UIA 里是 `ControlType.Pane` + class `Edit`，而 `hands.rs::is_text_area` 只认 `Edit` / `Document`——这类窗口今天会被判成「这个窗口里没有能打字的地方」，改动留到下一轮。`check.yml` 本轮开工按 `734360b3` 读：`149 passed`（run `50956040101`，`TEST_EXIT=0 / EXIT=0`）。下面那行 02:55 仍是最后一次真机核对。
+> 10:57 这一轮有代码改动，但不在 `shell/`：新增 `.github/workflows/eyes.yml`，只为问一句「CI 那台 Windows 到底有没有桌面」（见补记之三十四）。五跑之后六项全 yes：`Microsoft Windows Server 2025 Datacenter`、`1024x768` 的屏、记事本 `visible True`、截图 `2406 / 3072` 个采样点亮着（图已读回看过，是真桌面不是黑屏）、`WM_CHAR` 发的 `Tako 到 Windows` 读回逐字相同、`WM_LBUTTONDOWN` 之后补的 `Z` 落在第 1 位（光标真动了）。顺带撞出一处真缺口：经典记事本的正文在 UIA 里是 `ControlType.Pane` + class `Edit`，而 `hands.rs::is_text_area` 只认 `Edit` / `Document`——这类窗口今天会被判成「这个窗口里没有能打字的地方」，改动留到下一轮。`check.yml` 本轮开工按 `734360b3` 读：`149 passed`（run `50956040101`，`TEST_EXIT=0 / EXIT=0`）。
+> 11:53 这一轮有代码改动（见补记之三十五）：`hands.rs::is_text_area` 认下「`Pane` + class `Edit`」——三十四在 CI 跑测机上量到的那类经典记事本正文，不再被判成「这个窗口里没有能打字的地方」。判据抽成 `text_area_role(role, class)`，`class` 只在 `Pane` 那层多读一次；配一条不碰桌面的单测（七个断言）。Linux 上 `cargo check --tests --target x86_64-pc-windows-msvc` 0 error，断言要 Windows 才真跑。另：VIBEBOOK（Windows 桌面）这一轮进了环境列表，真机那一步的入口第一次打开。下面那行 02:55 仍是最后一次真机核对。
+下面那行 02:55 仍是最后一次真机核对。
 > 最后核对：2026-12-22 02:55 CST（逐字浮现的「字一个个出来」这一轮由页面自己报数：`say.html` 每写一个字就调一次 `say_progress { shown, ms }`（`ms` 取 `performance.now() - began`），`say.rs` 的 `Drawn` 只认当前 serial 的报告，记下第 1 / 第 2 / 最后一个字的时刻与通报次数；`--self-check` 真机读到 `气泡页面自己报 49 次：第 1 字 @ 0 ms，第 2 字 @ 69 ms，第 49 字 @ 3697 ms；壳算写 3415 ms`。49 次通报说明字是真的一字一字出来的（一次跳到头只会有 1 次、`second_ms` 为 `None`）；但同一行数也量出新问题：实测约 77 ms 一个字，比两边写着的 55 ms 慢。本机与 CI 都是 `137 passed`（run `50873845542`）。见补记之二十六）。
 > 0.4.x 的验收也搬回来了：托盘「试一下手」（`selfcheck.rs`）不经模型，自己找记事本、圈正文、点一下、填一行，再在气泡里报哪一步过、哪一步没过。
 > 真机两遍（2026-12-21 22:05 CST）：两遍都是 16 个字、都走到「手过得去」——第一遍在现开的空白文件上填进去，第二遍认出上一轮自己留下的那 16 个字、清掉再填。补记之十九那个挡路的 `d` 没再出现；那一晚它的现场是「记事本标题带 `*`、填之前正文读到 1 个字符 13（CR）」的脏标签页，这一轮从 0 字节的干净文件起跑，见补记之二十一。
@@ -504,6 +506,21 @@ Tako self-check: 墨圈 <w>x<h> @ (<x>, <y>) visible=<true|false>
 - 走法：`patch/67`（10,601 B）一次带 `alone.rs` 与 `selfcheck.rs`；正文 `git diff -U3` 出，干净副本 `git apply --check` 过后与编辑结果比 sha256 全同；推上去按提交 sha `8a2fe9a2` 读回，10,601 B、`fe45b501…` 与本地逐位相同；apply 成 `9663dbbb`，两份源码按该 sha 读回 `a8755631…`（8,076 B）/ `b5085f4d…`（40,924 B）与本地同，`patch/67` 已 404。
 - 未验（口径照旧）：`4` 这条路要在真机上才会走到（`CreateMutexW` 正常时不会失败），所以它这一档在真机上多半永远看不到——留着是为了「真失败时不撒谎」，不是为了让谁去看。`--alone-probe` 本身仍没在真机上跑过。
 - 还欠着：77 ms 仍要 Windows 才量得清；横向 87 px 等你拍板，`place` 没动；`PROGRESS.md` 还是 Mac 时代的内容；面板里选色 / 选配饰的界面仍没有。
+
+## 12-22 补记之三十五：认下「Pane + class Edit」，并给这条判据配一条不用桌面的单测
+
+三十四量到：`Server 2025` 上的经典记事本，正文在 UIA 里报 `ControlType.Pane` + class `Edit`；而 `is_text_area` 只认 `Edit` / `Document`，于是 `locate_document` 会说「这个窗口里没有能打字的地方」。不是读不到，是没认出来。
+
+这一轮只改这一处：
+
+- `UiaNode` 多一个 `class: String`，只在 `role == Pane` 时读 `CurrentClassName()`，别的节点不为此多付一次跨进程调用。
+- 判据抽成 `text_area_role(role, class)`：`Edit`、`Document` 照旧；再放过「`Pane` 且 class 等于 `edit`（不分大小写）」。
+- 四个调用点（`locate_document` 两处、`document_text`、`set_document_value`）改传 `node`；`widest()` 取面积最大没动，所以状态栏、Find 框不会被误当正文。
+- 单测 `a_pane_that_is_a_win32_edit_is_a_page_too`：`Pane`+`Edit` 算正文、大小写不敏感、`msctls_statusbar32` 不算、空 class 不算、`Edit`/`Document` 不看 class、`Text` 角色哪怕 class 叫 `Edit` 也不算。
+
+没一起做：`RichEditD2DPT`、`_WgG` 这类还没量过，没量过不猜；`point` 墨圈真机截屏、`--alone-probe` 真机按一下仍未做。
+
+验证：Linux 上 `cargo check --tests --target x86_64-pc-windows-msvc` 0 error（`llvm-rc` 仍是占位脚本）；断言要 `windows-latest` 上的 `cargo test --bin tako-shell` 才真跑。
 
 ## 12-22 补记之三十四：把 CI 的 Windows 跑测机当眼睛试了一遍
 
