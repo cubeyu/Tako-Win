@@ -1,0 +1,134 @@
+diff --git a/shell/src-tauri/src/reach.rs b/shell/src-tauri/src/reach.rs
+index de23a34..6c6407f 100644
+--- a/shell/src-tauri/src/reach.rs
++++ b/shell/src-tauri/src/reach.rs
+@@ -80,13 +80,23 @@ fn now32() -> u32 {
+ /// is the owner's, so the quiet time is `age`; otherwise the last input was
+ /// ours and the quiet time runs from the send.
+ fn own_excluded(age: u32, own_age: u32, grace: u32) -> u32 {
+-    if own_age > age.saturating_add(grace) {
++    if owner_input(age, own_age, grace) {
+         age
+     } else {
+         own_age
+     }
+ }
+ 
++/// Whether the input the system recorded is the owner's rather than one of our own sends.
++///
++/// The two questions are not the same. A wait wants to know how long this desktop has been quiet,
++/// and counting from our own last send is right there. A fill that is already typing wants to know
++/// whether the *owner* came back, and our own keys are not an answer to that: measured from them,
++/// every fill would stop on itself.
++fn owner_input(age: u32, own_age: u32, grace: u32) -> bool {
++    own_age > age.saturating_add(grace)
++}
++
+ /// Maps a screen coordinate onto the 0..=65535 axis `SendInput` uses, against
+ /// the virtual desktop's origin and span.
+ fn absolute_axis(pos: i32, origin: i32, span: i32) -> i32 {
+@@ -105,8 +115,18 @@ fn client_lparam(x: i32, y: i32) -> LPARAM {
+ }
+ 
+ /// Whether the owner's hands are back, measured against `TAKEN_OVER_MS`.
++///
++/// Only the owner's own input counts. The sample underneath also reports quiet that runs from our
++/// last send, which is what a wait wants; taken as "the owner is back" it stops every fill at the
++/// fourth character, reported as `主人接手了` on a desk where nobody was sitting.
+ fn taken_over(gate: &mut Gate) -> bool {
+-    matches!(gate.sample(), Some(idle) if idle < TAKEN_OVER_MS)
++    let idle = gate.sample().unwrap_or(u32::MAX);
++    owner_back(idle, gate.last_was_ours())
++}
++
++/// The whole of `taken_over`, on numbers instead of a live desktop.
++fn owner_back(idle: u32, ours: bool) -> bool {
++    !ours && idle < TAKEN_OVER_MS
+ }
+ 
+ /// Mouse and keyboard activity on this desktop, with our own input excluded.
+@@ -118,11 +138,13 @@ struct Gate {
+     own: Option<u32>,
+     cursor: Option<POINT>,
+     moved: Option<u32>,
++    /// Whether the newest input the system recorded was one of our own sends. Set by `sample`.
++    ours: bool,
+ }
+ 
+ impl Gate {
+     fn new() -> Gate {
+-        Gate { own: None, cursor: None, moved: None }
++        Gate { own: None, cursor: None, moved: None, ours: false }
+     }
+ 
+     /// Records that everything sent up to now was ours.
+@@ -130,6 +152,11 @@ impl Gate {
+         self.own = Some(now32());
+     }
+ 
++    /// Whether the last input seen was ours rather than the owner's.
++    fn last_was_ours(&self) -> bool {
++        self.ours
++    }
++
+     fn sample(&mut self) -> Option<u32> {
+         let now = now32();
+ 
+@@ -157,14 +184,27 @@ impl Gate {
+         let system = if recorded {
+             let age = now.wrapping_sub(info.dwTime);
+             match self.own {
+-                Some(own) => Some(own_excluded(age, now.wrapping_sub(own), OWN_GRACE_MS)),
+-                None => Some(age),
++                Some(own) => {
++                    let own_age = now.wrapping_sub(own);
++                    self.ours = !owner_input(age, own_age, OWN_GRACE_MS);
++                    Some(own_excluded(age, own_age, OWN_GRACE_MS))
++                }
++                None => {
++                    self.ours = false;
++                    Some(age)
++                }
+             }
+         } else {
++            self.ours = false;
+             None
+         };
+         let pointer = self.moved.map(|then| now.wrapping_sub(then));
+ 
++        // A cursor that moved is someone at the desk, whatever the keyboard's last input says.
++        if matches!(pointer, Some(age) if age < TAKEN_OVER_MS) {
++            self.ours = false;
++        }
++
+         match (system, pointer) {
+             (None, None) => None,
+             (a, b) => Some(a.unwrap_or(u32::MAX).min(b.unwrap_or(u32::MAX))),
+@@ -854,6 +894,27 @@ mod tests {
+         assert_eq!(absolute_axis(-1920, -1920, 3840), 0);
+     }
+ 
++    #[test]
++    fn a_fill_does_not_stop_on_its_own_keys() {
++        // 最后一发是我们自己的键：空闲是 0 ms，但主人没回来，不能停
++        assert!(!owner_back(0, true));
++        // 主人真的动了：0 ms 前有别人的输入，停
++        assert!(owner_back(0, false));
++        assert!(owner_back(299, false));
++        // 没有人碰过：一直打到最后一个字
++        assert!(!owner_back(299, true));
++        assert!(!owner_back(300, false));
++    }
++
++    #[test]
++    fn our_own_send_is_not_the_owner() {
++        // 我们刚发完，系统记录到的那一条就是自己：等待照旧从自己的发送算起
++        assert_eq!(own_excluded(200, 200, 120), 200);
++        assert!(!owner_input(200, 200, 120));
++        // 自己发完 5 ms 后有人动了键盘：那一条是主人的
++        assert!(owner_input(5, 200, 120));
++    }
++
+     #[test]
+     fn input_newer_than_our_own_send_is_the_owners() {
+         // 用户在我们发送后 5 ms 动了：真实空闲按 5 ms 算
