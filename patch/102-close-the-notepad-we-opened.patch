@@ -158,6 +158,7 @@ index 2ba343a..30ee4e1 100644
 +
  /// The Notepad this check may type into: the widest one that is empty, or — when none is empty —
  /// the widest one whose text could not be read. A document holding the owner's words is never this.
+ fn target() -> Option<Win> {
 @@ -922,4 +966,36 @@ mod tests {
              "says which code came back, so the log can be read against alone.rs: {unsure}"
          );
