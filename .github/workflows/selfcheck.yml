@@ -188,36 +188,45 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if (-not (Test-Path .ci/selfcheck.txt)) { "no log was written"; exit 0 }
-          # Notes are collected and printed once at the end: a function that printed as it went would
-          # return its own sentences mixed into its exit code, and `Put` has to return just the code.
+          # Through the REST API directly, not through `gh api`. The `gh` version of this step kept
+          # answering 409 `does not match` with a 404 body: its sha lookup came back empty on a file
+          # that exists, and a PUT with no sha to a file that has one is a conflict. Invoke-RestMethod
+          # says what came back, and the sha is read from the parsed body rather than from a jq pipe
+          # whose failure is invisible.
+          $head = @{
+            Authorization          = "Bearer $env:GH_TOKEN"
+            Accept                 = 'application/vnd.github+json'
+            'X-GitHub-Api-Version' = '2022-11-28'
+            'User-Agent'           = 'tako-selfcheck'
+          }
           $notes = New-Object System.Collections.Generic.List[string]
           function Put($path) {
             $name = Split-Path $path -Leaf
+            $uri = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/contents/$path"
             for ($try = 1; $try -le 3; $try++) {
               $sha = ''
-              try { $sha = (& gh api "repos/$env:GITHUB_REPOSITORY/contents/$path?ref=main" --jq .sha 2>$null) } catch { $sha = '' }
+              try { $sha = (Invoke-RestMethod -Method Get -Uri $uri -Headers $head).sha } catch { $sha = '' }
               $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $PWD $path)))
-              # Through stdin, not through `-f`: a 200 KB capture is a 270 KB base64 string, and a
-              # Windows command line stops at 32 KB long before that (`gh` then fails with no useful
-              # words). `--input -` has no such ceiling.
-              $payload = @{ message = "ci: what the hands said on the runner ($name)"; content = $b64; branch = 'main' }
-              if ($sha) { $payload['sha'] = $sha }
-              $json = $payload | ConvertTo-Json -Compress
-              $out = ($json | & gh api --method PUT "repos/$env:GITHUB_REPOSITORY/contents/$path" --input - 2>&1 | Out-String)
-              $code = $LASTEXITCODE
-              $notes.Add("${name} try ${try} exit=$code")
-              if ($code -eq 0) { return 0 }
-              $why = (($out -split "`n") | Where-Object { $_.Trim() } | Select-Object -First 2) -join ' / '
-              $notes.Add("::error title=$name did not land::$why")
-              Start-Sleep -Seconds 4
+              $body = @{ message = "ci: what the hands said on the runner ($name)"; content = $b64; branch = 'main' }
+              if ($sha) { $body['sha'] = $sha }
+              try {
+                Invoke-RestMethod -Method Put -Uri $uri -Headers $head `
+                  -Body ($body | ConvertTo-Json -Compress) -ContentType 'application/json' | Out-Null
+                $notes.Add("${name} try ${try} landed (sha in: $(if ($sha) { 'yes' } else { 'no' }))")
+                return 0
+              } catch {
+                $why = $_.Exception.Message
+                if ($_.ErrorDetails -and $_.ErrorDetails.Message) { $why = $_.ErrorDetails.Message }
+                $notes.Add("::error title=$name did not land::$why")
+                Start-Sleep -Seconds 4
+              }
             }
             return 1
           }
           $bad = 0
           if ((Put '.ci/selfcheck.txt') -ne 0) { $bad++ }
           # Both captures, not just the first: `ring2` is the frame a quarter second later, and the
-          # pair is what tells a mark that stayed from one caught mid-paint. The first version of
-          # this step uploaded only one of them, and a picture nobody can reach is not evidence.
+          # pair is what tells a mark that stayed from one caught mid-paint.
           foreach ($shot in @('.ci/selfcheck-ring.png', '.ci/selfcheck-ring2.png', '.ci/selfcheck.png')) {
             if (Test-Path $shot) { if ((Put $shot) -ne 0) { $bad++ } }
           }
