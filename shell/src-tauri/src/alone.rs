@@ -19,15 +19,30 @@ pub const PROBE: &str = "--alone-probe";
 /// double-click does.
 pub const PROBE_ASIDE: i32 = 3;
 
-/// The probe child's whole life: ask for the name, answer in the exit code, leave.
+/// What the probe child leaves with when the name could not even be asked for.
 ///
-/// [`PROBE_ASIDE`] means another shell holds it. Anything else is the guard not doing its job —
-/// the name was free (`0`), so a second Tako would have opened — and the check has to show that as
-/// the failure it is instead of as a pass.
+/// Neither answer: the guard never ran, so the child learned nothing about a second shell. Folded
+/// into `0` it would have the check blame a second tray that was never opened.
+pub const PROBE_UNSURE: i32 = 4;
+
+/// The probe child's whole life: ask for the name, answer in the exit code, leave.
 pub fn probe_exit() -> i32 {
-    match claim() {
+    probe_code(claim())
+}
+
+/// The exit code for what asking the name came to.
+///
+/// [`PROBE_ASIDE`] means another shell holds it. `0` means the name was free, so a second Tako
+/// would have opened — the failure this question exists for, and the check has to show it as one.
+/// [`PROBE_UNSURE`] is the guard not having run at all, which is a third thing and says so.
+///
+/// Split out from [`probe_exit`] so each answer can be pinned by a test that does not need a second
+/// shell to find.
+pub fn probe_code(alone: Alone) -> i32 {
+    match alone {
         Alone::Already => PROBE_ASIDE,
-        _ => 0,
+        Alone::Mine(_) => 0,
+        Alone::Unsure => PROBE_UNSURE,
     }
 }
 
@@ -182,5 +197,21 @@ mod tests {
         let second = take(name);
         assert!(taken(name), "and it is taken again while the second shell runs");
         drop(second);
+    }
+
+    #[test]
+    fn a_name_that_could_not_be_asked_is_neither_answer() {
+        // `CreateMutexW` failing leaves the shell running unguarded. That is
+        // not "the name was free": a report that said so would send the owner
+        // looking for a second tray nobody ever opened.
+        assert_eq!(super::probe_code(Alone::Already), super::PROBE_ASIDE);
+        assert_eq!(super::probe_code(Alone::Unsure), super::PROBE_UNSURE);
+        assert_ne!(super::probe_code(Alone::Unsure), 0);
+        let name = r"Local\top.techisle.tako.shell.test.probe";
+        assert_eq!(
+            super::probe_code(claim_named(name)),
+            0,
+            "a name this shell got is still the answer that means failure"
+        );
     }
 }
