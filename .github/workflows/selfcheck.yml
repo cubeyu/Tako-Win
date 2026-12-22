@@ -177,41 +177,32 @@ jobs:
             Select-Object -First 25 |
             ForEach-Object { Write-Output "::notice::$_" }
 
-      - name: Put the answer back in the repo
+      # A branch of its own, force-pushed every run. `main` is where `check.yml` commits the same
+      # answer to the same kind of file, and two jobs committing to one branch on one push is a race
+      # this one kept losing; a log branch has no second writer and cannot conflict. The file is read
+      # back at `ci/selfcheck-log`, and the run page still carries the annotations above.
+      - name: Put the answer on its own branch
         if: always()
         shell: powershell
         run: |
           if (-not (Test-Path .ci/selfcheck.txt)) { "no log was written"; exit 0 }
+          $branch = 'ci/selfcheck-log'
           git config user.name "tako-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          (& git checkout -B $branch 2>&1 | Out-String).Trim()
           git add .ci/selfcheck.txt
           foreach ($shot in @('.ci/selfcheck.png', '.ci/selfcheck-ring.png', '.ci/selfcheck-ring2.png')) {
             if (Test-Path $shot) { git add $shot }
           }
           git diff --cached --quiet
           if ($LASTEXITCODE -eq 0) { "nothing changed"; exit 0 }
-          $c = (& git commit -m "ci: what the hands said on the runner" 2>&1 | Out-String)
-          "commit exit=$LASTEXITCODE`n$($c.Trim())"
-          # `check.yml` answers the same push and commits to the same branch, so a refusal here is
-          # a race, not a permission problem: fetch, rebase, try again, and if it still refuses,
-          # put the refusal itself where the run page can show it.
-          $p = ''
-          for ($try = 1; $try -le 4; $try++) {
-            $p = (& git fetch origin main 2>&1 | Out-String)
-            "fetch ${try} exit=$LASTEXITCODE"
-            $p = (& git rebase origin/main 2>&1 | Out-String)
-            $rb = $LASTEXITCODE
-            "rebase ${try} exit=$rb"
-            if ($rb -ne 0) {
-              "rebase said: $($p.Trim())"
-              & git rebase --abort 2>&1 | Out-Null
-            }
-            $p = (& git push origin HEAD:main 2>&1 | Out-String)
-            $pc = $LASTEXITCODE
-            "push ${try} exit=$pc`n$($p.Trim())"
-            if ($pc -eq 0) { "pushed"; exit 0 }
-            Start-Sleep -Seconds 4
+          (& git commit -m "ci: what the hands said on the runner" 2>&1 | Out-String).Trim()
+          for ($try = 1; $try -le 3; $try++) {
+            $out = (& git push --force origin "HEAD:refs/heads/$branch" 2>&1 | Out-String)
+            $code = $LASTEXITCODE
+            "push ${try} exit=$code`n$($out.Trim())"
+            if ($code -eq 0) { "pushed to $branch"; exit 0 }
+            Start-Sleep -Seconds 5
           }
-          $why = (($p -split "`n") | Where-Object { $_.Trim() } | Select-Object -Last 3) -join ' / '
-          Write-Output "::error title=the answer did not land::$why"
+          Write-Output "::error title=the answer did not land::push refused three times"
           exit 1
