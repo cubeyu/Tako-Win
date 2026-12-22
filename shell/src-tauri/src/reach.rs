@@ -423,13 +423,15 @@ fn may_replace(clear: bool, before: &str) -> bool {
 /// area does answer a value pattern, and that writes with the window behind everything else — the
 /// one route that asks nothing of the owner's attention. Verified the way every other route is:
 /// read the document back and say what is there, not what was sent.
-fn set_value(win: &Win, text: &str, clear: bool) -> Option<Value> {
+fn set_value(win: &Win, text: &str, clear: bool, trail: &mut String) -> Option<Value> {
     let before = document_text(win)?;
+    stage(trail, "valueIn", Some(&before));
     if !may_replace(clear, &before) {
         return None;
     }
     crate::hands::set_document_value(win, text)?;
     let after = document_text(win)?;
+    stage(trail, "value", Some(&after));
     let landed = took(&before, &after, text, clear);
     Some(json!({
         "ok": true,
@@ -445,6 +447,25 @@ fn set_value(win: &Win, text: &str, clear: bool) -> Option<Value> {
 }
 
 fn fill(win: &Win, rect: RECT, text: &str, clear: bool, gate: &mut Gate) -> Value {
+    let mut trail = String::new();
+    let answer = fill_in(win, rect, text, clear, gate, &mut trail);
+    tagged(answer, &trail)
+}
+
+/// The fill itself, reading the document back on both sides of every route it tries.
+///
+/// One before-and-after pair cannot say which route wrote a character that should not be there: by
+/// the time the answer comes back, everything that happened is behind the same two reads. So each
+/// route hands its own reading to the trail, in the order it ran, and [`fill`] puts that line on
+/// the answer whichever way it ends — a fill that died in a route names the reading it died after.
+fn fill_in(
+    win: &Win,
+    rect: RECT,
+    text: &str,
+    clear: bool,
+    gate: &mut Gate,
+    trail: &mut String,
+) -> Value {
     // Clicking the element first is what gives the field focus for both paths.
     let x = (rect.left + rect.right) / 2;
     let y = (rect.top + rect.bottom) / 2;
@@ -454,11 +475,13 @@ fn fill(win: &Win, rect: RECT, text: &str, clear: bool, gate: &mut Gate) -> Valu
         // What the document holds before the characters go in. A window whose text cannot be read
         // leaves nothing to compare against, and that answer stays the proposal it always was.
         let before = document_text(win);
+        stage(trail, "before", before.as_deref());
         if let Some(done) = post_text(win, text) {
             let after = match &before {
                 Some(_) => document_text(win),
                 None => None,
             };
+            stage(trail, "post", after.as_deref());
             match (&before, &after) {
                 (Some(before), Some(after)) => match grew_by(before, after) {
                     // The document moved: this is a fill that happened, not one that was delivered.
@@ -475,7 +498,7 @@ fn fill(win: &Win, rect: RECT, text: &str, clear: bool, gate: &mut Gate) -> Valu
     // Posted characters are what Win11's Notepad throws away; its text area still answers a value
     // pattern, and that writes with the window behind the owner's own work. Only over an empty
     // document, and only when the read-back agrees: a write nobody can see is not a fill.
-    if let Some(done) = set_value(win, text, clear) {
+    if let Some(done) = set_value(win, text, clear, trail) {
         if done.get("verified").and_then(|v| v.as_bool()) == Some(true) {
             return done;
         }
@@ -489,6 +512,7 @@ fn fill(win: &Win, rect: RECT, text: &str, clear: bool, gate: &mut Gate) -> Valu
     // What the document holds before the keys go in. The real keys are the route that finishes
     // the job, and "the keys were sent" is not the same answer as "the line is in the document".
     let typed_before = document_text(win);
+    stage(trail, "keysIn", typed_before.as_deref());
     let typed = marked(real_text(win, text, clear, gate), dropped);
     if typed.get("ok").and_then(|v| v.as_bool()) != Some(true) {
         return typed;
@@ -500,11 +524,49 @@ fn fill(win: &Win, rect: RECT, text: &str, clear: bool, gate: &mut Gate) -> Valu
         return typed;
     }
     match &typed_before {
-        Some(before) => landed(typed, wait_took(win, before, text, clear)),
+        Some(before) => {
+            let (took, after) = wait_took(win, before, text, clear);
+            stage(trail, "keys", after.as_deref());
+            landed(typed, took)
+        }
         // A window whose text cannot be read stays the proposal it was: the keys went out, and
         // there is nothing to compare against.
         None => typed,
     }
+}
+
+/// One reading of the document, appended to the fill's trail: the route or moment it belongs to and
+/// how many characters the document held then.
+///
+/// Counts, never the owner's words: the trail exists to say which route the characters came from,
+/// and a document's content is not this shell's to keep. A reading that could not be taken at all is
+/// a `?`, which is an answer too — the routes after it are working blind.
+fn stage(trail: &mut String, name: &str, seen: Option<&str>) {
+    if !trail.is_empty() {
+        trail.push_str(" → ");
+    }
+    match seen {
+        Some(text) => {
+            trail.push_str(name);
+            trail.push('=');
+            trail.push_str(&text.chars().count().to_string());
+        }
+        None => {
+            trail.push_str(name);
+            trail.push_str("=?");
+        }
+    }
+}
+
+/// The fill's answer with the trail on it.
+///
+/// Every return path gets it, including the ones that gave up early: a fill that stopped in the
+/// real-keys route is the one whose trail says what the document held when they started.
+fn tagged(mut value: Value, trail: &str) -> Value {
+    if let Some(map) = value.as_object_mut() {
+        map.insert("readBack".to_string(), json!(trail));
+    }
+    value
 }
 
 /// How many characters the document gained, or `None` when it did not grow.
@@ -535,16 +597,21 @@ fn verified(mut done: Value, grew: usize) -> Value {
 /// `SendInput` only queues the keystrokes: the window reads them after the call returns, so the
 /// first read can beat the text into the document. A few short waits let the window catch up, and
 /// they cost nothing when the first read already agrees.
-fn wait_took(win: &Win, before: &str, text: &str, clear: bool) -> bool {
+fn wait_took(win: &Win, before: &str, text: &str, clear: bool) -> (bool, Option<String>) {
+    let mut last = None;
     for attempt in 0..4 {
         if attempt > 0 {
             std::thread::sleep(Duration::from_millis(60));
         }
-        if document_text(win).is_some_and(|after| took(before, &after, text, clear)) {
-            return true;
+        last = document_text(win);
+        let took = last
+            .as_deref()
+            .is_some_and(|after| took(before, after, text, clear));
+        if took {
+            return (true, last);
         }
     }
-    false
+    (false, last)
 }
 
 /// Whether the typed characters are in the document.
@@ -798,5 +865,45 @@ mod tests {
         assert!(!may_replace(false, "主人的一行"));
         // 说了 clear 的调用方本来就要换掉旧内容
         assert!(may_replace(true, "主人的一行"));
+    }
+
+    #[test]
+    fn the_trail_reads_as_the_order_the_routes_ran_in() {
+        // 一条路一个读数，按跑的顺序接起来：多了的字落在这条链的哪一段，一眼看得出来
+        let mut trail = String::new();
+        stage(&mut trail, "before", Some(""));
+        stage(&mut trail, "post", Some("Tako 到 Windows 了"));
+        stage(&mut trail, "valueIn", Some("wa'j'a"));
+        assert_eq!(trail, "before=0 → post=16 → valueIn=6");
+    }
+
+    #[test]
+    fn a_reading_that_could_not_be_taken_is_a_question_mark() {
+        // 读不到不是 0：把读不到的窗口记成空白，正是「以为清空了其实没有」的那类错
+        let mut trail = String::new();
+        stage(&mut trail, "before", None);
+        stage(&mut trail, "post", Some("两句\r\n"));
+        assert_eq!(trail, "before=? → post=4");
+    }
+
+    #[test]
+    fn the_trail_counts_characters_not_bytes() {
+        let mut trail = String::new();
+        stage(&mut trail, "keys", Some("Tako 到 Windows 了"));
+        assert_eq!(trail, "keys=16");
+    }
+
+    #[test]
+    fn every_answer_carries_the_trail_even_when_it_is_empty() {
+        // 一条路都没走到（比如点都没点上）也要带上这个键：答案的形状不该随成败变
+        let answer = tagged(json!({ "ok": false, "error": "不动" }), "");
+        assert_eq!(answer.get("readBack").and_then(|v| v.as_str()), Some(""));
+        let answer = tagged(json!({ "ok": true }), "before=0 → keys=16");
+        assert_eq!(
+            answer.get("readBack").and_then(|v| v.as_str()),
+            Some("before=0 → keys=16")
+        );
+        // 原来的键不动
+        assert_eq!(answer.get("ok").and_then(|v| v.as_bool()), Some(true));
     }
 }

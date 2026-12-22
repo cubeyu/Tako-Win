@@ -185,6 +185,14 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
         &json!({ "command": "fill", "window": id, "at": at, "value": LINE, "clear": leftover }),
         steps,
     );
+    // Which route wrote the characters, and what the document held before and after each one.
+    // `fill`'s trail is the only place the answer exists: the two reads below are taken after every
+    // route has already run, so they can say what is in the document and never who put it there.
+    eprintln!(
+        "Tako self-check: fill 路数={} 读回链={}",
+        fill.get("method").and_then(|v| v.as_str()).unwrap_or("无"),
+        fill.get("readBack").and_then(|v| v.as_str()).unwrap_or("无")
+    );
     // Whether the sentence is in the document now. `fill` reads the document back itself and puts
     // that answer in `verified`; believing a bare `ok` is what let a dropped fill stay green for
     // months, and reading it a second time here is what lets the two answers disagree.
