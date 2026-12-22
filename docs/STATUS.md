@@ -25,7 +25,9 @@
 > 03:50 这一轮有代码改动（见补记之五十）：自检的读数落盘——托盘按一次没有控制台（`windows_subsystem = "windows"`，stderr 无处可去），以前那些读数只活在一句话的气泡里、八秒后就没了；现在每一行同时进 stderr 与 `%LOCALAPPDATA%\Tako\selfcheck.log`，每次跑先写一行 `=== 2026-12-22 19:49:24 ===`（`GetLocalTime`），气泡末尾多一句「读数写在 …」。单测 165 → 168。
 > 04:52 这一轮有代码改动（见补记之五十一）：`fill` 的「无」说清是哪一种无——`ime_state` 现在把布局号与窗口给回的东西一起带出来（`ImeRead { ime, detail }`），读回链末尾从 `输入法=无` 变成 `输入法=无(布局=0x0409，不是远东布局)`，答案多 `imeDetail` 键；三种「无」（英语布局 / 中文布局窗口不给输入上下文 / 上下文在手却读不出状态）各有各的句子，日志里不会读成同一句话。行为一字未改：`keys_are_the_imes_input` 仍只认 `转换中`。单测 168 → 169。
 > 05:52 这一轮有代码改动（见补记之五十二）：输入法在转换中、`fill` 停手时，气泡原来报「手卡在第 3 步：字没进去（…）」——九十个字的长句塞进 320×92 的窗口，那句「先把输入法切到英文」排在最后。现在 `stoppedBy: "ime"` 在 `verdict` 里有自己的一句话：「手停在输入法上：圈画了、点中了，这个窗口的输入法在转换中，真键没敢按——把输入法切到英文，再按一次「试一下手」」（55 字）；长理由仍留在日志里，第一次 `fill` 那行也补上 `说明=`。单测 169 → 170。
-> 最后核对：2026-12-23 05:52 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半——这一轮只改它停手时气泡怎么说）：开工按 `b5f5f2e` 读 `169 passed`（run `51166945888`）；改后 check run `51176864557`（apply 提交 `02f5d84`）`170 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`，新单测 `selfcheck::tests::a_fill_stopped_at_the_input_method_says_which_switch_to_flip ... ok`。`VERSION` 没动，`ACCEPTANCE.md` 三档一字未改。
+> 06:57 这一轮有代码改动（见补记之五十三）：墨圈的「不挡手」以前只是 `set_ignore_cursor_events` 设的那个样式，桌面从没被问过。自检现在在圈还挂着的那 120 ms 里问一句「圈心那个点落在谁家的窗口上」——`WindowFromPoint` 会跳过带 `WS_EX_TRANSPARENT` 的窗，所以答出自己就是圈把点吃了。跑测机读数：`墨圈不挡手 过了：圈心那个点是别人家的窗（圈心 (540, 425) 落在 pid=Some(10148)，自己是 4220）`。单测 170 → 171。
+> 最后核对：2026-12-23 06:57 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半——这一轮只问「墨圈挡不挡手」）：开工按 `534f575` 读 `170 passed`（run `51177843202`）；改后 check run `51191893508`（apply 提交 `2aa7529`）`171 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`，新单测 `selfcheck::tests::a_ring_that_keeps_the_point_to_itself_is_not_click_through ... ok`；`selfcheck-ask.txt` 换一行派发跑测机自检 run `51192657002`（读数写回 `f02a573`，`.ci/selfcheck.txt` 20,666 B）：圈 `764x449 @ (158, 201) visible=true`、`墨圈不挡手 过了：…圈心 (540, 425) 落在 pid=Some(10148)，自己是 4220`、两遍 `fill` 的读回链末尾仍是 `输入法=无(布局=0x0409，不是远东布局)`、`ring-shot: yes done-line: yes failure: none`。`VERSION` 没动；`ACCEPTANCE.md` 只在 `point` 那行补了这句读数，三档一字未改。
+> 上一轮核对（2026-12-23 05:52 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半——这一轮只改它停手时气泡怎么说）：开工按 `b5f5f2e` 读 `169 passed`（run `51166945888`）；改后 check run `51176864557`（apply 提交 `02f5d84`）`170 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`，新单测 `selfcheck::tests::a_fill_stopped_at_the_input_method_says_which_switch_to_flip ... ok`。`VERSION` 没动，`ACCEPTANCE.md` 三档一字未改。
 > 上一轮核对（2026-12-23 04:52 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半——这一轮只是让它那句「无」说清是哪一种无）：开工按 `436f4e2` 读 `168 passed`（run `51154943284`）；改后 check run `51164786557`（apply 提交 `16039617`）`169 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`，新单测 `reach::tests::a_flat_no_says_which_desk_it_was ... ok`；`selfcheck-ask.txt` 换一行派发跑测机自检 run `51165299542`（读数写回 `a0b1b26`）：两条 `fill` 的读回链末尾都是 `输入法=无(布局=0x0409，不是远东布局)`，`ring-shot: yes done-line: yes failure: none`。`VERSION` 没动，`ACCEPTANCE.md` 三档一字未改。
 > 上一轮核对（2026-12-23 03:50 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半——这一轮只是让那行读数留得下来）：开工按 `28385dc` 读 `165 passed`（run `51141906584`）；改后 check run `51152595778`（apply 提交 `6f6befb`）`168 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`，三条新单测在断言表里；`selfcheck-ask.txt` 换一行派发跑测机自检 run `51153198670`（读数写回 `b04c57b`）：日志第一行是 `=== 2026-12-22 19:49:24 ===`、气泡 102 字、末尾是「读数写在 %LOCALAPPDATA%\Tako\selfcheck.log」、`ring-shot: yes done-line: yes failure: none`；那次提交的 check run `51153150865` 同样 `168 passed`。`VERSION` 没动，`ACCEPTANCE.md` 三档一字未改。
 > 上一轮核对（2026-12-23 02:57 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半——这一轮只是让自检跑完把自己开的记事本收走）：开工按 `fd95ffcb` 读 `163 passed`（run `51127316885`）；改后 check run `51140261691`（apply 提交 `f90413e`）`165 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`，两条新单测在断言表里（`a_notepad_this_check_did_not_open_is_left_alone ... ok`、`the_notepad_this_check_started_is_stopped_and_waited_for ... ok`）；`selfcheck.yml` 直写提交 `f37b2c61`，跑测机自检 run `51141013729`（读数写回 `b482c45`）：`done line at 12.4 s — shooting`、`记事本 自己开的那个已关（exit code: 1）`、`墨圈已收 900 ms（从请求算 905 ms）`、`ring-shot: yes done-line: yes failure: none`，新的 `.ci/selfcheck.png` 里仍是那两遍 32 个字。`VERSION` 没动，`ACCEPTANCE.md` 三档一字未改。
@@ -900,3 +902,15 @@ ring-shot: yes  done-line: yes  failure: none
 - 没动：`VERSION`、`ACCEPTANCE.md` 三档、`ROADMAP.md`、`reach.rs`。
 
 下一步：仍是主人那台按一次「试一下手」——现在无论走到哪一档，气泡都是一句能读完的话；日志里那句 `输入法=…` 才定 12:38 那 6 个字符的来路。
+
+## 12-23 补记之五十三：墨圈挡不挡手，问桌面（06:57）
+
+- 墨圈的「不挡手」到这一轮为止只是 `ink.rs` 里那一行 `set_ignore_cursor_events(true)`，桌面从没被问过：一个样式设上了，跟一个点真的穿过去了，是两件事。
+- 自检现在在圈还挂着的那 120 ms 里问一句：圈心那个点落在谁家的窗口上。用的是 `WindowFromPoint` + `GetWindowThreadProcessId`（两份声明手写在 `selfcheck.rs` 里，与 `reach.rs` 同一个理由：这个壳不建的 feature 就不引进 crate），判据 `through_word(pid, ours)` 三档：落在自己 = 圈把点吃了、落在别人 = 穿过去了、那里没有窗口 = 没问成（不算过）。
+- `WS_EX_TRANSPARENT`（`set_ignore_cursor_events` 设的正是它）会让 `WindowFromPoint` 跳过这个窗——所以一个正确的圈在这句问话里是**看不见**的。这是这条检查成立的全部理由，不是巧合。
+- 跑测机读数（run `51192657002`，写回 `f02a573`）：`墨圈不挡手 过了：圈心那个点是别人家的窗（圈心 (540, 425) 落在 pid=Some(10148)，自己是 4220）`。圈心的点在记事本的进程里，不在壳自己身上。
+- 这行只进日志不进气泡：圈若真挡住了目标，下面那一下 `click` 本来就会失败，而那一档已经有句子了；再多一句只是把同样的坏消息说两遍。
+- 单测 170 → 171（`a_ring_that_keeps_the_point_to_itself_is_not_click_through`：三档逐字对上，且「没问成」不等于过）。
+- 没动：`VERSION`、`ROADMAP.md`、`reach.rs`、`ink.rs`、`selfcheck.yml`、`tauri.conf.json`（墨圈那四个窗口属性早就在）。
+
+下一步：`0.4.x` 的两条在跑测机上都已带读数（圈画得出、不挡手；点得中、16 个字填得进），唯一欠的仍是主人那台一次 `fill` 的 `输入法=…` 读数——它决定 12:38 那 6 个字符的来路，也决定第 8 条要不要按「填之前切英文档、填完还原」推进。

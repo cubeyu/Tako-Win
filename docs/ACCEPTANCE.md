@@ -46,7 +46,7 @@ Mac 那边的应答方是 `Sources/native/Operate.swift` + `Hands.swift`；Windo
 | `windows` | 列出开着的窗口 | **能用**：EnumWindows + DWM，跳过 cloaked、工具窗、自己的窗 |
 | `resolve` | 把一句话里的窗口认成具体那个 | **能用**：按 app / 标题匹配 |
 | `look` | 读窗口里的控件名和值 | **能用**：UI Automation RawViewWalker，深度 40 / 节点 6000 / 2.5 秒三道上限 |
-| `point` | 找到那句话并画墨圈 | **能用**：找得到、滚得到、算得出相对窗口的坐标，也回报窗口在不在前台；**墨圈已实现**（`ink.rs` + `assets/ink.html`：独立透明窗，无边框 / 置顶 / 不进任务栏 / click-through，`set_ignore_cursor_events(true)`，900 ms 后自己隐藏；画不出来返回「找到了位置，但画不出来」，不谎报 `marked`）；**12-22 22:40 在跑测机的真桌面上画出来过一次**：`墨圈 764x449 @ (28, 71) visible=true`、上屏 111 ms、挂 900 ms 后 `visible=false`，两张截图 `.ci/selfcheck-ring.png` / `selfcheck-ring2.png` 在仓库里（run `51084903553`），圈是章鱼那支墨色 `#0E0E0F`、2.5 px、贴着记事本正文那块的边（对着截图逐像素量：上 72–73、下 517–518、左 29–30，都落在报出的 764×449 里面 1–3 px，2.5 px 的笔宽一半压在边上） |
+| `point` | 找到那句话并画墨圈 | **能用**：找得到、滚得到、算得出相对窗口的坐标，也回报窗口在不在前台；**墨圈已实现**（`ink.rs` + `assets/ink.html`：独立透明窗，无边框 / 置顶 / 不进任务栏 / click-through，`set_ignore_cursor_events(true)`，900 ms 后自己隐藏；画不出来返回「找到了位置，但画不出来」，不谎报 `marked`）；**12-22 22:40 在跑测机的真桌面上画出来过一次**：`墨圈 764x449 @ (28, 71) visible=true`、上屏 111 ms、挂 900 ms 后 `visible=false`，两张截图 `.ci/selfcheck-ring.png` / `selfcheck-ring2.png` 在仓库里（run `51084903553`），圈是章鱼那支墨色 `#0E0E0F`、2.5 px、贴着记事本正文那块的边（对着截图逐像素量：上 72–73、下 517–518、左 29–30，都落在报出的 764×449 里面 1–3 px，2.5 px 的笔宽一半压在边上）；**12-22 23:01 又问了桌面一句**：圈还挂着的那 120 ms 里，圈心那个点落在记事本的进程里（`pid 10148`）而不是壳自己（`4220`），click-through 不再是只写在代码里的样式（run `51192657002`，日志行 `墨圈不挡手 过了：…`） |
 | `bringForward` | 把窗口提到最上层 | **能用**：`SetWindowPos` + `SWP_NOACTIVATE`，不调 `SetForegroundWindow`，不动指针 |
 | `isBack` | 主人在不在这个窗口前 | **能用**：前台窗口 + `GetLastInputInfo`，1 秒内有键鼠就算「手不空」 |
 | `titles` | 一次读回所有窗口标题（给聊天窗口用的那串标题） | **没有**：占位，返回 `ok:false` 和空列表。它要的是窗口里的文字，Windows 这边还没有截取和识别，理由写在 `shell/NOTES.md` |
