@@ -197,9 +197,13 @@ jobs:
               $sha = ''
               try { $sha = (& gh api "repos/$env:GITHUB_REPOSITORY/contents/$path?ref=main" --jq .sha 2>$null) } catch { $sha = '' }
               $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $PWD $path)))
-              $body = @('api', "repos/$env:GITHUB_REPOSITORY/contents/$path", '-X', 'PUT', '-f', "message=ci: what the hands said on the runner ($name)", '-f', "content=$b64", '-f', 'branch=main')
-              if ($sha) { $body += @('-f', "sha=$sha") }
-              $out = (& gh @body 2>&1 | Out-String)
+              # Through stdin, not through `-f`: a 200 KB capture is a 270 KB base64 string, and a
+              # Windows command line stops at 32 KB long before that (`gh` then fails with no useful
+              # words). `--input -` has no such ceiling.
+              $payload = @{ message = "ci: what the hands said on the runner ($name)"; content = $b64; branch = 'main' }
+              if ($sha) { $payload['sha'] = $sha }
+              $json = $payload | ConvertTo-Json -Compress
+              $out = ($json | & gh api --method PUT "repos/$env:GITHUB_REPOSITORY/contents/$path" --input - 2>&1 | Out-String)
               $code = $LASTEXITCODE
               $notes.Add("${name} try ${try} exit=$code")
               if ($code -eq 0) { return 0 }
