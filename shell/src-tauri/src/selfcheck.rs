@@ -16,6 +16,8 @@
 //! on `reach.rs`'s own terms: background `PostMessage` first, the real input path only when that is
 //! refused and the owner has left the mouse and keyboard alone.
 
+use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
@@ -25,6 +27,25 @@ use tauri::AppHandle;
 
 use crate::hands::{document_text, enumerate, locate_document, Steps, Win};
 use crate::ink;
+
+/// Where a run's transcript goes, so it outlives the bubble that says the verdict.
+///
+/// A press from the tray has no console: `windows_subsystem = "windows"` leaves the process with
+/// nowhere for stderr to land, and the bubble is one sentence that leaves after a few seconds. The
+/// reading the next question needs — the window it settled on, the fill's read-back chain, what the
+/// input method was doing — has to survive both, and `%LOCALAPPDATA%` is already this program's own
+/// data. The address is short enough to paste into Explorer's bar.
+const LOG_HINT: &str = r"%LOCALAPPDATA%\Tako\selfcheck.log";
+
+/// Say it in both places: stderr for the CI job that reads the run live, the log for a press made
+/// from the tray.
+macro_rules! note {
+    ($($arg:tt)*) => {{
+        let line = format!($($arg)*);
+        eprintln!("{line}");
+        log_line(&line);
+    }};
+}
 
 /// The line the check types: short, harmless, and unmistakable in the window afterwards.
 pub(crate) const LINE: &str = "Tako 到 Windows 了";
@@ -99,8 +120,10 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
     // The one question here that is not about the hands. A second double-click should step aside,
     // and asking that took two hands and two eyes on the tray until now: the check starts a child
     // of this same program and reads what it leaves with.
+    log_line("");
+    note!("=== {} ===", now_text());
     let alone = ask_alone();
-    eprintln!("Tako self-check: 单实例{}", alone_line(&alone));
+    note!("Tako self-check: 单实例{}", alone_line(&alone));
     let Picked { win, started } = match notepad() {
         Ok(it) => it,
         Err(line) => return say(app, &line),
@@ -108,7 +131,7 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
     // Which window it settled on, before asking it anything: "no typing area" reads very
     // differently for the Notepad the owner had open and for a 1x1 helper window of the same
     // process, and the log has to say which one it was looking at.
-    eprintln!(
+    note!(
         "Tako self-check: 记事本 hwnd={} app={} title={:?} {}x{}",
         win.hwnd.0 as isize,
         win.app,
@@ -140,7 +163,7 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
     if let Some(shot) = ink::last_shown() {
         // The age is the point of this line: a shot from six seconds ago is the previous mark's, and
         // printing its size as if it were this one's would make a ring nobody saw look reported.
-        eprintln!(
+        note!(
             "Tako self-check: 墨圈 {}x{} @ ({}, {}) visible={} 上屏 {} ms 前",
             shot.w,
             shot.h,
@@ -179,7 +202,7 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
         if !ours(words) {
             return say(app, &not_ours(words.chars().count()));
         }
-        eprintln!("Tako self-check: 记事本里是上一轮自己留下的那行，清掉再来一遍");
+        note!("Tako self-check: 记事本里是上一轮自己留下的那行，清掉再来一遍");
     }
     // Not a gate any more: `fill` tries the window's own value pattern first, and that writes
     // with the window behind everything else. Waiting in front of it turned the one route that
@@ -194,7 +217,7 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
     // Which route wrote the characters, and what the document held before and after each one.
     // `fill`'s trail is the only place the answer exists: the two reads below are taken after every
     // route has already run, so they can say what is in the document and never who put it there.
-    eprintln!(
+    note!(
         "Tako self-check: fill 路数={} 读回链={}",
         fill.get("method").and_then(|v| v.as_str()).unwrap_or("无"),
         fill.get("readBack").and_then(|v| v.as_str()).unwrap_or("无")
@@ -220,7 +243,7 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
         &json!({ "command": "fill", "window": win.id().to_string(), "at": at, "value": LINE, "clear": false }),
         steps,
     );
-    eprintln!(
+    note!(
         "Tako self-check: 再填一次 ok={} 路数={} 读回链={} 说明={}",
         again.get("ok").and_then(|v| v.as_bool()).unwrap_or(false),
         again.get("method").and_then(|v| v.as_str()).unwrap_or("无"),
@@ -233,7 +256,7 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
     // the CI job takes its picture when it reads `再填一次` above, and a window killed in the same
     // millisecond as that line would leave the picture showing an empty desktop.
     std::thread::sleep(Duration::from_millis(NOTEPAD_SHOT_MS));
-    eprintln!("Tako self-check: 记事本 {}", close_ours(started));
+    note!("Tako self-check: 记事本 {}", close_ours(started));
     // The ring promises to leave by itself. Its 900 ms ran out while the click and the fill were
     // happening, so by now the window has its own answer to "did it go away" — and a ring still
     // standing over the control it named is the one failure worse than no ring at all.
@@ -241,11 +264,11 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
         // The number that matters is how long the ring was on screen. The wait before its paint
         // landed is not part of the mark, and quoting it would credit a ring nobody ever saw.
         match gone.held_ms {
-            Some(held) => eprintln!(
+            Some(held) => note!(
                 "Tako self-check: 墨圈已收 visible={} 在屏上挂了 {} ms（从请求算 {} ms）",
                 gone.visible, held, gone.after_ms
             ),
-            None => eprintln!(
+            None => note!(
                 "Tako self-check: 墨圈已收 visible={} 停了 {} ms（上屏没读回来）",
                 gone.visible, gone.after_ms
             ),
@@ -254,11 +277,68 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
     say(
         app,
         &format!(
-            "{}；单实例{}",
+            "{}；单实例{}；读数写在 {}",
             verdict(ringed, &click, &fill, landed),
-            alone_line(&alone)
+            alone_line(&alone),
+            LOG_HINT
         ),
     );
+}
+
+/// Append one line to the log, creating its folder on first use.
+///
+/// Nothing here may change what the check reports: a log that cannot be opened is a line that is
+/// simply not kept, and the press still ends with its bubble.
+fn log_line(line: &str) {
+    let Some(path) = log_path() else { return };
+    let _ = append_line(&path, line);
+}
+
+fn log_path() -> Option<PathBuf> {
+    let base = std::env::var_os("LOCALAPPDATA")?;
+    Some(PathBuf::from(base).join("Tako").join("selfcheck.log"))
+}
+
+fn append_line(path: &Path, line: &str) -> std::io::Result<()> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)?;
+    writeln!(file, "{line}")
+}
+
+/// The wall clock, in the same shape as the lines around it: `2026-12-23 03:20:15`.
+///
+/// `std` has no date formatting and this is the only place that wants one, so it comes straight
+/// from Windows. Two presses an hour apart have to be told apart in one file.
+fn now_text() -> String {
+    let mut t = RawTime { year: 0, month: 0, dow: 0, day: 0, hour: 0, minute: 0, second: 0, ms: 0 };
+    unsafe { GetLocalTime(&mut t) };
+    format!(
+        "{:04}-{:02}-{:02} {:02}:{:02}:{:02}",
+        t.year, t.month, t.day, t.hour, t.minute, t.second
+    )
+}
+
+#[repr(C)]
+#[allow(dead_code)]
+struct RawTime {
+    year: u16,
+    month: u16,
+    dow: u16,
+    day: u16,
+    hour: u16,
+    minute: u16,
+    second: u16,
+    ms: u16,
+}
+
+#[link(name = "kernel32")]
+extern "system" {
+    fn GetLocalTime(t: *mut RawTime);
 }
 
 /// Start this same program again and see whether it steps aside.
@@ -489,13 +569,13 @@ fn codepoints(body: &str) -> String {
 /// One log line about what a document holds at a given moment of the check.
 fn say_body(body: &Option<String>, when: &str) {
     match body.as_deref() {
-        Some(text) => eprintln!(
+        Some(text) => note!(
             "Tako self-check: {}正文 {} 个字：{}",
             when,
             text.chars().count(),
             codepoints(text)
         ),
-        None => eprintln!("Tako self-check: {}正文读不到（这个窗口不给读）", when),
+        None => note!("Tako self-check: {}正文读不到（这个窗口不给读）", when),
     }
 }
 
@@ -533,7 +613,7 @@ fn area(win: &Win) -> i64 {
 /// Put one sentence in the bubble, from the main thread: this runs on a thread of its own and the
 /// bubble is a window. Then report what the bubble itself says about having said it.
 fn say(app: &AppHandle, text: &str) {
-    eprintln!("Tako self-check: {text}");
+    note!("Tako self-check: {text}");
     let handle = app.clone();
     let line = text.to_string();
     let _ = app.run_on_main_thread(move || {
@@ -552,10 +632,10 @@ fn say(app: &AppHandle, text: &str) {
 fn report_bubble(text: &str) {
     std::thread::sleep(Duration::from_millis(120));
     let Some(said) = crate::say::last_shown() else {
-        eprintln!("Tako self-check: 气泡没说话（没有 say 窗口）");
+        note!("Tako self-check: 气泡没说话（没有 say 窗口）");
         return;
     };
-    eprintln!(
+    note!(
         "Tako self-check: 气泡 {}x{} @ ({}, {}) visible={} 上屏 {} ms 前（要停 {} ms）",
         said.w,
         said.h,
@@ -570,7 +650,7 @@ fn report_bubble(text: &str) {
     while Instant::now() < until {
         if let Some(gone) = crate::say::last_gone() {
             if gone.serial == said.serial {
-                eprintln!(
+                note!(
                     "Tako self-check: 气泡已收 visible={} 在屏上挂了 {} ms（从请求算 {} ms）",
                     gone.visible, gone.held_ms, gone.after_ms
                 );
@@ -580,7 +660,7 @@ fn report_bubble(text: &str) {
         }
         std::thread::sleep(Duration::from_millis(60));
     }
-    eprintln!(
+    note!(
         "Tako self-check: 气泡没自己收（等了 {} ms 还没回话）",
         said.hold_ms + 800
     );
@@ -594,7 +674,7 @@ fn report_bubble(text: &str) {
 /// the last one — a card that jumped straight to the whole sentence has no second step and says so.
 fn report_drawn(text: &str) {
     let Some(drawn) = crate::say::last_drawn() else {
-        eprintln!("Tako self-check: 气泡页面没报进度（say.html 没回话）");
+        note!("Tako self-check: 气泡页面没报进度（say.html 没回话）");
         return;
     };
     let (_, _, writing) = crate::say::pace(text);
@@ -602,7 +682,7 @@ fn report_drawn(text: &str) {
         Some(ms) => format!("第 2 字 @ {ms} ms"),
         None => "第 2 字没等到（页面一次跳到头）".to_string(),
     };
-    eprintln!(
+    note!(
         "Tako self-check: 气泡页面自己报 {} 次：第 1 字 @ {} ms，{}，第 {} 字 @ {} ms；壳算写 {} ms",
         drawn.reports, drawn.first_ms, second, drawn.chars, drawn.last_ms, writing
     );
@@ -616,7 +696,7 @@ fn report_drawn(text: &str) {
 /// the body rectangle the placement used, so the two numbers can be compared afterwards.
 fn report_beside(said: &crate::say::Said) {
     let (Some(body), Some(screen)) = (said.body, said.screen) else {
-        eprintln!("Tako self-check: 气泡旁边没人（show 没拿到章鱼的矩形）");
+        note!("Tako self-check: 气泡旁边没人（show 没拿到章鱼的矩形）");
         return;
     };
     let gap = crate::say::GAP;
@@ -630,7 +710,7 @@ fn report_beside(said: &crate::say::Said) {
     } else {
         format!("没接上：上方缝 {above} px、下方缝 {below} px（应为 {gap}）")
     };
-    eprintln!(
+    note!(
         "Tako self-check: 章鱼 {}x{} @ ({}, {})；气泡在它{}，中心偏 {} px；屏 {}x{} @ ({}, {})",
         body.w, body.h, body.x, body.y, side, off, screen.w, screen.h, screen.x, screen.y
     );
@@ -997,5 +1077,53 @@ mod tests {
         // Rust prints the status as `exit code: N` on Windows and `exit status: N` elsewhere, so what
         // is asserted is that the parenthesis carries a status at all, not the word in front of it.
         assert!(line.ends_with('）'), "carries what it left with: {line}");
+    }
+
+    #[test]
+    fn the_log_keeps_one_run_apart_from_the_next() {
+        // Two presses an hour apart land in one file. Without the run's own header the second
+        // reading would read as a continuation of the first, which is how a stale `输入法=无`
+        // could be taken for the answer to a question asked later.
+        let dir = std::env::temp_dir().join(format!("tako-log-{}", std::process::id()));
+        let path = dir.join("selfcheck.log");
+        let _ = std::fs::remove_dir_all(&dir);
+        append_line(&path, "=== 2026-12-23 03:20:15 ===").expect("first line");
+        append_line(&path, "Tako self-check: 单实例起点").expect("second line");
+        append_line(&path, "=== 2026-12-23 04:20:15 ===").expect("third line");
+        let read = std::fs::read_to_string(&path).expect("read back");
+        let lines: Vec<&str> = read.lines().collect();
+        assert_eq!(lines.len(), 3, "{read}");
+        assert_eq!(lines[0], "=== 2026-12-23 03:20:15 ===");
+        assert_eq!(lines[2], "=== 2026-12-23 04:20:15 ===");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_log_that_cannot_be_opened_is_not_the_checks_answer() {
+        // The folder is taken by a file, so opening the log fails. That must stay an error, not a
+        // panic in the middle of a press, and not a reason the bubble changes what it says.
+        let dir = std::env::temp_dir().join(format!("tako-log-bad-{}", std::process::id()));
+        let taken = dir.join("Tako");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("a folder to work in");
+        std::fs::write(&taken, b"not a folder").expect("a file where the folder goes");
+        assert!(append_line(&taken.join("selfcheck.log"), "x").is_err());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_stamp_has_the_shape_of_a_date() {
+        // Read from Windows rather than counted here: what the test can hold is the shape, and the
+        // shape is what the log's other lines are read against.
+        let stamp = now_text();
+        assert_eq!(stamp.len(), 19, "{stamp}");
+        let b = stamp.as_bytes();
+        assert_eq!(&[b[4], b[7], b[10], b[13], b[16]], b"-- ::", "{stamp}");
+        let digits: String = stamp.chars().filter(|c| c.is_ascii_digit()).collect();
+        assert_eq!(digits.len(), 14, "14 digits, the rest is punctuation: {stamp}");
+        let month: u32 = stamp[5..7].parse().expect("a month");
+        let day: u32 = stamp[8..10].parse().expect("a day");
+        assert!((1..=12).contains(&month), "{stamp}");
+        assert!((1..=31).contains(&day), "{stamp}");
     }
 }
