@@ -1,0 +1,125 @@
+diff --git a/shell/src-tauri/src/reach.rs b/shell/src-tauri/src/reach.rs
+index c4f5b84..1274c28 100644
+--- a/shell/src-tauri/src/reach.rs
++++ b/shell/src-tauri/src/reach.rs
+@@ -87,10 +87,11 @@ extern "system" {
+ 
+ /// What the input method hanging on the target window is doing to the characters we send.
+ ///
+-/// Both write routes that put characters in reach the window through its keyboard layout:
+-/// `WM_CHAR` and `SendInput`'s unicode path. With a Chinese IME composing, those characters are its
+-/// input before they are the document's — 12-22 12:38 is the reading that named this, sixteen
+-/// characters posted and twenty-two read back, six of somebody else's pinyin in front.
++/// `SendInput` reaches the window as keystrokes, and a composing IME turns keystrokes into its own
++/// input before the window ever sees a character. That is the route [`fill_in`] now refuses to take
++/// while the answer here is `Composing`. A posted `WM_CHAR` hands the window a character already,
++/// so it is not the same exposure — but 12-22 12:38 is the reading that keeps it under suspicion
++/// too: sixteen characters posted and twenty-two read back, six of somebody else's pinyin in front.
+ #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+ enum Ime {
+     /// No IME on the layout, or none attached to this window: characters land as sent.
+@@ -662,7 +663,7 @@ fn fill(win: &Win, rect: RECT, text: &str, clear: bool, gate: &mut Gate) -> Valu
+     // "the line is in there" and "the line plus somebody's pinyin is in there", and by the time the
+     // answer comes back that difference is behind the same two reads.
+     let ime = ime_state(win);
+-    let mut answer = fill_in(win, rect, text, clear, gate, &mut trail);
++    let mut answer = fill_in(win, rect, text, clear, gate, &mut trail, ime);
+     stage_word(&mut trail, "输入法", ime.word());
+     if let Some(map) = answer.as_object_mut() {
+         map.insert("ime".to_string(), json!(ime.word()));
+@@ -683,6 +684,7 @@ fn fill_in(
+     clear: bool,
+     gate: &mut Gate,
+     trail: &mut String,
++    ime: Ime,
+ ) -> Value {
+     // Clicking the element first is what gives the field focus for both paths.
+     let x = (rect.left + rect.right) / 2;
+@@ -735,6 +737,14 @@ fn fill_in(
+         }
+         dropped = true;
+     }
++    // Nothing writes without the keys now, and the keys are keystrokes: a composing IME takes them
++    // as its own input before the window sees a character — the six characters of 12-22 12:38. Stop
++    // and say so instead of typing a line into somebody's pinyin; an IME in its Latin mode, or none
++    // at all, is no reason to stop.
++    if keys_are_the_imes_input(ime) {
++        stage_word(trail, "停手", "输入法在转换中");
++        return ime_stopped(dropped);
++    }
+     // Either the click or the characters were refused, or the document did not move: act for real.
+     let clicked = real_click(win, x, y, 1, gate);
+     if clicked.get("ok").and_then(|v| v.as_bool()) != Some(true) {
+@@ -766,6 +776,36 @@ fn fill_in(
+     }
+ }
+ 
++/// Whether the characters are about to be typed into an input method that is composing.
++///
++/// Only `Composing` stops a fill: an IME in its own Latin mode passes keystrokes through as
++/// characters, and a window with no IME has nothing to intercept them. A reading nobody could take
++/// answers `Absent` and is not a reason to refuse — the same rule as [`ime_from`].
++fn keys_are_the_imes_input(ime: Ime) -> bool {
++    ime == Ime::Composing
++}
++
++/// The answer when the fill stopped because the window's input method was composing.
++///
++/// A stop, not a failure of the window: the background routes were tried and the document did not
++/// move, and the only route left would have handed the characters to somebody's IME. `verified` is
++/// false because nothing was written, and `stoppedBy` is `ime` rather than `user` — a bubble reading
++/// this must not report a half-written line and must not blame the owner's hands.
++fn ime_stopped(dropped: bool) -> Value {
++    let lead = if dropped {
++        "三条后台写入路都试过了，正文没动；"
++    } else {
++        ""
++    };
++    json!({
++        "ok": true,
++        "method": "none",
++        "verified": false,
++        "stoppedBy": "ime",
++        "note": format!("{lead}这个窗口的输入法在转换中，真键会被它当成自己的输入，没往里打——先把输入法切到英文再让我填"),
++    })
++}
++
+ /// One reading of the document, appended to the fill's trail: the route or moment it belongs to and
+ /// how many characters the document held then.
+ ///
+@@ -1318,4 +1358,35 @@ mod tests {
+         stage_word(&mut alone, "输入法", Ime::Absent.word());
+         assert_eq!(alone, "输入法=无");
+     }
++
++    #[test]
++    fn only_a_composing_input_method_stops_the_keys() {
++        // 停在中文档：真键会被它当成自己的输入，这是 12:38 那 6 个字的来路
++        assert!(keys_are_the_imes_input(Ime::Composing));
++        // 同一个输入法按到英文档：按键原样成字，没有理由停手
++        assert!(!keys_are_the_imes_input(Ime::Direct));
++        // 没有输入法，或者读数没取到：都不许拿一次没读成的猜想去改填字的路
++        assert!(!keys_are_the_imes_input(Ime::Absent));
++    }
++
++    #[test]
++    fn a_fill_that_stopped_at_the_input_method_is_not_a_fill() {
++        let stopped = ime_stopped(true);
++        assert_eq!(stopped.get("ok").and_then(|v| v.as_bool()), Some(true));
++        assert_eq!(
++            stopped.get("verified").and_then(|v| v.as_bool()),
++            Some(false)
++        );
++        // 「不是我替主人按的、也不是窗口不吃」，是输入法在转换中
++        assert_eq!(stopped.get("stoppedBy").and_then(|v| v.as_str()), Some("ime"));
++        assert_eq!(stopped.get("method").and_then(|v| v.as_str()), Some("none"));
++        let note = stopped.get("note").and_then(|v| v.as_str()).unwrap_or("");
++        assert!(note.starts_with("三条后台写入路"), "{note}");
++        assert!(note.contains("转换中"), "{note}");
++        // 连点都没点上时不该顺口说「三条后台路都试过了」
++        let early = ime_stopped(false);
++        let note = early.get("note").and_then(|v| v.as_str()).unwrap_or("");
++        assert!(!note.starts_with("三条后台"), "{note}");
++        assert!(note.contains("转换中"), "{note}");
++    }
+ }
