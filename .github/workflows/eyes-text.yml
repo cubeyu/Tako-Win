@@ -1,0 +1,144 @@
+name: Eyes text
+
+# One question, asked once: can a window message put the line into a classic Notepad while
+# that Notepad stays in the background?
+#
+# 07:39Z today measured that the classic `Edit` exposes no ValuePattern, so the one route in
+# `reach.rs::set_value` that asks nothing of the owner's attention cannot run there. A window
+# message is the other candidate that needs no foreground. It either writes exactly the line
+# or it does not, and one reading on the runner settles which.
+#
+# Two Notepads on purpose: the second one owns the foreground, the line goes to the first
+# one, and both are read back.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/eyes-text.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  text:
+    name: does a window message write exactly the line, out of sight?
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # Windows PowerShell, not pwsh: Add-Type here binds to the desktop user32 of the runner.
+      - name: Ask the window message
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $log = New-Object System.Collections.Generic.List[string]
+          function Say([string]$t) { Write-Host $t; $log.Add([string]$t) }
+          function Why([string]$name, $err) {
+            Say "phase '$name' threw: $($err.Exception.GetType().Name): $($err.Exception.Message)"
+            Say "  at line $($err.InvocationInfo.ScriptLineNumber): $($err.InvocationInfo.Line.Trim())"
+          }
+
+          $p = @{ a = $null; b = $null; aWin = [IntPtr]::Zero; bWin = [IntPtr]::Zero; edit = [IntPtr]::Zero; fg = [IntPtr]::Zero; before = ''; after = ''; again = ''; rc = [IntPtr]::Zero }
+
+          $phase = 'assemblies'
+          try {
+            Add-Type @"
+          using System;
+          using System.Text;
+          using System.Runtime.InteropServices;
+          public class Eye3 {
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string cls, string title);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, string l);
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, StringBuilder l);
+            [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
+            [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+            [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
+          }
+          "@
+            Say 'assemblies: loaded'
+          } catch { Why $phase $_ }
+
+          function TextOf([IntPtr]$h) {
+            if ($h -eq [IntPtr]::Zero) { return '<no hwnd>' }
+            $n = [int][Eye3]::SendMessage($h, 0x000E, [IntPtr]::Zero, [IntPtr]::Zero)
+            if ($n -le 0) { return '' }
+            $sb = New-Object System.Text.StringBuilder ($n + 2)
+            [void][Eye3]::SendMessage($h, 0x000D, [IntPtr]($n + 1), $sb)
+            return $sb.ToString()
+          }
+
+          Say "when: $((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')) UTC"
+          Say "host: $env:COMPUTERNAME  session '$env:SESSIONNAME'  id $((Get-Process -Id $PID).SessionId)"
+          Say "os: $((Get-CimInstance Win32_OperatingSystem).Caption)"
+
+          # Built from code points: a non-ASCII literal in this file may not survive the runner.
+          $han = [string][char]0x5230
+          $line = 'Tako ' + $han + ' Windows'
+          Say "asked line: '$line' ($($line.Length) chars)"
+
+          $phase = 'windows'
+          try {
+            $p.a = Start-Process notepad -PassThru
+            Start-Sleep -Seconds 4
+            $p.a.Refresh()
+            $p.aWin = $p.a.MainWindowHandle
+            Say "first notepad: pid $($p.a.Id) hwnd $($p.aWin)"
+            $p.b = Start-Process notepad -PassThru
+            Start-Sleep -Seconds 3
+            $p.b.Refresh()
+            $p.bWin = $p.b.MainWindowHandle
+            Say "second notepad: pid $($p.b.Id) hwnd $($p.bWin)"
+            $p.edit = [Eye3]::FindWindowEx($p.aWin, [IntPtr]::Zero, 'Edit', $null)
+            Say "first text area: Edit hwnd $($p.edit)"
+            $p.fg = [Eye3]::GetForegroundWindow()
+            Say "foreground: $($p.fg) | first: $($p.fg -eq $p.aWin) | second: $($p.fg -eq $p.bWin)"
+          } catch { Why $phase $_ }
+
+          $phase = 'set'
+          try {
+            if ($p.edit -eq [IntPtr]::Zero) { throw 'no Edit child to write into' }
+            $p.before = TextOf $p.edit
+            Say "before: '$($p.before)' ($($p.before.Length) chars)"
+            $p.rc = [Eye3]::SendMessage($p.edit, 0x000C, [IntPtr]::Zero, $line)
+            Say "WM_SETTEXT returned $($p.rc)"
+            Start-Sleep -Milliseconds 500
+            $p.after = TextOf $p.edit
+            Say "after: '$($p.after)' ($($p.after.Length) chars)"
+            Say "after codes: $(($p.after.ToCharArray() | ForEach-Object { [int]$_ }) -join ',')"
+            $cap = New-Object System.Text.StringBuilder 260
+            [void][Eye3]::GetWindowText($p.aWin, $cap, 260)
+            Say "first title now: '$($cap.ToString())'"
+            $bEdit = [Eye3]::FindWindowEx($p.bWin, [IntPtr]::Zero, 'Edit', $null)
+            Say "second still: '$(TextOf $bEdit)'"
+            [void][Eye3]::SendMessage($p.edit, 0x000C, [IntPtr]::Zero, 'abc')
+            Start-Sleep -Milliseconds 300
+            $p.again = TextOf $p.edit
+            Say "after second write 'abc': '$($p.again)' ($($p.again.Length) chars)"
+          } catch { Why $phase $_ }
+
+          try {
+            foreach ($id in @($p.a.Id, $p.b.Id)) { if ($id) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue } }
+          } catch { Say "cleanup: $($_.Exception.Message)" }
+
+          $exact = ($p.after -eq $line)
+          $replaced = ($p.again -eq 'abc')
+          Say "verdict: exact $(if ($exact) { 'yes' } else { 'no' }) | replace $(if ($replaced) { 'yes' } else { 'no' }) | target in foreground $(if ($p.fg -eq $p.aWin) { 'yes' } else { 'no' })"
+
+          New-Item -ItemType Directory -Force -Path .ci | Out-Null
+          Set-Content -LiteralPath .ci/eyes-text.txt -Value ($log -join "`n") -Encoding utf8
+          Get-Content -Path .ci/eyes-text.txt
+
+      - name: Put the answer back in the repo
+        if: always()
+        shell: powershell
+        run: |
+          if (-not (Test-Path .ci/eyes-text.txt)) { 'no log was written'; exit 0 }
+          git config user.name 'tako-bot'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .ci/eyes-text.txt
+          if (git diff --cached --quiet) { 'nothing changed'; exit 0 }
+          git commit -m 'ci: does a window message write exactly its line'
+          git pull --rebase --autostash origin main
+          git push
