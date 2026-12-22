@@ -56,6 +56,18 @@ jobs:
           $log.Add("run:      ${{ github.run_id }}")
           $log.Add("when:     $((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss')) UTC")
           $log.Add("runner:   $($env:RUNNER_OS) $($env:RUNNER_ARCH) $([System.Environment]::OSVersion.VersionString)")
+          # The check holds its stderr open for as long as it runs, and a plain `ReadAllText` on a
+          # file another process has open is refused (`because it is being used by another process` —
+          # that is how the first attempt lost the whole answer after building for five minutes).
+          function Read-Shared($path) {
+            try {
+              $fs = [IO.File]::Open($path, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+              $sr = New-Object IO.StreamReader($fs)
+              $text = $sr.ReadToEnd()
+              $sr.Dispose(); $fs.Dispose()
+              return $text
+            } catch { return '' }
+          }
           function Shot($screen, $path) {
             $bmp = [System.Drawing.Bitmap]::new($screen.Width, $screen.Height)
             $g = [System.Drawing.Graphics]::FromImage($bmp)
@@ -111,9 +123,7 @@ jobs:
               -RedirectStandardError $raw
             while (((Get-Date) - $script:began).TotalSeconds -lt 90) {
               $text = ''
-              if (Test-Path $raw) {
-                try { $text = [IO.File]::ReadAllText($raw) } catch { $text = '' }
-              }
+              if (Test-Path $raw) { $text = Read-Shared $raw }
               if (-not $ring -and $text -match '墨圈') {
                 $ring = $true
                 $log.Add("ring line at $([math]::Round(((Get-Date) - $script:began).TotalSeconds, 1)) s — shooting")
@@ -135,7 +145,7 @@ jobs:
             # check's making. Leaving it running would keep the runner's session awake for nothing.
             Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force
             $body = ''
-            if (Test-Path $raw) { $body = [IO.File]::ReadAllText($raw) }
+            if (Test-Path $raw) { $body = Read-Shared $raw }
             $log.Add("")
             $log.Add("== tako-shell --self-check, stderr ==")
             $log.Add($body.TrimEnd())
@@ -178,25 +188,30 @@ jobs:
           foreach ($shot in @('.ci/selfcheck.png', '.ci/selfcheck-ring.png', '.ci/selfcheck-ring2.png')) {
             if (Test-Path $shot) { git add $shot }
           }
-          if (git diff --cached --quiet) { "nothing changed"; exit 0 }
-          $git = ''
-          try {
-            $git = (& git commit -m "ci: what the hands said on the runner" 2>&1 | Out-String)
-            "commit: $($git.Trim())"
-            for ($try = 1; $try -le 3; $try++) {
-              $git = (& git pull --rebase --autostash origin main 2>&1 | Out-String)
-              "pull ${try}: $($git.Trim())"
-              $git = (& git push 2>&1 | Out-String)
-              "push ${try}: $($git.Trim())"
-              if ($LASTEXITCODE -eq 0) { "pushed"; exit 0 }
-              Start-Sleep -Seconds 5
+          git diff --cached --quiet
+          if ($LASTEXITCODE -eq 0) { "nothing changed"; exit 0 }
+          $c = (& git commit -m "ci: what the hands said on the runner" 2>&1 | Out-String)
+          "commit exit=$LASTEXITCODE`n$($c.Trim())"
+          # `check.yml` answers the same push and commits to the same branch, so a refusal here is
+          # a race, not a permission problem: fetch, rebase, try again, and if it still refuses,
+          # put the refusal itself where the run page can show it.
+          $p = ''
+          for ($try = 1; $try -le 4; $try++) {
+            $p = (& git fetch origin main 2>&1 | Out-String)
+            "fetch ${try} exit=$LASTEXITCODE"
+            $p = (& git rebase origin/main 2>&1 | Out-String)
+            $rb = $LASTEXITCODE
+            "rebase ${try} exit=$rb"
+            if ($rb -ne 0) {
+              "rebase said: $($p.Trim())"
+              & git rebase --abort 2>&1 | Out-Null
             }
-            throw "push still refused: $($git.Trim())"
-          } catch {
-            # One line per annotation; the run page keeps them where no log-token is needed.
-            foreach ($line in (($git -split "`n") | Where-Object { $_.Trim() } | Select-Object -Last 6)) {
-              Write-Output "::error title=the answer did not land::$($line.Trim())"
-            }
-            Write-Output "::error title=the answer did not land::$($_.Exception.Message)"
-            exit 1
+            $p = (& git push origin HEAD:main 2>&1 | Out-String)
+            $pc = $LASTEXITCODE
+            "push ${try} exit=$pc`n$($p.Trim())"
+            if ($pc -eq 0) { "pushed"; exit 0 }
+            Start-Sleep -Seconds 4
           }
+          $why = (($p -split "`n") | Where-Object { $_.Trim() } | Select-Object -Last 3) -join ' / '
+          Write-Output "::error title=the answer did not land::$why"
+          exit 1
