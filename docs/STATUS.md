@@ -17,7 +17,8 @@
 > 17:52 这一轮有代码改动（见补记之四十）：`WM_SETTEXT` 接成 `set_value` 的兜底——`reach.rs::fill` 多了第三条路 `set_message_text`：取正文元素的原生 `hwnd`（`hands.rs::text_area_hwnd`，靠 UIA 找元素，不认 class 名）发一条 `WM_SETTEXT`，紧跟一条 `EM_SETMODIFY`，再用同一处 `document_text` 读回核对。只在空文档或调用方说了 `clear` 时动手（`may_replace` 管），与值模式同一条规矩。发送用 `SendMessageTimeoutW` + `SMTO_ABORTIFHUNG`、上限一秒：窗口不泵消息时不能把壳一起拖住。答案多了 `dirty`——写完读窗口标题，`*` 开头才算应用认了这次改动，不认就在 `note` 里写明「关窗不会提示保存」。新增 1 条单测（三档答案），老 154 条不动。Linux 上 `cargo check --tests --target x86_64-pc-windows-msvc` 0 error；CI run `51026316218`、`155 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`。
 > 20:08 这一轮没有代码改动（见补记之四十一）：新增 `.github/workflows/selfcheck.yml`，让 `windows-latest` 的跑测机自己把 release 壳建出来、跑 `tako-shell.exe --self-check`、在墨圈还挂着的那一帧抓两张屏，再把自检的 stderr 与截图写回仓库。七跑才通（`b95fc25`→…→`14ab4e4`），两个真原因各咬掉一跑：这个 job 的 `git push` 一直被拒而同 token 的探针 job 推得动（台账见 `gitprobe.yml`），于是改走 `gh api` 的 contents 接口；接口又因为把 20 万字节的截图 base64 成 27 万字符塞进 `-f`，撞上 Windows 命令行的 32 KB 上限而报「exit code 1、没有一句话」，改走 `--input -` 才落。run `51051978592` Success（6m 02s）。读数在 `.ci/selfcheck.txt`：墨圈 `764x449 @ (158, 201) visible=true`、上屏 111 ms、挂 900 ms 后 `visible=false`，截图 `.ci/selfcheck-ring.png` 与 `.ci/selfcheck.png` 都在仓库里；手卡在第 3 步——圈画了、点中了、字没进去。卡的原因是这台跑测机的记事本**不给读正文**（`填之前正文读不到（这个窗口不给读）`，`读回链=before=? → post=?`），所以「填得进」这半截跑测机答不了，仍要主人那台。`check.yml` 本轮开工按 `c6e01337` 读：`155 passed / 0 failed`（run `51026923131`）。
 > 20:38 这一轮有代码改动（见补记之四十二）：`hands::document_text` 在 UIA 文本模式缺席时改问控件自己的 `WM_GETTEXT`（`WM_GETTEXTLENGTH` 取长、`SendMessageTimeoutW` 一秒上限）。上一轮跑测机上 `读回链=before=? → post=?`、「这个窗口不给读」的原因就此消掉：同一台跑测机、同一个记事本，这一轮读成 `填之前正文 0 个字：（空）`、`fill 路数=uia 读回链=before=0 → post=0 → valueIn=0 → value=16`、`填之后正文 16 个字`（码点逐位对上 `Tako 到 Windows 了`），气泡说的是**「手过得去：圈画了、点中了、16 个字填进去了」**——0.4.x ① 在 CI 跑测机上第一次三档全过。`check.yml`：`155 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`（run `51057986126`）；`selfcheck.yml`：Success（run `51057986270`，2m 33s），第二张圈也一并回传。apply 提交 `3ec89cdb`、`hands.rs` `885381BC…`。
-> 最后核对：2026-12-22 21:48 CST（不碰主人的桌面，只在 CI 上过单测，见补记之四十四）：「主人接手了」那句误报修了——`reach.rs` 把「最后一条输入是不是我们自己发的」与「主人闲了多久」拆成两个函数（`owner_input` 给等待用，`owner_back` 给逐字打字用），`Gate` 多记一位 `ours`；自家按键不再算主人回来，指针动了仍算。新增 2 条单测（老 155 条不动）：`157 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`（run `51072778148`，apply 提交 `f4780882`，`reach.rs` `7152B3A4…`）。这一修在跑测机上还没看过——第二遍 `fill` 该打满 16 个字，那是下一轮的事。
+> 22:44 这一轮只改文档（见补记之四十五）：自检的开关做便宜了（`selfcheck-ask.yml` 2,142 B + 一行 `selfcheck-ask.txt`），跑测机上按了一次——`再填一次 … keysIn=16 → keys=32 说明=真键鼠打完，正文已读回核实`，上一轮修掉的「主人接手了」没再出现；`point` / `step` 升「能用」，`fill` 仍一半。
+> 最后核对：2026-12-22 22:44 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半）：自检 run `51084903553`、check run `51084802439`、`157 passed / 0 failed`；`ACCEPTANCE.md` 三行与 `ROADMAP.md` 第 6、7 条已同步，`VERSION` 没动。
 > 上一轮核对（2026-12-22 21:05 CST（不碰主人的桌面；跑测机自跑 `--self-check`，见补记之四十三）：第二遍 `fill` 的答案终于进了日志——同一句话填第二遍时 `fill` 换了一条路（`sendInput` 真的按键，不是第一遍的 `uia`），而它在第 4 个字上停手，理由是「主人接手了」，可跑测机上没有人：这是 `reach.rs` 里「最后输入」把自家按键当成主人之手的误报。0.4.x ①「填得进」的凭证不变（第一遍 `uia` 16 字逐位对上），②墨圈 `visible=true`、在屏 900 ms。CI run `51062141431`（`155 passed`）、`51062141739`（selfcheck，Success）；`selfcheck.yml` 13,434 B。
 > 上一轮核对（2026-12-22 20:38 CST（不碰主人的桌面；跑测机自己建壳、自己跑 `--self-check`，见补记之四十二）：`fill` 在跑测机上真的把 16 个字写进了记事本并读回核对，`point` 的墨圈 `visible=true` 且有截屏——0.4.x ①②在 CI 这台上都过了；主人那台 12:38 的 22 字仍差一次复现。CI run `51057986126`（`155 passed`）、`51057986270`（selfcheck，Success）；`hands.rs` `885381BC…`、`selfcheck.yml` `b44cbd56…`。
 > 上一轮核对（2026-12-22 20:08 CST；不碰主人的桌面；把 `--self-check` 搬到 CI 跑测机上跑，见补记之四十一）：墨圈在真 Windows 桌面上 `visible=true` 且截屏已入库，`point` 的代码侧与 `tauri.conf.json` 早满足；`fill` 的读回在这台跑测机上不可用，`click` 落在记事本正文上过了，字是否真进去只有主人那台读得回来。CI run `51051978592`（selfcheck，Success）、`51026923131`（check，`155 passed`）；`selfcheck.yml` `c178fa2b…`。
@@ -713,3 +714,20 @@ Tako self-check: 墨圈 <w>x<h> @ (<x>, <y>) visible=<true|false>
 没动的：`VERSION`、`ACCEPTANCE.md` 三档一字未改、`ROADMAP.md`、`selfcheck.rs`、`selfcheck.yml`。
 
 下一步：在跑测机上跑一次 `--self-check` 看第二遍 `fill` 是不是打满 16 个字（`再填一次` 那行的 `chars` 与 `post` 该是 16 与 32）。要让它跑起来得改 `selfcheck.yml`（GITHUB_TOKEN 的提交不触发 workflow），那一份 13,434 B 要整份推，单独一轮做。
+
+## 12-22 补记之四十五：跑测机上按了一次，0.4.x 的两条都看见了（22:44）
+
+读数卡在开关上：`selfcheck.yml` 只在自己被改或被派发时才跑，重跑就得把 13,434 B 的 workflow 整份推回来。这一轮先把开关做便宜，再按了一次。
+
+- 新增 `.github/workflows/selfcheck-ask.yml`（2,142 B）：`push` 到 `selfcheck-ask.txt` 就 `gh workflow run selfcheck.yml --ref main`；那一行字说明这次问什么，打在 run 页的 `::notice::` 上。以后重跑只改这一行。
+- 提交 `9bcb42c`：ask run `51084802305` → 自检 run `51084903553`（都 Success，`BUILD_EXIT=0`、`check ran 14.3 s: ring=True done=True`），日志与三张图落在 `318a355` 的 `.ci/`。
+
+照抄 stderr：`fill 路数=uia 读回链=before=0 → post=0 → valueIn=0 → value=16`；`再填一次 ok=true 路数=sendInput 读回链=before=16 → post=16 → valueIn=16 → msgIn=16 → keysIn=16 → keys=32 说明=真键鼠打完，正文已读回核实：那行字在里面`；`墨圈 764x449 @ (28, 71) visible=true`、收 901 ms。
+
+三件事落定：「主人接手了」没再出现；第二遍 `fill` 打满 16 字（`keys=32` 是两遍之和）；墨圈看得见——`selfcheck.png` 里正文是两遍「Tako 到 Windows 了」、光标 `Ln1 Col33`，`selfcheck-ring.png` 里圈四边在上 72–73、下 517–518、左 29–30，都在报出的矩形里 1–3 px。
+
+文档一起改：`ACCEPTANCE.md` 的 `point`、`step` 一半 → **能用**；`fill` 仍一半，缺口换成 12-22 12:38 VIBEBOOK 开着中文输入法多出的 `wa'j'a` 六个字符（跑测机 US 键盘复现不出来，属 `ROADMAP.md` 第 8 条）；`ROADMAP.md` 第 6、7 条与「等这 6 个字符查清再走」一并改准。
+
+没动的：`VERSION`、`reach.rs`/`selfcheck.rs`/`ink.rs`、`shell/**`（不触发预览重发）。单测仍 `157`（run `51084802439`）。
+
+下一步：IME 开着时按一次 `--self-check` 看 `wa'j'a` 落在 `读回链` 哪一段——只能在主人那台走；在那之前读 `asr` 的 `imeHoldsPunctuation`/`openClipboard`，把「输入法开着改走剪贴板」的判据写清。
