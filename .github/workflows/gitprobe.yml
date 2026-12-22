@@ -1,0 +1,38 @@
+name: Git probe
+
+# One question, asked in twenty seconds instead of five minutes: can this job push at all?
+# The self-check job builds for five minutes and then refuses at the last step with no readable
+# reason, and its log lives on a runner nobody can log into. This job does the one command that
+# failed, with the same token and the same checkout, and says the answer out loud.
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/gitprobe.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    name: can this job push
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Push the same commit to a branch of its own
+        shell: pwsh
+        run: |
+          $out = (& git push --force origin "HEAD:refs/heads/ci/probe" 2>&1 | Out-String)
+          $code = $LASTEXITCODE
+          "push exit=$code"
+          $out.Trim()
+          if ($code -eq 0) {
+            Write-Output "::notice::push works: exit=$code"
+            exit 0
+          }
+          $first = (($out -split "`n") | Where-Object { $_.Trim() } | Select-Object -First 3) -join ' / '
+          Write-Output "::error title=push refused::$first"
+          exit 1
