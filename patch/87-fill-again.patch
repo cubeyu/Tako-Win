@@ -1,0 +1,29 @@
+diff --git a/shell/src-tauri/src/selfcheck.rs b/shell/src-tauri/src/selfcheck.rs
+index fddd12f..390cb6c 100644
+--- a/shell/src-tauri/src/selfcheck.rs
++++ b/shell/src-tauri/src/selfcheck.rs
+@@ -216,6 +216,24 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
+             ),
+         }
+     }
++    // A second write of the same line, with nothing cleared. By now the document holds this check's
++    // own sixteen characters, so this is the case `fill` has to refuse rather than append to — and
++    // the case worth a line of its own, because it is also the shape of the one open question on the
++    // owner's machine: a body that came back six characters longer than the sixteen typed here. If a
++    // second call cannot add anything to text that is already there, a doubled line cannot have come
++    // from `fill` at all, and the next real run has one less explanation to weigh.
++    let again = crate::reach::run(
++        "fill",
++        &json!({ "command": "fill", "window": win.id().to_string(), "at": at, "value": LINE, "clear": false }),
++        steps,
++    );
++    eprintln!(
++        "Tako self-check: 再填一次 ok={} 路数={} 读回链={} 说明={}",
++        again.get("ok").and_then(|v| v.as_bool()).unwrap_or(false),
++        again.get("method").and_then(|v| v.as_str()).unwrap_or("无"),
++        again.get("readBack").and_then(|v| v.as_str()).unwrap_or("无"),
++        again.get("note").and_then(|v| v.as_str()).unwrap_or(""),
++    );
+     say(
+         app,
+         &format!(
