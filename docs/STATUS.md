@@ -24,7 +24,9 @@
 > 02:57 这一轮有代码改动（见补记之四十九）：自检自己开的那份记事本，跑完自己关——`notepad()` 现在把 `spawn()` 的句柄留下（`Picked { win, started }`），`再填一次` 那行之后留 900 ms 给 CI 截图，再 `kill` + `wait`，写一行「自己开的那个已关（…）」；主人自己开的那个一个字节不碰。`selfcheck.yml` 里「字填进去了」那张图的时机也挪了：看见 `再填一次` 就拍（`$doneShot`），不再等日志收尾——否则记事本一关，照片里只剩桌面。单测 163 → 165。
 > 03:50 这一轮有代码改动（见补记之五十）：自检的读数落盘——托盘按一次没有控制台（`windows_subsystem = "windows"`，stderr 无处可去），以前那些读数只活在一句话的气泡里、八秒后就没了；现在每一行同时进 stderr 与 `%LOCALAPPDATA%\Tako\selfcheck.log`，每次跑先写一行 `=== 2026-12-22 19:49:24 ===`（`GetLocalTime`），气泡末尾多一句「读数写在 …」。单测 165 → 168。
 > 04:52 这一轮有代码改动（见补记之五十一）：`fill` 的「无」说清是哪一种无——`ime_state` 现在把布局号与窗口给回的东西一起带出来（`ImeRead { ime, detail }`），读回链末尾从 `输入法=无` 变成 `输入法=无(布局=0x0409，不是远东布局)`，答案多 `imeDetail` 键；三种「无」（英语布局 / 中文布局窗口不给输入上下文 / 上下文在手却读不出状态）各有各的句子，日志里不会读成同一句话。行为一字未改：`keys_are_the_imes_input` 仍只认 `转换中`。单测 168 → 169。
-> 最后核对：2026-12-23 04:52 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半——这一轮只是让它那句「无」说清是哪一种无）：开工按 `436f4e2` 读 `168 passed`（run `51154943284`）；改后 check run `51164786557`（apply 提交 `16039617`）`169 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`，新单测 `reach::tests::a_flat_no_says_which_desk_it_was ... ok`；`selfcheck-ask.txt` 换一行派发跑测机自检 run `51165299542`（读数写回 `a0b1b26`）：两条 `fill` 的读回链末尾都是 `输入法=无(布局=0x0409，不是远东布局)`，`ring-shot: yes done-line: yes failure: none`。`VERSION` 没动，`ACCEPTANCE.md` 三档一字未改。
+> 05:52 这一轮有代码改动（见补记之五十二）：输入法在转换中、`fill` 停手时，气泡原来报「手卡在第 3 步：字没进去（…）」——九十个字的长句塞进 320×92 的窗口，那句「先把输入法切到英文」排在最后。现在 `stoppedBy: "ime"` 在 `verdict` 里有自己的一句话：「手停在输入法上：圈画了、点中了，这个窗口的输入法在转换中，真键没敢按——把输入法切到英文，再按一次「试一下手」」（55 字）；长理由仍留在日志里，第一次 `fill` 那行也补上 `说明=`。单测 169 → 170。
+> 最后核对：2026-12-23 05:52 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半——这一轮只改它停手时气泡怎么说）：开工按 `b5f5f2e` 读 `169 passed`（run `51166945888`）；改后 check run `51176864557`（apply 提交 `02f5d84`）`170 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`，新单测 `selfcheck::tests::a_fill_stopped_at_the_input_method_says_which_switch_to_flip ... ok`。`VERSION` 没动，`ACCEPTANCE.md` 三档一字未改。
+> 上一轮核对（2026-12-23 04:52 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半——这一轮只是让它那句「无」说清是哪一种无）：开工按 `436f4e2` 读 `168 passed`（run `51154943284`）；改后 check run `51164786557`（apply 提交 `16039617`）`169 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`，新单测 `reach::tests::a_flat_no_says_which_desk_it_was ... ok`；`selfcheck-ask.txt` 换一行派发跑测机自检 run `51165299542`（读数写回 `a0b1b26`）：两条 `fill` 的读回链末尾都是 `输入法=无(布局=0x0409，不是远东布局)`，`ring-shot: yes done-line: yes failure: none`。`VERSION` 没动，`ACCEPTANCE.md` 三档一字未改。
 > 上一轮核对（2026-12-23 03:50 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半——这一轮只是让那行读数留得下来）：开工按 `28385dc` 读 `165 passed`（run `51141906584`）；改后 check run `51152595778`（apply 提交 `6f6befb`）`168 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`，三条新单测在断言表里；`selfcheck-ask.txt` 换一行派发跑测机自检 run `51153198670`（读数写回 `b04c57b`）：日志第一行是 `=== 2026-12-22 19:49:24 ===`、气泡 102 字、末尾是「读数写在 %LOCALAPPDATA%\Tako\selfcheck.log」、`ring-shot: yes done-line: yes failure: none`；那次提交的 check run `51153150865` 同样 `168 passed`。`VERSION` 没动，`ACCEPTANCE.md` 三档一字未改。
 > 上一轮核对（2026-12-23 02:57 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半——这一轮只是让自检跑完把自己开的记事本收走）：开工按 `fd95ffcb` 读 `163 passed`（run `51127316885`）；改后 check run `51140261691`（apply 提交 `f90413e`）`165 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`，两条新单测在断言表里（`a_notepad_this_check_did_not_open_is_left_alone ... ok`、`the_notepad_this_check_started_is_stopped_and_waited_for ... ok`）；`selfcheck.yml` 直写提交 `f37b2c61`，跑测机自检 run `51141013729`（读数写回 `b482c45`）：`done line at 12.4 s — shooting`、`记事本 自己开的那个已关（exit code: 1）`、`墨圈已收 900 ms（从请求算 905 ms）`、`ring-shot: yes done-line: yes failure: none`，新的 `.ci/selfcheck.png` 里仍是那两遍 32 个字。`VERSION` 没动，`ACCEPTANCE.md` 三档一字未改。
 > 上一轮核对（2026-12-23 01:46 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半——这一轮只是不让它往中文档输入法里按真键）：开工按 `7d7e963` 读 `161 passed`（run `51115198098`）；改后 check run `51126294933`（apply 提交 `e3712f36`）`163 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`，新增两条单测在断言表里（`only_a_composing_input_method_stops_the_keys ... ok`、`a_fill_that_stopped_at_the_input_method_is_not_a_fill ... ok`）。`VERSION` 没动，`ACCEPTANCE.md` 三档一字未改。
@@ -886,3 +888,15 @@ ring-shot: yes  done-line: yes  failure: none
 - 没动：`VERSION`、`ACCEPTANCE.md` 三档、`ROADMAP.md`、`hands.rs`、`ink.rs`、`selfcheck.yml`。
 
 下一步：主人那台按一次「试一下手」，日志里那句话现在是 `输入法=无(布局=0x0804，…)` 还是 `输入法=转换中(…)`，一眼就能定 12:38 那 6 个字符的来路。
+
+## 12-23 补记之五十二：输入法停下时，气泡只说那句话（05:52）
+
+- 主人那台按下「试一下手」，若目标窗口的输入法在转换中，`fill` 会停手（01:46 那条守卫）。停手之后气泡说什么，以前没人看过：`verdict` 没有这一档，答案落到「手卡在第 3 步：字没进去（<`fill` 的 note>）」——九十来个字，其中「先把输入法切到英文再让我填」排在最后一句。
+- 现在 `stoppedBy: "ime"` 在 `verdict` 里有自己的一句话：「手停在输入法上：圈画了、点中了，这个窗口的输入法在转换中，真键没敢按——把输入法切到英文，再按一次「试一下手」」（55 字，气泡 320×92 装得下）。
+- 长理由不丢：第一次 `fill` 那行日志补上了 `说明=`（与 `再填一次` 那行同一个形状），三条路试过、正文没动这些细节留在 `%LOCALAPPDATA%\Tako\selfcheck.log` 里。
+- 判据是 `stopped_at_the_ime(fill)`，与 `interrupted(fill)`（主人接手）并列、各占一句；既不说「手过得去」，也不再说窗口把字丢了——那两句话各自指向不同的下一步动作，混成一句就没人照着做。
+- 单测 169 → 170（`a_fill_stopped_at_the_input_method_says_which_switch_to_flip`：开头是「手停在输入法上：」、不提「第 3 步」、不报「手过得去」、含「切到英文」、整句不超过 80 字）。
+- 跑测机验不了这一档（那台是英语布局，走不到停手），所以凭证是单测与 CI；这句文案第一次被真人读到，仍是主人那台按下一次的时候。
+- 没动：`VERSION`、`ACCEPTANCE.md` 三档、`ROADMAP.md`、`reach.rs`。
+
+下一步：仍是主人那台按一次「试一下手」——现在无论走到哪一档，气泡都是一句能读完的话；日志里那句 `输入法=…` 才定 12:38 那 6 个字符的来路。
