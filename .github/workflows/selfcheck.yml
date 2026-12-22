@@ -12,9 +12,10 @@ name: Self-check on the runner
 # nobody is using — not a stand-in for the owner's desktop, and not a change to ACCEPTANCE's three
 # columns.
 #
-# Everything goes through one step that writes its log in a `finally`: the first version put the
-# build in a step of its own, the job went red, and nothing landed in the repo to say why. A red
-# run that leaves no log is the same as no run.
+# Everything goes through one step that writes its log in a `finally`, and the answer is also spoken
+# as annotations on the job: a red run whose only witness is a log behind a token is the same as no
+# run. The first two attempts here went red with nothing landing in the repo to say why, which is
+# exactly what the annotation line is for.
 #
 # It runs when asked, and when this file changes. A check on every push would spend ten minutes of
 # build for an answer that only moves when the hands move.
@@ -142,6 +143,7 @@ jobs:
             $fail = $_.Exception.Message
             $log.Add("")
             $log.Add("FAILED: $fail")
+            Write-Output "::error title=the check did not finish::$fail"
           } finally {
             $log.Add("")
             $log.Add("ring-shot: $(if ($ring) { 'yes' } else { 'no' })  done-line: $(if ($done) { 'yes' } else { 'no' })  failure: $(if ($fail) { $fail } else { 'none' })")
@@ -150,9 +152,24 @@ jobs:
             if ($fail) { exit 1 }
           }
 
-      - name: Put the answer back in the repo
+      # The run page is a channel that cannot fail. `::notice::` lines come out as annotations on
+      # the job, which is how this answer stays readable even on a run whose commit step went red.
+      - name: Say it where it can be read
         if: always()
         shell: pwsh
+        run: |
+          if (-not (Test-Path .ci/selfcheck.txt)) {
+            Write-Output "::error title=no log::the check left no .ci/selfcheck.txt"
+            exit 0
+          }
+          Get-Content .ci/selfcheck.txt -Encoding utf8 |
+            Where-Object { $_ -match '墨圈|fill|记事本|exited|BUILD_EXIT|FAILED|ring|check ran|screen:' } |
+            Select-Object -First 25 |
+            ForEach-Object { Write-Output "::notice::$_" }
+
+      - name: Put the answer back in the repo
+        if: always()
+        shell: powershell
         run: |
           if (-not (Test-Path .ci/selfcheck.txt)) { "no log was written"; exit 0 }
           git config user.name "tako-bot"
@@ -162,6 +179,24 @@ jobs:
             if (Test-Path $shot) { git add $shot }
           }
           if (git diff --cached --quiet) { "nothing changed"; exit 0 }
-          git commit -m "ci: what the hands said on the runner"
-          git pull --rebase --autostash origin main
-          git push
+          $git = ''
+          try {
+            $git = (& git commit -m "ci: what the hands said on the runner" 2>&1 | Out-String)
+            "commit: $($git.Trim())"
+            for ($try = 1; $try -le 3; $try++) {
+              $git = (& git pull --rebase --autostash origin main 2>&1 | Out-String)
+              "pull ${try}: $($git.Trim())"
+              $git = (& git push 2>&1 | Out-String)
+              "push ${try}: $($git.Trim())"
+              if ($LASTEXITCODE -eq 0) { "pushed"; exit 0 }
+              Start-Sleep -Seconds 5
+            }
+            throw "push still refused: $($git.Trim())"
+          } catch {
+            # One line per annotation; the run page keeps them where no log-token is needed.
+            foreach ($line in (($git -split "`n") | Where-Object { $_.Trim() } | Select-Object -Last 6)) {
+              Write-Output "::error title=the answer did not land::$($line.Trim())"
+            }
+            Write-Output "::error title=the answer did not land::$($_.Exception.Message)"
+            exit 1
+          }
