@@ -135,7 +135,11 @@ jobs:
                 Start-Sleep -Milliseconds 250
                 $log.Add((Shot $bounds '.ci/selfcheck-ring2.png'))
               }
-              if ($text -match '墨圈已收') { $done = $true; break }
+              # The ring's closing line is no longer the last thing the check says: it asks `fill`
+              # one more question just before it. Stopping on the ring line alone cut that answer
+              # off mid-sentence, which is how the first attempt at this lost the very line it
+              # added. Wait for the line, not the shape of the log around it.
+              if ($text -match '再填一次' -and $text -match '墨圈已收') { $done = $true; break }
               if ($p.HasExited) { break }
               Start-Sleep -Milliseconds 100
             }
