@@ -1,0 +1,56 @@
+diff --git a/shell/src-tauri/src/selfcheck.rs b/shell/src-tauri/src/selfcheck.rs
+index 390cb6c..2ba343a 100644
+--- a/shell/src-tauri/src/selfcheck.rs
++++ b/shell/src-tauri/src/selfcheck.rs
+@@ -199,23 +199,10 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
+     let typed_after = document_text(&win);
+     say_body(&typed_after, "填之后");
+     let landed = landed(&fill, &typed_before, &typed_after);
+-    // The ring promises to leave by itself. Its 900 ms ran out while the click and the fill were
+-    // happening, so by now the window has its own answer to "did it go away" — and a ring still
+-    // standing over the control it named is the one failure worse than no ring at all.
+-    if let Some(gone) = ink::last_gone() {
+-        // The number that matters is how long the ring was on screen. The wait before its paint
+-        // landed is not part of the mark, and quoting it would credit a ring nobody ever saw.
+-        match gone.held_ms {
+-            Some(held) => eprintln!(
+-                "Tako self-check: 墨圈已收 visible={} 在屏上挂了 {} ms（从请求算 {} ms）",
+-                gone.visible, held, gone.after_ms
+-            ),
+-            None => eprintln!(
+-                "Tako self-check: 墨圈已收 visible={} 停了 {} ms（上屏没读回来）",
+-                gone.visible, gone.after_ms
+-            ),
+-        }
+-    }
++    // Asked before the ring's own line is printed, not after: the CI job stops this process as
++    // soon as it reads `墨圈已收`, and a question asked in the last half second never reaches the
++    // log. The ring's line is the check's own full stop; everything the check has to say belongs
++    // ahead of it.
+     // A second write of the same line, with nothing cleared. By now the document holds this check's
+     // own sixteen characters, so this is the case `fill` has to refuse rather than append to — and
+     // the case worth a line of its own, because it is also the shape of the one open question on the
+@@ -234,6 +221,23 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
+         again.get("readBack").and_then(|v| v.as_str()).unwrap_or("无"),
+         again.get("note").and_then(|v| v.as_str()).unwrap_or(""),
+     );
++    // The ring promises to leave by itself. Its 900 ms ran out while the click and the fill were
++    // happening, so by now the window has its own answer to "did it go away" — and a ring still
++    // standing over the control it named is the one failure worse than no ring at all.
++    if let Some(gone) = ink::last_gone() {
++        // The number that matters is how long the ring was on screen. The wait before its paint
++        // landed is not part of the mark, and quoting it would credit a ring nobody ever saw.
++        match gone.held_ms {
++            Some(held) => eprintln!(
++                "Tako self-check: 墨圈已收 visible={} 在屏上挂了 {} ms（从请求算 {} ms）",
++                gone.visible, held, gone.after_ms
++            ),
++            None => eprintln!(
++                "Tako self-check: 墨圈已收 visible={} 停了 {} ms（上屏没读回来）",
++                gone.visible, gone.after_ms
++            ),
++        }
++    }
+     say(
+         app,
+         &format!(
