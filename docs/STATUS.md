@@ -960,3 +960,15 @@ ring-shot: yes  done-line: yes  failure: none
 - 没动：`fill` 的任何判据、`verdict` 的任何一档、`VERSION`、`ACCEPTANCE.md`、`ROADMAP.md`、`ink.rs`、`hands.rs`、`selfcheck.yml`、`tauri.conf.json`。
 
 下一步：这一轮之后，主人那台的一次读数只需要两下——托盘「试一下手」，然后 Ctrl+V。拿到的那一段里会有 `输入法=…`、`fill 路数=…`、`读回链=…`，第 8 条（IME 判定 + 剪贴板第三通路）才有依据。
+
+## 12-23 补记之五十七：posted 字符要投到输入区，不是窗口框（10:52）
+
+- 病根在一条路的目标上：`reach.rs::post_text` 从 0.4.0 就这样写着「`WM_CHAR` per UTF-16 unit」，发的是 `win.hwnd`——记事本的框。框的窗口过程没有正文可接，消息就落在框上没了；这条路的说明也一直诚实地写「是否生效看前后两帧」，于是每一遍填字都在这里读回 `post=0`，靠 UIA 或真键收尾。跑测机上量过：改成投给输入区以后，同一台机器、同一个经典记事本，`post=16`。
+- 目标怎么找：`hands::text_area_hwnd(win)`——UIA 找正文元素、取它的 `CurrentNativeWindowHandle`，与 `set_message_text` 用的是同一个来源；取不到（窗口没有单独的输入区）才退回 `win.hwnd`。说明分两句（`post_note`）：有输入区说「字符已投递到输入区」，没有就说「窗口没有单独的输入区，字符投给了窗口本身」——读日志的人不用猜这一遍投到了哪。
+- 为什么这条比真键值得：它不经过键盘队列，也就不经过窗口的输入法。12-22 12:38 那 6 个字符（`wa'j'a`）是 `SendInput` 的按键被中文档输入法吃成了拼音的一部分；posted 字符是消息，输入法没有机会把它当成自己的输入。这条路上「多 6 个字符」的形状不存在。
+- 判据一条没改：posted 这条路仍只在「正文正好比投递前多出这句话」时算落定（`landed_chars` → `Landed::Whole`），多一个字、少一个字都照旧往下走或如实报数。改成投给输入区只换来「这一路终于能落定」，不换来「投出去就算成功」。
+- 跑测机读数（`.ci/selfcheck.txt`，提交 `e4967c9`）：第一遍 `fill 路数=postMessage 读回链=before=0 → post=16`，第二遍 `再填一次 ok=true 路数=postMessage … before=16 → post=32`——两遍都不再走真键（上一轮的第二遍是 `sendInput`、`keysIn=16 → keys=32`）；正文 16 个字码点逐位对上 `Tako 到 Windows 了`；气泡仍是「手过得去：圈画了、点中了、16 个字填进去了」。
+- 单测 176 → 177（`a_posted_line_never_calls_itself_landed`：`post_note` 两档都带「是否生效」、都不许出现「核实」，且两句不同）。Win32 那边没有单测——要一张真桌面，跑测机给了。
+- 没动：`fill` 的任何判据、`verdict` 的任何一档、`set_value` / `set_message_text` / `real_text` 三条路、`hands.rs`、`selfcheck.rs`、`VERSION`、`ACCEPTANCE.md`、`ROADMAP.md`、`tauri.conf.json`。
+
+下一步：这一条给第 8 条（IME 判定 + 剪贴板第三通路）留了个新问题——posted 这条路在浏览器、UWP、自绘界面里大概率不灵（它们的正文不是 `Edit`，`text_area_hwnd` 也取不到）。下一轮量的是「取不到输入区时退回窗口框，会不会把字符投到一个会回显的框里」，或者直接拿主人那台的读数（现在两下：托盘「试一下手」→ Ctrl+V）。
