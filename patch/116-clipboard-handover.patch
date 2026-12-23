@@ -154,10 +154,8 @@ index 938ffe6..8454f68 100644
 +}
 +
  /// Start this same program again and see whether it steps aside.
-@@ -1275,2 +1412,24 @@ mod tests {
-         assert!((1..=31).contains(&day), "{stamp}");
-     }
-+
+@@ -909,2 +1046,24 @@ mod tests {
+ 
 +    #[test]
 +    fn the_reading_handed_over_is_the_last_block_in_the_file() {
 +        let text = "=== 2026-12-23 08:00:00 ===\nfirst press\n=== 2026-12-23 09:00:00 ===\nsecond press\n";
@@ -179,4 +177,5 @@ index 938ffe6..8454f68 100644
 +        assert!(kept.contains(LOG_HINT), "{kept}");
 +        assert!(!kept.contains("复制"), "{kept}");
 +    }
- }
++
+     #[test]
