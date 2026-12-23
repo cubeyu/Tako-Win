@@ -479,11 +479,19 @@ fn click(win: &Win, rect: RECT, clicks: u32, gate: &mut Gate) -> Value {
     real_click(win, x, y, clicks, gate)
 }
 
-/// Background character input: `WM_CHAR` per UTF-16 unit. Same window class
-/// caveat as `post_click`.
+/// Background character input: `WM_CHAR` per UTF-16 unit, at the typing area's own control when the
+/// window has one. Same window class caveat as `post_click`.
+///
+/// The frame is only the target of last resort. A `WM_CHAR` posted at Notepad's frame is handled by
+/// the frame, which has no text to append and drops it — so this route read back nothing and every
+/// fill fell through to a route that needs more of the owner's screen. The page's own control takes
+/// the same characters as messages: no keyboard queue, no input method in front of them, nothing to
+/// take a composing IME's part.
 fn post_text(win: &Win, text: &str) -> Option<Value> {
+    let area = crate::hands::text_area_hwnd(win);
+    let target = area.unwrap_or(win.hwnd);
     for unit in text.encode_utf16() {
-        if unsafe { PostMessageW(win.hwnd, WM_CHAR, WPARAM(unit as usize), LPARAM(1)) }.is_err() {
+        if unsafe { PostMessageW(target, WM_CHAR, WPARAM(unit as usize), LPARAM(1)) }.is_err() {
             return None;
         }
     }
@@ -492,8 +500,17 @@ fn post_text(win: &Win, text: &str) -> Option<Value> {
         "method": "postMessage",
         "chars": text.chars().count(),
         "verified": false,
-        "note": "字符已投递，是否生效看这一步的前后两帧",
+        "note": post_note(area.is_some()),
     }))
+}
+
+/// Where the posted characters went, in the sentence the trail keeps.
+fn post_note(at_the_area: bool) -> &'static str {
+    if at_the_area {
+        "字符已投递到输入区，是否生效看这一步的前后两帧"
+    } else {
+        "窗口没有单独的输入区，字符投给了窗口本身，是否生效看这一步的前后两帧"
+    }
 }
 
 /// Real typing through `SendInput`, one UTF-16 unit per event, stopping between
@@ -1180,6 +1197,16 @@ mod tests {
     fn a_client_point_packs_y_above_x() {
         assert_eq!(client_lparam(10, 20), LPARAM(0x0014_000A));
         assert_eq!(client_lparam(-1, -1), LPARAM(0xFFFF_FFFFu32 as isize));
+    }
+
+    #[test]
+    fn a_posted_line_never_calls_itself_landed() {
+        for at_the_area in [true, false] {
+            let word = post_note(at_the_area);
+            assert!(word.contains("是否生效"), "{word}");
+            assert!(!word.contains("核实"), "{word}");
+        }
+        assert_ne!(post_note(true), post_note(false));
     }
 
     #[test]
