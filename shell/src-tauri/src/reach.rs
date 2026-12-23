@@ -606,6 +606,18 @@ fn may_replace(clear: bool, before: &str) -> bool {
     clear || before.trim().is_empty()
 }
 
+/// Whether posted characters may be added on top of this text.
+///
+/// `WM_CHAR` goes in at the caret and deletes nothing: the old text stays and the line follows it.
+/// An append asks for exactly that, and a replacing fill only gets it honestly over an empty
+/// document, where adding and writing are the same thing. [`may_replace`] answers a different
+/// question — the value pattern and the window message both write the whole document, so they are
+/// allowed to overwrite. Posting is not, and growth alone cannot tell the two apart: 16 characters
+/// onto 16 is the whole line by the count, with both copies still in the page.
+fn may_append(clear: bool, before: &str) -> bool {
+    !clear || before.trim().is_empty()
+}
+
 /// The window's own way to take the characters: UIA's value pattern.
 ///
 /// Notepad on Win11 refuses posted `WM_CHAR`, and the real keys need the window in front. Its text
@@ -781,7 +793,16 @@ fn fill_in(
         // leaves nothing to compare against, and that answer stays the proposal it always was.
         let before = document_text(win);
         stage(trail, "before", before.as_deref());
-        if let Some(done) = post_text(win, text) {
+        // Characters posted at the caret cannot take the old text with them. Over a written page the
+        // route would leave that text in place and put the line after it, and the growth would read
+        // back as the whole line — the second fill of 12-23 10:52 (`before=16 → post=32`) was called
+        // a fill with both copies in the page. An unreadable document keeps its proposal: nothing is
+        // known about what is in there, so nothing is overwritten and nothing is claimed.
+        let free = before.as_deref().map_or(true, |before| may_append(clear, before));
+        if !free {
+            stage_word(trail, "post", "跳过(正文里已有字)");
+        }
+        if let Some(done) = free.then(|| post_text(win, text)).flatten() {
             let after = match &before {
                 Some(_) => document_text(win),
                 None => None,
@@ -1207,6 +1228,22 @@ mod tests {
             assert!(!word.contains("核实"), "{word}");
         }
         assert_ne!(post_note(true), post_note(false));
+    }
+
+    #[test]
+    fn posted_characters_do_not_land_on_a_page_that_is_already_written() {
+        // 空的（或只有空白）页面：接上去与写进去是同一件事
+        assert!(may_append(true, ""));
+        assert!(may_append(true, " \r\n\t "));
+        // 说了 append 的调用方本来就要接在后面
+        assert!(may_append(false, "Tako 到 Windows 了"));
+        // 说了清空的调用方：页面里已经有字，投递只会接在后面
+        assert!(!may_append(true, "Tako 到 Windows 了"));
+        // 光看增长量分辨不出这件事——这正是这道守卫存在的理由
+        assert_eq!(
+            landed_chars("Tako 到 Windows 了", "Tako 到 Windows 了Tako 到 Windows 了", "Tako 到 Windows 了"),
+            Landed::Whole
+        );
     }
 
     #[test]
