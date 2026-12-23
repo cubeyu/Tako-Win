@@ -878,6 +878,15 @@ fn verdict(ringed: bool, click: &Value, fill: &Value, landed: bool) -> String {
         // here is the switch to flip.
         return "手停在输入法上：圈画了、点中了，这个窗口的输入法在转换中，真键没敢按——把输入法切到英文，再按一次「试一下手」".to_string();
     }
+    // The line went in and something else went in with it: `off_by` counted the extras and left them
+    // on the answer. The branch below reads `verified` and would say 「字没进去」 over a document
+    // that holds the whole line — 12-22 12:38, the one reading this check still lacks. Say what is
+    // true instead, and name the switch that is worth flipping before the next press.
+    if let Some(extra) = fill.get("extra").and_then(|v| v.as_u64()) {
+        return format!(
+            "手进去了，没落干净：点中了、字也在里面，正文还多出 {extra} 个别的字——多半是输入法带的，切到英文再按一次「试一下手」"
+        );
+    }
     if !landed {
         // `fill` knows which route it took — a dropped `WM_CHAR`, or real keys the window did not
         // take — and says so in `note`. Repeating that beats guessing "it dropped the post" about a
@@ -945,6 +954,27 @@ mod tests {
         assert!(line.contains("切到英文"), "the owner is told what to do: {line}");
         // The bubble is 320x92: the long reason belongs in the log, not in the sentence.
         assert!(line.chars().count() <= 80, "{} characters: {line}", line.chars().count());
+    }
+
+    #[test]
+    fn a_fill_that_landed_with_other_words_says_the_line_is_in_there() {
+        let click = json!({ "ok": true, "method": "postMessage" });
+        // 12-22 12:38 on the owner's desk: the line went in, six characters of somebody else's
+        // pinyin went in with it. `fill` counts them and leaves the count on the answer.
+        let fill = json!({
+            "ok": true,
+            "method": "postMessage",
+            "chars": 16,
+            "verified": false,
+            "extra": 6,
+            "note": "字符投递了，正文比这句话多 6 个字符——别的字符也进去了",
+        });
+        let line = verdict(true, &click, &fill, false);
+        assert!(line.contains("6 个别的字"), "says how many extras: {line}");
+        assert!(!line.contains("没进去"), "the line did go in: {line}");
+        assert!(!line.contains("第 3 步"), "not the window dropping it: {line}");
+        assert!(line.contains("切到英文"), "the owner is told what to do: {line}");
+        assert!(line.chars().count() <= 60, "{} characters: {line}", line.chars().count());
     }
 
     #[test]

@@ -984,6 +984,14 @@ fn verified(mut done: Value, grew: usize) -> Value {
 /// The characters went somewhere; the line did not arrive whole. Not a fill, and not one to build a
 /// second attempt on top of: what is already in the document is the owner's page.
 fn off_by(mut done: Value, seen: Landed) -> Value {
+    // How far off, as a number beside the sentence: the bubble used to read only the sentence's
+    // first half and say the words did not go in over a document that grew by the line plus six —
+    // 12-22 12:38, where the line landed and the report called it a miss.
+    if let Landed::Over(extra) = seen {
+        if let Some(map) = done.as_object_mut() {
+            map.insert("extra".to_string(), json!(extra));
+        }
+    }
     if let Some(map) = done.as_object_mut() {
         map.insert("verified".to_string(), json!(false));
         map.insert(
@@ -1036,6 +1044,13 @@ fn took(before: &str, after: &str, text: &str, clear: bool) -> bool {
 
 /// The real-key answer, now that the document has been read back.
 fn landed(mut done: Value, seen: Landed) -> Value {
+    // The same number on the keys' answer: whichever route delivered the line, a reader that is not
+    // allowed to parse Chinese needs the count to say «in there, plus six» instead of «not in there».
+    if let Landed::Over(extra) = seen {
+        if let Some(map) = done.as_object_mut() {
+            map.insert("extra".to_string(), json!(extra));
+        }
+    }
     if let Some(map) = done.as_object_mut() {
         map.insert("verified".to_string(), json!(seen == Landed::Whole));
         map.insert(
@@ -1276,6 +1291,7 @@ mod tests {
         assert_eq!(over.get("verified").and_then(|v| v.as_bool()), Some(false));
         let note = over.get("note").and_then(|v| v.as_str()).unwrap_or("");
         assert!(note.contains("多 6 个"), "{note}");
+        assert_eq!(over.get("extra").and_then(|v| v.as_u64()), Some(6));
         let short = landed(json!({ "ok": true }), Landed::Short(10));
         let note = short.get("note").and_then(|v| v.as_str()).unwrap_or("");
         assert!(note.contains("少 10 个"), "{note}");
@@ -1284,6 +1300,10 @@ mod tests {
         assert_eq!(posted.get("verified").and_then(|v| v.as_bool()), Some(false));
         let note = posted.get("note").and_then(|v| v.as_str()).unwrap_or("");
         assert!(note.contains("多 6 个"), "{note}");
+        // 多出来几个是一个数，不只是一句话里的一段：气泡要据此说「这行进去了」，而不是照着
+        // 句子的前半截说「字没进去」——12-22 12:38 就是这个错报。
+        assert_eq!(posted.get("extra").and_then(|v| v.as_u64()), Some(6));
+        assert!(short.get("extra").is_none(), "少字的那一边没有多出来的字");
         // 读不回来的正文不冒充核实
         let unread = landed(json!({ "ok": true }), Landed::Unread);
         assert_eq!(unread.get("verified").and_then(|v| v.as_bool()), Some(false));
