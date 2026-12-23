@@ -974,3 +974,16 @@ ring-shot: yes  done-line: yes  failure: none
 - 没动：`fill` 的任何判据、`verdict` 的任何一档、`set_value` / `set_message_text` / `real_text` 三条路、`hands.rs`、`selfcheck.rs`、`VERSION`、`ACCEPTANCE.md`、`ROADMAP.md`、`tauri.conf.json`。
 
 下一步：这一条给第 8 条（IME 判定 + 剪贴板第三通路）留了个新问题——posted 这条路在浏览器、UWP、自绘界面里大概率不灵（它们的正文不是 `Edit`，`text_area_hwnd` 也取不到）。下一轮量的是「取不到输入区时退回窗口框，会不会把字符投到一个会回显的框里」，或者直接拿主人那台的读数（现在两下：托盘「试一下手」→ Ctrl+V）。
+
+## 12-23 补记之五十八：说了清空的填字，不能把新行接在旧行后面（11:52）
+
+- 病根在一条路的能力与一份判据之间：posted 字符落在光标处，只能往后接、删不掉任何东西；判据却只数增长量。页面里本来有 16 个字，投进去 16 个，`landed_chars` 算出「正好等于这句话」，`Landed::Whole`、`verified: true`——旧字还在，新行接在后面，答案说填进去了。`may_replace` 回答的不是这个问题：它能说的是「整篇重写可不可以」，值模式与窗口消息都会整篇重写，投递不会。
+- 这条路在主路上：`reach.rs` 的命令入口 `let clear = command.get("clear").and_then(|v| v.as_bool()).unwrap_or(true);`——主人让 Tako 往一个已经有字的输入框里填，走的就是 `clear: true`。
+- 判据：`may_append(clear, before) = !clear || before.trim().is_empty()`。只有两种情况放行——调用方明说了接在后面，或页面本来就是空的（空页面上接与写是同一件事）。正文读不到（`None`）保持原来的提议：不知道里面有什么，就不覆盖、也不冒充。
+- 跳过要留痕：读回链里多一截 `post=跳过(正文里已有字)`，日志能看出这一遍为什么没投。`dropped` 不动——没投出去，就没有东西掉了。
+- 后面三条路不受影响：`set_value` 与 `set_message_text` 本来就按 `may_replace` 管、会整篇重写；真键那条先 `Ctrl+A` 再打，也是替换。说了清空的那次填字仍然替换，只是不再由投递完成。
+- 自检第二遍一直诚实：`selfcheck.rs` 第 261 行那句就是 `"clear": false`，注释写着 `with nothing cleared`——它要的就是把同一行再写一遍、接在后面。所以跑测机读数 `before=16 → post=32`、`ok=true` 不是假通过，这一轮没有动它。代价是跑测机答不了这道守卫：自检从不清主人已写的正文。
+- 单测 177 → 178（`posted_characters_do_not_land_on_a_page_that_is_already_written`：空页与只有空白的页放行、`clear: false` 放行、`clear: true` 加已写字不放行，并把「16 接 16 也读成 `Landed::Whole`」钉成断言——那就是这道守卫存在的理由）。
+- 没动：`fill` 的任何判据、`verdict` 的任何一档、`post_text` 的目标（仍先输入区、再窗口框）、`set_value` / `set_message_text` / `real_text`、`selfcheck.rs`、`VERSION`、`ACCEPTANCE.md`、`ROADMAP.md`。
+
+下一步：给自检加第三遍——`clear: true` 打在自己刚写的那页上，读回该是 16 个字（`value=16` 或 `keys` 那条），不是 32。那一遍才是这道守卫的真桌面凭证；在此之前，能说的只有断言与代码。
