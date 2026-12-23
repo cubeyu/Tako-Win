@@ -20,9 +20,10 @@ name: Self-check on the runner
 # It runs when asked, and when this file changes. A check on every push would spend ten minutes of
 # build for an answer that only moves when the hands move.
 #
-# The check now also asks `fill` a second time, onto the sixteen characters it just wrote, with
-# nothing cleared: `再填一次` in the log is that answer. A write that refuses to land on text already
-# there is what keeps a doubled line from being explained by "it simply ran twice".
+# The check asks `fill` twice more: a second pass onto the sixteen characters it just wrote, with
+# nothing cleared (`再填一次`), and a third pass that says the old text would be replaced
+# (`第三遍(说清空)`). The second shows a refused append; the third leaves the sixteen, not a third
+# copy.
 
 on:
   workflow_dispatch:
@@ -84,9 +85,9 @@ jobs:
           $ring = $false
           $done = $false
           # `done-shot` is the picture of the document the check typed into. It has to be taken
-          # between the `再填一次` line and the moment the check stops its own Notepad: after that
-          # close there is no document left to photograph, and an empty desktop would be filed as
-          # the evidence.
+          # between the third-pass `第三遍(说清空)` line and the moment the check stops its own
+          # Notepad: after that close there is no document left to photograph, and an empty desktop
+          # would be filed as the evidence.
           $doneShot = $false
           try {
             Add-Type -AssemblyName System.Windows.Forms
@@ -144,10 +145,11 @@ jobs:
               # one more question just before it. Stopping on the ring line alone cut that answer
               # off mid-sentence, which is how the first attempt at this lost the very line it
               # added. Wait for the line, not the shape of the log around it.
-              # The check holds its own Notepad open for 900 ms after printing `再填一次` so that
-              # this picture can be taken: that line is what says the second fill answered, and the
-              # document it wrote into is still on screen. Shoot once, on it.
-              if (-not $doneShot -and $text -match '再填一次') {
+              # The check holds its own Notepad open for 900 ms after printing the third-pass
+              # `第三遍(说清空)` line so that this picture can be taken: that line is what says the
+              # clearing fill answered, and the sixteen-character page it left behind is still on
+              # screen. Shoot once, on it.
+              if (-not $doneShot -and $text -match '第三遍') {
                 $doneShot = $true
                 $log.Add("done line at $([math]::Round(((Get-Date) - $script:began).TotalSeconds, 1)) s — shooting")
                 $log.Add((Shot $bounds '.ci/selfcheck.png'))
@@ -157,8 +159,8 @@ jobs:
               Start-Sleep -Milliseconds 100
             }
             $log.Add("check ran $([math]::Round(((Get-Date) - $script:began).TotalSeconds, 1)) s: ring=$ring done=$done exited=$($p.HasExited)")
-            # A check that never reached `再填一次` (it stopped at step 3, or the Notepad never came
-            # up) still gets a picture of whatever it was looking at, taken here instead.
+            # A check that never reached the third-pass `第三遍` line (it stopped at step 3, or the
+            # Notepad never came up) still gets a picture of whatever it was looking at, taken here instead.
             if (-not $doneShot) {
               Start-Sleep -Milliseconds 400
               $log.Add((Shot $bounds '.ci/selfcheck.png'))
