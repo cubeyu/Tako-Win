@@ -7,13 +7,12 @@ from __future__ import annotations
 
 import contextlib
 import json
-import os
 import shutil
 import subprocess
 from pathlib import Path
 
 import brain
-from settings import CONFIG, LIGHT_MODEL, MODEL
+from settings import CONFIG, LIGHT_MODEL, MODEL, WINDOWS
 ENV = "TAKO_PROVIDER_KEY"
 # All of them answer OpenAI's Responses API, which is all Codex speaks. `page` is where the owner makes a key.
 # DeepSeek and Qwen were run through Tako's scenes; Kimi and GLM only by their documentation until someone with a key tries.
@@ -27,7 +26,7 @@ PRESETS = {
 
 def services():
     """What the panel offers, in this order; the last one is any other address that speaks Responses, such as a relay."""
-    return [*({"id": key, "name": value["name"], "page": value["page"]} for key, value in PRESETS.items()), {"id": "custom", "name": "其他 / 中转站", "page": ""}]
+    return [{"id": key, "name": value["name"], "page": value["page"]} for key, value in PRESETS.items()] + [{"id": "custom", "name": "其他 / 中转站", "page": ""}]
 
 
 def _key(found):
@@ -116,12 +115,24 @@ def address(base_url):
 _last_wire = "responses"
 
 
+def _curl_path():
+    """Where curl lives: first whatever the PATH knows, then the Mac's own /usr/bin/curl. Windows has no /usr/bin, so a missing PATH curl means there is none."""
+    found = shutil.which("curl")
+    if found:
+        return found
+    if not WINDOWS and Path("/usr/bin/curl").exists():
+        return "/usr/bin/curl"
+    return None
+
+
 def _curl(url, key, body=None):
     """Through the system's curl: it trusts what this machine trusts (a proxy's certificate in the store), as Codex does.
     Looked up on PATH — `/usr/bin/curl` only exists on a Mac, and a hard-coded path there is why a working gateway
     used to be reported as "cannot connect". The key goes in on stdin, never in an argument another process could see.
-    Returns (status, body); status 0 when nothing answered."""
-    curl = shutil.which("curl") or ("curl.exe" if os.name == "nt" else "/usr/bin/curl")
+    Returns (status, body, missing_curl); status 0 when nothing answered."""
+    curl = _curl_path()
+    if curl is None:
+        return 0, "", True
     # The request flags go in before `-H`, which must stay glued to its `@-`: an edit that inserted them
     # one slot later split the pair, so curl read `-X` as the header and `POST` as a host — every POST probe
     # came back 000 and a working gateway was reported as speaking neither wire.
@@ -133,9 +144,9 @@ def _curl(url, key, body=None):
     try:
         done = subprocess.run(command, input=headers, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20)
     except (OSError, subprocess.SubprocessError):
-        return 0, ""
+        return 0, "", False
     text, _, code = done.stdout.rpartition("\n")
-    return (int(code) if code.isdigit() else 0), text
+    return (int(code) if code.isdigit() else 0), text, False
 
 
 def check(service, key, base_url="", model=""):
@@ -146,7 +157,9 @@ def check(service, key, base_url="", model=""):
     root = known["base_url"] if known else address(base_url)
     if not root:
         return "先填中转站或服务商的地址。", []
-    code, body = _curl(f"{root}/models", key)
+    code, body, missing_curl = _curl(f"{root}/models", key)
+    if missing_curl:
+        return "这台电脑上找不到 curl，装一个或改用系统自带的。", []
     if not code:
         return f"连不上{' ' * name[0].isascii()}{name}，检查地址和网络后再试。", []
     if code in (401, 403):
@@ -169,13 +182,15 @@ def check(service, key, base_url="", model=""):
         # gateway that simply does not carry that model answer 400 twice, so "pick a model" was shown as
         # "speaks neither wire" — the same red line as a broken request.
         probe_model = wanted or (names[0] if names else "gpt-4o-mini")
-        spoke, _ = _curl(f"{root}/responses", key,
+        spoke, _, missing_curl = _curl(f"{root}/responses", key,
                          json.dumps({"model": probe_model, "input": "hi", "max_output_tokens": 1}))
+        if missing_curl:
+            return "这台电脑上找不到 curl，装一个或改用系统自带的。", names
         if spoke != 200:
             # A relay that speaks only Chat Completions is still usable — Codex is told which wire to use — so ask
             # the other one before turning the owner away. The old build refused here without ever asking.
             probe = json.dumps({"model": probe_model, "messages": [{"role": "user", "content": "hi"}], "max_tokens": 1})
-            spoke, _ = _curl(f"{root}/chat/completions", key, probe)
+            spoke, _, _ = _curl(f"{root}/chat/completions", key, probe)
             if spoke != 200:
                 return "这个地址既不接 Responses 也不接 Chat Completions，换一个中转站或服务商。", names
             _last_wire = "chat"
