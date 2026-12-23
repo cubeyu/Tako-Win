@@ -1,0 +1,18 @@
+diff --git a/docs/STATUS.md b/docs/STATUS.md
+index 5b9fc31..aeeece8 100644
+--- a/docs/STATUS.md
++++ b/docs/STATUS.md
+@@ -989 +991,13 @@ ring-shot: yes  done-line: yes  failure: none
+ 下一步：给自检加第三遍——`clear: true` 打在自己刚写的那页上，读回该是 16 个字（`value=16` 或 `keys` 那条），不是 32。那一遍才是这道守卫的真桌面凭证；在此之前，能说的只有断言与代码。
++
++## 12-23 补记之五十九：自检第三遍，说清空的那次不再由投递完成（12:56）
++
++- 上一轮那道守卫（`may_append`）当时只有断言与代码：跑测机答不了，因为自检从不清主人已写的正文——第一遍 `clear: leftover`、第二遍 `clear: false`。这一轮在第二遍之后加了第三遍 `clear: true`，页面里 32 个字时让它说清空，正好把守卫放到桌面上来答。
++- 跑测机读数（`.ci/selfcheck.txt`，提交 `34a469d`，21,753 B）：`第三遍(说清空) ok=true 路数=uia 读回链=before=32 → post=跳过(正文里已有字) → valueIn=32 → value=16 → 输入法=无(布局=0x0409，不是远东布局) 说明=字符经界面自动化写入，正文读回核实 之后正文 16 个字`。投递这一截被跳过（`post=跳过(正文里已有字)`），值模式整篇重写（`valueIn=32 → value=16`），最后 16 个字，不是第三份拷贝。
++- 前两遍形状没变：第一遍 `before=0 → post=16`，第二遍 `before=16 → post=32`（`clear: false`，接在后面本来就是它要的）；第三遍才是说清空的那一遍。
++- 落点全在 `selfcheck.rs::walk`：第二遍 `again` 之后追加第三遍 `reset = reach::run("fill", … "clear": true)`，读回 `after_reset`，一行 `note!` 把 `ok / 路数 / 读回链 / 说明 / 之后正文字数` 写进日志；`verdict` 主句不参与第三遍，气泡仍只报第一遍的结果。
++- 单测这一轮没新增：改动是 `walk` 里的流程代码，纯函数断言一条没碰；`178 passed`（run `51250948687`）。
++- 已知缺口：done-shot 仍在看见 `再填一次` 那一帧拍，也就是第三遍跑之前；截图里还是两份拷贝的 32 个字，第三遍收尾的 16 个字没有画面凭证，只有日志读回链。
++- 没动：`fill` 的任何判据、`verdict` 的任何一档、`post_text` / `set_value` / `set_message_text` / `real_text`、`reach.rs`、`ink.rs`、`hands.rs`、`VERSION`、`ACCEPTANCE.md`、`ROADMAP.md`。
++
++下一步：把 done-shot 的触发行从 `再填一次` 挪到 `第三遍`，让截图也落在收尾的 16 个字上；主人那台的一次读数仍只需要两下——托盘「试一下手」，然后 Ctrl+V。
