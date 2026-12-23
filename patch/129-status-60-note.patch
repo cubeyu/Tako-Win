@@ -1,0 +1,17 @@
+diff --git a/docs/STATUS.md b/docs/STATUS.md
+index aeeece8..c8770ae 100644
+--- a/docs/STATUS.md
++++ b/docs/STATUS.md
+@@ -1003 +1005,12 @@ ring-shot: yes  done-line: yes  failure: none
+ 下一步：把 done-shot 的触发行从 `再填一次` 挪到 `第三遍`，让截图也落在收尾的 16 个字上；主人那台的一次读数仍只需要两下——托盘「试一下手」，然后 Ctrl+V。
++
++## 12-23 补记之六十：收尾截图挪到第三遍那一帧（13:52）
++
++- 上一轮（补记之五十九）留下的已知缺口：done-shot 仍在看见 `再填一次` 那一帧拍，也就是第三遍跑之前；截图里是两份拷贝的 32 个字，收尾 16 字只有日志读回链、没有画面凭证。这一轮把 `.github/workflows/selfcheck.yml` 的触发正则从 `再填一次` 改成 `第三遍`，截图落在第三遍 `第三遍(说清空)` 那一行之后、记事本被关掉之前的 900 ms 停留里。
++- 跑测机读数（run `51259296993`，`.ci/selfcheck.txt` 提交 `aa88b4cc`，21,755 B）：`done line at 12.2 s — shooting`、`check ran 13.1 s: ring=True done=True exited=False`、`ring-shot: yes  done-line: yes  failure: none`；第三遍链没变：`第三遍(说清空) ok=true 路数=uia 读回链=before=32 → post=跳过(正文里已有字) → valueIn=32 → value=16 → 输入法=无(布局=0x0409，不是远东布局) 说明=字符经界面自动化写入，正文读回核实 之后正文 16 个字`。
++- 画面凭证（`.ci/selfcheck.png`，提交 `968796ae`，200,627 B，1024×768）：记事本正文只剩一行「Tako 到 Windows 了」，光标 Ln1 Col1；不再是上一版两行 32 字。截图与日志 `value=16` 对上，五十九那条缺口关掉。
++- 改动两处：工作流里三处注释（第二遍 / 第三遍说明、fallback 说明）跟着触发词改；`selfcheck.rs` 对应注释从「reads `再填一次`」改成「reads the third-pass `第三遍(说清空)` line」。填字判据、三条路、`verdict` 一档没碰。
++- 单测这一轮没新增：触发正则在工作流里、注释在 Rust 里，都不进断言；`178 passed`（run `51259296848`）。
++- 没动：`fill` 的任何判据、`verdict` 的任何一档、`post_text` / `set_value` / `set_message_text` / `real_text`、`reach.rs`、`ink.rs`、`hands.rs`、`VERSION`、`ACCEPTANCE.md`、`ROADMAP.md`。
++
++下一步：跑测机这边点得中、填得进、圈肉眼可见都已有画面与读回链；剩下的硬缺口仍是主人那台一次 IME 读数（托盘「试一下手」→ Ctrl+V）。第 8 条「IME 判定 + 剪贴板第三通路」按 ROADMAP 排在 7 之后，等主人那台的表态再动。
