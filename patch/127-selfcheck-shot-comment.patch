@@ -1,0 +1,11 @@
+diff --git a/shell/src-tauri/src/selfcheck.rs b/shell/src-tauri/src/selfcheck.rs
+index 2a03cfd..0820dda 100644
+--- a/shell/src-tauri/src/selfcheck.rs
++++ b/shell/src-tauri/src/selfcheck.rs
+@@ -294,4 +294,4 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
+     // press, and the window stayed there afterwards. It goes now, and the 900 ms is for the capture:
+-    // the CI job takes its picture when it reads `再填一次` above, and a window killed in the same
+-    // millisecond as that line would leave the picture showing an empty desktop.
++    // the CI job takes its picture when it reads the third-pass `第三遍(说清空)` line above, and
++    // a window killed in the same millisecond as that line would leave an empty desktop.
+     std::thread::sleep(Duration::from_millis(NOTEPAD_SHOT_MS));
