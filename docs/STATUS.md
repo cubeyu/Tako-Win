@@ -1030,7 +1030,7 @@ ring-shot: yes  done-line: yes  failure: none
 ## 12-24 补记之六十二：给 ladder 比对纯函数补单测（01:51）
 
 - 背景：0.4.x 剩余全真机验收项（主人那台一次 IME 读数），第 8 条按 ROADMAP 不提前；brain 现有逻辑本地核对未发现可证伪缺陷。这一轮把第 3 条（提醒 / 日程比对）里四个一直没有直接单测的纯函数钉住，防后续回归。
-- 覆盖：`names_in`（最长名胜出 / 短名不在文本不保留 / 两字门槛 / 去空白后匹配 / 无命中）、`meeting_line`（会前窗口内命中 held 的人 / 窗口外或他人返回 None / 已说过不再说）、`next_meeting_moment`（空与全过期返回 None / 返回下一个会前 LEAD 时点）、`reminder_items`（命中有人名的未完成提醒 / 已完成丢弃 / dismissed 丢弃 / 已 held 去重）。
+- 覆盖：`names_in`（最长名名胜出 / 短名不在文本不保留 / 两字门槛 / 去空白后匹配 / 无命中）、`meeting_line`（会前窗口内命中 held 的人 / 窗口外或他人返回 None / 已说过不再说）、`next_meeting_moment`（空与全过期返回 None / 返回下一个会前 LEAD 时点）、`reminder_items`（命中有人名的未完成提醒 / 已完成丢弃 / dismissed 丢弃 / 已 held 去重）。
 - 边界：纯测试文件，不改任何产品行为、请求路径、填字判据与守卫；不引入 Electron、不退纯坐标、只填不发一条没碰。
 - 本地自证：`test_ladder.py` 15 OK；相邻 `test_hub` / `test_memory` / `test_intents` 复跑全绿。`test_guards.py` 的 5 failures / 1 errors 仍是 Linux 临时目录与符号链接行为差异，基线同数，未当回归修。
 - CI：check.yml run `51399141235`，`178 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`。`windows.yml` 的 Python 裁判与打包结论未读到，未核实。
