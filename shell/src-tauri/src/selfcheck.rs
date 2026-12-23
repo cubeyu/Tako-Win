@@ -268,6 +268,27 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
         again.get("readBack").and_then(|v| v.as_str()).unwrap_or("无"),
         again.get("note").and_then(|v| v.as_str()).unwrap_or(""),
     );
+    // A third write that says the old text would be replaced. The posted route cannot take the old
+    // text with it: over a page already holding this check's line it has to refuse to post, and a
+    // whole-document route rewrites the page instead. This is the reading behind the guard the
+    // posted route carries: a posted fill that appended onto a written page left two copies in the
+    // document and still called itself landed (12-23 11:52). The page now holds thirty-two
+    // characters after the second pass; what the third write leaves behind has to be the sixteen,
+    // not a third copy, and the trail has to say the posted route skipped rather than appended.
+    let reset = crate::reach::run(
+        "fill",
+        &json!({ "command": "fill", "window": win.id().to_string(), "at": at, "value": LINE, "clear": true }),
+        steps,
+    );
+    let after_reset = document_text(&win);
+    note!(
+        "Tako self-check: 第三遍(说清空) ok={} 路数={} 读回链={} 说明={} 之后正文 {} 个字",
+        reset.get("ok").and_then(|v| v.as_bool()).unwrap_or(false),
+        reset.get("method").and_then(|v| v.as_str()).unwrap_or("无"),
+        reset.get("readBack").and_then(|v| v.as_str()).unwrap_or("无"),
+        reset.get("note").and_then(|v| v.as_str()).unwrap_or(""),
+        after_reset.as_deref().map_or(0, |text| text.chars().count()),
+    );
     // The one window on screen this check owns: the Notepad it started, holding a temp file of its
     // own making. On the owner's desktop nothing else ever puts it away — the check ran from a tray
     // press, and the window stayed there afterwards. It goes now, and the 900 ms is for the capture:
