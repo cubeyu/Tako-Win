@@ -1,0 +1,26 @@
+diff --git a/docs/STATUS.md b/docs/STATUS.md
+index 2096d04..e1a4b19 100644
+--- a/docs/STATUS.md
++++ b/docs/STATUS.md
+@@ -29,3 +29,5 @@
+ > 07:52 这一轮有代码改动（见补记之五十四）：`fill` 的读数以前只在自检里留——可 12-22 12:38 那 6 个字符不是自检按的，是模型让它往一个开着中文输入法的记事本里填的，那一遍一个字都没留下。现在 `fill` 自己判断这一遍落没落定：`verified: true` 的不记，其余（停手、少 N 个、多 N 个、一条路都没走通）记一行 `fill 没落定 路数=… 停手=… 说明=… 读回链=…`，行首带本地时间，写进同一个 `%LOCALAPPDATA%\Tako\selfcheck.log`。主人不必再按自检——下次真让 Tako 填一次，那行就在。落盘只加了 `selfcheck::keep`（复用 `log_line` 与 `now_text`），不复制路径与追加逻辑；新增 2 条单测，其中一条把 12:38 那个「多 6 个字符」的形状钉成断言。`173 passed`（run `51201498857`）。下一行是 06:57 那一轮。
+-> 最后核对：2026-12-23 07:52 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半——这一轮只让「没落定」的那一次自己留一行）：开工按 `33964065` 读 `171 passed`（run `51193760144`）；改后 check run `51201498857`（apply 提交 `9afaa42`）`173 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`，两条新单测在断言表里（`a_fill_that_settled_leaves_nothing_in_the_log ... ok`、`an_unsettled_fill_leaves_its_route_and_its_chain_in_the_log ... ok`）；`fill` 的读数此后不再只来自自检。改的只有 `reach.rs` 与 `selfcheck.rs`（patch `112`，3,930 B，按 commit 读回逐字节相同，落地后 `reach.rs` 64,743 B、`selfcheck.rs` 58,352 B）。`VERSION` 没动；`ACCEPTANCE.md` 只在 `fill` 那行补了这一句，三档一字未改。
++> 08:52 这一轮有代码改动（见补记之五十五）：12:38 那一遍的病根不在填字前的那道守卫，而在气泡——`fill` 明明把这句话填进去了（16 个字，外加 6 个别的），`verdict` 只看 `verified`，对着已经落进去的一行报「手卡在第 3 步：字没进去（字符投递了，正文比这句话多 6 个字符——别的字符也进去了）」。现在「多出几个」是答案里的一个数（`off_by` / `landed` 在 `Over(n)` 时挂 `extra: n`），气泡多一档：「手进去了，没落干净：点中了、字也在里面，正文还多出 6 个别的字——多半是输入法带的，切到英文再按一次「试一下手」」（57 字，与输入法那句同一个尺寸）。`fill` 的判据一条没改，`verified` 仍是 `false`。`174 passed`（run `51211437442`）。
++> 最后核对：2026-12-23 08:52 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半——这一轮只让气泡把「多出几个」说成一个数，不再对已经落进去的一行说「字没进去」）：开工按 `7cbbcac` 读 `173 passed`（run `51202198444`）；改后 check run `51211437442`（apply 提交 `abaed3f`）`174 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`，新单测 `a_fill_that_landed_with_other_words_says_the_line_is_in_there ... ok`，老的 `a_line_that_landed_off_by_a_few_characters_says_how_many ... ok` 补了两条 `extra` 断言后仍绿。改的只有 `reach.rs` 与 `selfcheck.rs`（patch `114`，4,325 B，按 commit 读回逐字节相同，落地后 `reach.rs` 66,014 B、`selfcheck.rs` 60,154 B）。`VERSION` 没动；`ACCEPTANCE.md` 一个字没动（三档不变：这一次改的正是那半句里描述的那件事，判词不必动）。
++> 上一轮核对（2026-12-23 07:52 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半——这一轮只让「没落定」的那一次自己留一行）：开工按 `33964065` 读 `171 passed`（run `51193760144`）；改后 check run `51201498857`（apply 提交 `9afaa42`）`173 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`，两条新单测在断言表里（`a_fill_that_settled_leaves_nothing_in_the_log ... ok`、`an_unsettled_fill_leaves_its_route_and_its_chain_in_the_log ... ok`）；`fill` 的读数此后不再只来自自检。改的只有 `reach.rs` 与 `selfcheck.rs`（patch `112`，3,930 B，按 commit 读回逐字节相同，落地后 `reach.rs` 64,743 B、`selfcheck.rs` 58,352 B）。`VERSION` 没动；`ACCEPTANCE.md` 只在 `fill` 那行补了这一句，三档一字未改。
+ > 上一轮核对（2026-12-23 06:57 CST（`point` / `step` 取自跑测机，不是主人那台；`fill` 仍一半——这一轮只问「墨圈挡不挡手」）：开工按 `534f575` 读 `170 passed`（run `51177843202`）；改后 check run `51191893508`（apply 提交 `2aa7529`）`171 passed / 0 failed`、`TEST_EXIT=0 / EXIT=0`，新单测 `selfcheck::tests::a_ring_that_keeps_the_point_to_itself_is_not_click_through ... ok`；`selfcheck-ask.txt` 换一行派发跑测机自检 run `51192657002`（读数写回 `f02a573`，`.ci/selfcheck.txt` 20,666 B）：圈 `764x449 @ (158, 201) visible=true`、`墨圈不挡手 过了：…圈心 (540, 425) 落在 pid=Some(10148)，自己是 4220`、两遍 `fill` 的读回链末尾仍是 `输入法=无(布局=0x0409，不是远东布局)`、`ring-shot: yes done-line: yes failure: none`。`VERSION` 没动；`ACCEPTANCE.md` 只在 `point` 那行补了这句读数，三档一字未改。
+@@ -930 +932,14 @@
+ 下一步：主人那台的那一次读数现在有两条路可取——托盘「试一下手」，或者下次真让 Tako 往任何窗口里填一次字（没落定才留行）。拿到 `输入法=…` 那一句，才知道 12-22 12:38 的 6 个字是「转换中」还是「中文布局、英文档」，第 8 条（剪贴板第三通路）也才有依据。
++
++## 12-23 补记之五十五：多出几个，是一个数（08:52）
++
++- 12-22 12:38 那一遍的真实形状早就清楚：空文档起读回 22 个字，也就是 16 个字的这句话进去了、另外 6 个也进去了（`Landed::Over(6)`）。23:45 起 `fill` 把这遍判成「没落定」，判得对；错的是它之后的报告。
++- `verdict` 的判据只有 `landed`（读 `verified`），`verified: false` 就落到「手卡在第 3 步：…字没进去（{note}）」。而 `note` 里写着「字符投递了，正文比这句话多 6 个字符——别的字符也进去了」：一句话的前半截说没进去、括号里说进去了，读的人只会记住前半截。这偏偏就是「填得进」这条验收要判的那一次。
++- 现在「多了几个」是答案里的一个数：`off_by`（投递那条路）与 `landed`（真键那条路）在 `Over(n)` 时挂上 `extra: n`。两边都挂，是因为哪条路把字送进去，不该改变读法的形状。
++- 气泡多一档，插在「停手（输入法）」之后、「字没进去」之前：「手进去了，没落干净：点中了、字也在里面，正文还多出 {extra} 个别的字——多半是输入法带的，切到英文再按一次「试一下手」」。57 字，与输入法那一句（55 字）同一个尺寸；「多半」两个字留着，是因为只知道多出几个、不知道是谁带进来的。
++- 行为一条没改：`fill` 判落没落定的判据不动，`verified` 仍是 `false`，仍不重打第二遍（已经落进去的那半句是主人的页面）。这一轮只让报告说出它已经知道的事。
++- 单测 173 → 174（`a_fill_that_landed_with_other_words_says_the_line_is_in_there`：含「6 个别的字」、不含「没进去」、不含「第 3 步」、含「切到英文」、整句不超过 60 字）；老那条 `a_line_that_landed_off_by_a_few_characters_says_how_many` 补了 `extra` 的断言——投递那条路有数、少字那条路没有。
++- 顺手记下一处仍不成立的地方（这轮不修）：少字（`Short`）那边没有数，气泡仍会说「字没进去」；那是真少字，那句话不算错，先留着。
++- 没动：`VERSION`、`ACCEPTANCE.md`、`ROADMAP.md`、`reach.rs` 的判据、`ink.rs`、`hands.rs`、`selfcheck.yml`、`tauri.conf.json`。
++
++下一步：0.4.x 两条在跑测机上都带读数，欠的仍是主人那台一次读数（托盘「试一下手」，或下次真让 Tako 填一次字且没落定）。现在无论按下后走到哪一档，气泡说的都是真事：字进去了就说进去了，说清多出几个，再把该切的开关点名。
