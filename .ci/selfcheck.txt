@@ -1,6 +1,6 @@
-commit:   688222c0a3c77819a31bc1ae4fe6af3ef3c9abcc
-run:      51231303174
-when:     2026-12-23 02:47:23 UTC
+commit:   24d50f061a734a3445fdfe26ac5088000b9e3559
+run:      51240586841
+when:     2026-12-23 03:45:56 UTC
 runner:   Windows X64 Microsoft Windows NT 10.0.26100.0
 icon.ico: 25779 bytes
 
@@ -18,8 +18,8 @@ icon.ico: 25779 bytes
    Compiling infer v0.22.0
    Compiling tauri-utils v2.11.1
    Compiling tauri-runtime v2.13.1
-   Compiling tauri-codegen v2.8.1
    Compiling tauri-build v2.8.1
+   Compiling tauri-codegen v2.8.1
    Compiling tauri-runtime-wry v2.14.0
    Compiling tauri v2.13.1
    Compiling tako-shell v0.1.0 (D:\a\Tako-Win\Tako-Win\shell\src-tauri)
@@ -657,33 +657,33 @@ warning: constant `PAGE` is never used
    |       ^^^^
 
 warning: `tako-shell` (bin "tako-shell") generated 81 warnings (run `cargo fix --bin "tako-shell" -p tako-shell` to apply 1 suggestion)
-    Finished `release` profile [optimized] target(s) in 2m 05s
+    Finished `release` profile [optimized] target(s) in 1m 18s
 BUILD_EXIT=0
-exe: 9650176 bytes
+exe: 9650688 bytes
 screen: 1024x768 at (0, 0)
-ring line at 8.6 s — shooting
-.ci/selfcheck-ring.png 203884 bytes
-.ci/selfcheck-ring2.png 204285 bytes
-done line at 10.6 s — shooting
-.ci/selfcheck.png 203889 bytes
-check ran 11.6 s: ring=True done=True exited=False
+ring line at 8.4 s — shooting
+.ci/selfcheck-ring.png 190875 bytes
+.ci/selfcheck-ring2.png 191052 bytes
+done line at 10.1 s — shooting
+.ci/selfcheck.png 192021 bytes
+check ran 11 s: ring=True done=True exited=False
 
 == tako-shell --self-check, stderr ==
 气泡 22 字：逐字 55 ms ＋ 3 个停顿 × 180 ms ＝ 写 1750 ms；停 3350 ms
-=== 2026-12-23 02:49:37 ===
 提示 hello 说了，记进 C:\Users\runneradmin\AppData\Roaming\top.techisle.tako\hints.json，往后不再说
+=== 2026-12-23 03:47:22 ===
 Tako self-check: 单实例：第二下双击自己退了
-Tako self-check: 记事本 hwnd=66138 app=notepad title="tako-selfcheck.txt - Notepad" 768x519
+Tako self-check: 记事本 hwnd=66164 app=notepad title="tako-selfcheck.txt - Notepad" 768x519
 Tako self-check: 填之前正文 0 个字：（空）
-Tako self-check: 墨圈 764x449 @ (158, 201) visible=true 上屏 108 ms 前
-Tako self-check: 墨圈不挡手 过了：圈心那个点是别人家的窗（圈心 (540, 425) 落在 pid=Some(6096)，自己是 9756）
+Tako self-check: 墨圈 764x449 @ (28, 71) visible=true 上屏 114 ms 前
+Tako self-check: 墨圈不挡手 过了：圈心那个点是别人家的窗（圈心 (410, 295) 落在 pid=Some(512)，自己是 5944）
 Tako self-check: fill 路数=postMessage 读回链=before=0 → post=16 → 输入法=无(布局=0x0409，不是远东布局) 说明=字符已投递，正文读回核实：比投递前多了这么多字
 Tako self-check: 填之后正文 16 个字：84,97,107,111,32,21040,32,87,105,110,100,111,119,115,32,20102
 Tako self-check: 再填一次 ok=true 路数=postMessage 读回链=before=16 → post=32 → 输入法=无(布局=0x0409，不是远东布局) 说明=字符已投递，正文读回核实：比投递前多了这么多字
 Tako self-check: 记事本 自己开的那个已关（exit code: 1）
-Tako self-check: 墨圈已收 visible=false 在屏上挂了 900 ms（从请求算 912 ms）
-Tako self-check: 读数已复制到剪贴板（757 字），粘给我就行
-Tako self-check: 手过得去：圈画了、点中了、16 个字填进去了。记事本里该多一行“Tako 到 Windows 了”；单实例：第二下双击自己退了；读数已复制到剪贴板（757 字），粘给我就行
+Tako self-check: 墨圈已收 visible=false 在屏上挂了 900 ms（从请求算 905 ms）
+Tako self-check: 读数已复制到剪贴板（754 字），粘给我就行
+Tako self-check: 手过得去：圈画了、点中了、16 个字填进去了。记事本里该多一行“Tako 到 Windows 了”；单实例：第二下双击自己退了；读数已复制到剪贴板（754 字），粘给我就行
 气泡 86 字：逐字 55 ms ＋ 8 个停顿 × 180 ms ＝ 写 6170 ms；停 7770 ms
 
 ring-shot: yes  done-line: yes  failure: none
