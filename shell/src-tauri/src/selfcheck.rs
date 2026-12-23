@@ -292,13 +292,18 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
             ),
         }
     }
+    // The bubble's last clause is how the reading gets off this machine: the clipboard when the
+    // press managed to fill it, the file's address when it did not. The log keeps whichever was
+    // said, so the CI job can tell a hand-over from a fallback without a desktop to look at.
+    let copied = copy_section();
+    note!("Tako self-check: {}", handed_over(copied));
     say(
         app,
         &format!(
-            "{}；单实例{}；读数写在 {}",
+            "{}；单实例{}；{}",
             verdict(ringed, &click, &fill, landed),
             alone_line(&alone),
-            LOG_HINT
+            handed_over(copied),
         ),
     );
 }
@@ -366,6 +371,138 @@ struct RawTime {
 #[link(name = "kernel32")]
 extern "system" {
     fn GetLocalTime(t: *mut RawTime);
+}
+
+/// How many times to ask for the clipboard before leaving it to the file.
+const CLIP_TRIES: u32 = 5;
+
+/// Between tries while another program holds the clipboard open. A clipboard manager on the
+/// owner's desktop owns it for a moment, and that moment is not this check's failure.
+const CLIP_RETRY_MS: u64 = 40;
+
+/// `CF_UNICODETEXT`, the one format here that every place a person pastes into will take.
+const CF_UNICODETEXT: u32 = 13;
+
+/// `GMEM_MOVEABLE`: the clipboard takes the block over, so it cannot point into this program's heap.
+const GMEM_MOVEABLE: u32 = 0x0002;
+
+#[link(name = "kernel32")]
+extern "system" {
+    fn GlobalAlloc(flags: u32, bytes: usize) -> isize;
+    fn GlobalLock(mem: isize) -> *mut u16;
+    fn GlobalUnlock(mem: isize) -> i32;
+    fn GlobalFree(mem: isize) -> isize;
+}
+
+#[link(name = "user32")]
+extern "system" {
+    fn OpenClipboard(owner: isize) -> i32;
+    fn EmptyClipboard() -> i32;
+    fn SetClipboardData(format: u32, mem: isize) -> isize;
+    fn GetClipboardData(format: u32) -> isize;
+    fn CloseClipboard() -> i32;
+}
+
+/// Copy the block this press wrote, and say how many characters came back.
+///
+/// Read back rather than assumed: a bubble that says "copied" over an empty clipboard sends the
+/// owner to a chat box with nothing to paste, and the reading is the whole point of the press.
+/// `None` leaves the bubble pointing at the file, which is what it said before there was a
+/// clipboard at all.
+fn copy_section() -> Option<usize> {
+    let path = log_path()?;
+    let text = std::fs::read_to_string(path).ok()?;
+    put_on_clipboard(&last_section(&text)?)
+}
+
+/// The block from the last `=== … ===` line to the end of the file.
+///
+/// Split out from the copying so it can be tested on a string: what a press hands over is the block
+/// it just wrote, never an older press's.
+fn last_section(text: &str) -> Option<String> {
+    let mut start = None;
+    let mut at = 0;
+    for line in text.split_inclusive('\n') {
+        if line.starts_with("=== ") {
+            start = Some(at);
+        }
+        at += line.len();
+    }
+    let section = text[start?..].trim_end().to_string();
+    if section.is_empty() {
+        None
+    } else {
+        Some(section)
+    }
+}
+
+/// Put `text` on the clipboard as one wide string, and read it back before saying it is there.
+fn put_on_clipboard(text: &str) -> Option<usize> {
+    let mut opened = false;
+    for _ in 0..CLIP_TRIES {
+        if unsafe { OpenClipboard(0) } != 0 {
+            opened = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(CLIP_RETRY_MS));
+    }
+    if !opened {
+        return None;
+    }
+    let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+    let answer = unsafe {
+        let mem = GlobalAlloc(GMEM_MOVEABLE, wide.len() * 2);
+        if mem == 0 {
+            None
+        } else {
+            let into = GlobalLock(mem);
+            if into.is_null() {
+                GlobalFree(mem);
+                None
+            } else {
+                std::ptr::copy_nonoverlapping(wide.as_ptr(), into, wide.len());
+                GlobalUnlock(mem);
+                if EmptyClipboard() == 0 || SetClipboardData(CF_UNICODETEXT, mem) == 0 {
+                    // Nothing took the block over, so it is still this program's to free.
+                    GlobalFree(mem);
+                    None
+                } else {
+                    clip_chars()
+                }
+            }
+        }
+    };
+    unsafe { CloseClipboard() };
+    answer
+}
+
+/// How many characters the clipboard holds now, counted up to its terminating zero.
+///
+/// Only valid while this program still has the clipboard open — that is why it is called inside
+/// [`put_on_clipboard`] and not after it.
+unsafe fn clip_chars() -> Option<usize> {
+    let mem = GetClipboardData(CF_UNICODETEXT);
+    if mem == 0 {
+        return None;
+    }
+    let at = GlobalLock(mem);
+    if at.is_null() {
+        return None;
+    }
+    let mut n = 0;
+    while *at.add(n) != 0 {
+        n += 1;
+    }
+    GlobalUnlock(mem);
+    Some(n)
+}
+
+/// What the bubble ends with: where the reading went, in the owner's terms.
+fn handed_over(copied: Option<usize>) -> String {
+    match copied {
+        Some(n) => format!("读数已复制到剪贴板（{n} 字），粘给我就行"),
+        None => format!("读数写在 {LOG_HINT}"),
+    }
 }
 
 /// Start this same program again and see whether it steps aside.
@@ -906,6 +1043,28 @@ fn verdict(ringed: bool, click: &Value, fill: &Value, landed: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_reading_handed_over_is_the_last_block_in_the_file() {
+        let text = "=== 2026-12-23 08:00:00 ===\nfirst press\n=== 2026-12-23 09:00:00 ===\nsecond press\n";
+        assert_eq!(
+            last_section(text).as_deref(),
+            Some("=== 2026-12-23 09:00:00 ===\nsecond press")
+        );
+        // A file with no block in it is not a reading, and must not be handed over as one.
+        assert_eq!(last_section("just a stray line\n"), None);
+    }
+
+    #[test]
+    fn a_copied_reading_says_paste_it_and_a_missed_one_says_where_it_is() {
+        let copied = handed_over(Some(1234));
+        assert!(copied.contains("剪贴板"), "{copied}");
+        assert!(copied.contains("1234"), "{copied}");
+        assert!(copied.contains("粘给我"), "{copied}");
+        let kept = handed_over(None);
+        assert!(kept.contains(LOG_HINT), "{kept}");
+        assert!(!kept.contains("复制"), "{kept}");
+    }
 
     #[test]
     fn a_finished_check_names_all_three_and_the_line_it_wrote() {
