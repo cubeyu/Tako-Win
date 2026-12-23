@@ -292,8 +292,8 @@ fn walk(app: &AppHandle, steps: &mut Steps) {
     // The one window on screen this check owns: the Notepad it started, holding a temp file of its
     // own making. On the owner's desktop nothing else ever puts it away — the check ran from a tray
     // press, and the window stayed there afterwards. It goes now, and the 900 ms is for the capture:
-    // the CI job takes its picture when it reads `再填一次` above, and a window killed in the same
-    // millisecond as that line would leave the picture showing an empty desktop.
+    // the CI job takes its picture when it reads the third-pass `第三遍(说清空)` line above, and
+    // a window killed in the same millisecond as that line would leave an empty desktop.
     std::thread::sleep(Duration::from_millis(NOTEPAD_SHOT_MS));
     note!("Tako self-check: 记事本 {}", close_ours(started));
     // The ring promises to leave by itself. Its 900 ms ran out while the click and the fill were
