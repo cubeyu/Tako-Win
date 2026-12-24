@@ -1,9 +1,9 @@
-commit:   5b2b39a043d3761d79d697723003e2282b62491a
+commit:   0830c7daed319f1097bb792b7086754a13af9dff
 ref:      main
-run:      51587806209
-when:     2026-12-24 12:46:09 UTC
-rustc:    rustc 1.100.1 (20ddd0171 2026-11-25)
-cargo:    cargo 1.100.1 (3acc79c0c 2026-11-05)
+run:      51636657889
+when:     2026-12-24 17:42:26 UTC
+rustc:    rustc 1.101.0 (4fe83d837 2026-12-22)
+cargo:    cargo 1.101.0 (6b5fa4792 2026-12-16)
 source:   the checkout, no tarball
 src/agent.rs : BC56DE0123233F974513F2566FD84D59FE59D22A0150A016C24ED6A3D03FF4B8
 src/alone.rs : A8755631F838C673E6CB147C4F67BF1AD0C4724F5B3056664559B725E07047B6
@@ -39,45 +39,470 @@ src/timeline.rs : 7AA0980F3BA86F6D051C0DC8431153BB57FBD3B3DFD9CCD6B5C7820375F829
       Adding ureq v2.12.1 (available: v3.6.0)
       Adding windows v0.58.0 (available: v0.101.0)
  Downloading crates ...
+  Downloaded adler2 v2.0.1
+  Downloaded smallvec v1.16.7
   Downloaded siphasher v1.0.6
+  Downloaded static_vcruntime v3.0.0
+  Downloaded string_cache_codegen v0.11.2
+  Downloaded strsim v0.11.1
+  Downloaded windows-link v0.2.1
+  Downloaded windows-collections v0.3.2
+  Downloaded windows-interface v0.59.3
+  Downloaded windows-strings v0.1.0
+  Downloaded windows-version v0.1.7
+  Downloaded selectors v0.41.0
+  Downloaded windows-numerics v0.3.1
+  Downloaded windows-implement v0.58.0
+  Downloaded webview2-com-macros v0.8.1
+  Downloaded windows-threading v0.2.1
+  Downloaded rustc-hash v2.1.5
+  Downloaded stable_deref_trait v1.2.1
+  Downloaded block-buffer v0.12.3
+  Downloaded scopeguard v1.2.0
+  Downloaded schemars v0.8.22
+  Downloaded vswhom v0.1.0
+  Downloaded windows-link v0.101.0
+  Downloaded windows-result v0.2.0
+  Downloaded windows-targets v0.52.6
+  Downloaded serde_spanned v1.1.3
+  Downloaded time-core v0.1.9
+  Downloaded typeid v1.0.3
+  Downloaded alloc-stdlib v0.3.0
+  Downloaded utf8_iter v1.1.0
+  Downloaded zerofrom-derive v0.1.8
+  Downloaded vswhom-sys v0.1.3
+  Downloaded windows-result v0.4.1
+  Downloaded serialize-to-javascript v0.1.2
+  Downloaded windows-strings v0.5.1
+  Downloaded windows-interface v0.58.0
+  Downloaded bit-set v0.11.1
+  Downloaded string_cache v0.11.0
+  Downloaded tauri-winres v0.3.7
+  Downloaded dtoa-short v0.3.5
+  Downloaded zerofrom v0.1.8
+  Downloaded winapi-util v0.1.11
+  Downloaded dpi v0.1.2
+  Downloaded cargo-platform v0.3.5
+  Downloaded version_check v0.9.5
+  Downloaded same-file v1.0.6
+  Downloaded yoke-derive v0.8.4
+  Downloaded utf_types v1.0.0
+  Downloaded percent-encoding v2.3.2
+  Downloaded serde_derive_internals v0.29.1
   Downloaded thiserror v2.0.24
+  Downloaded windows-implement v0.60.2
+  Downloaded equivalent v1.0.3
+  Downloaded tinystr v0.8.5
+  Downloaded serde_repr v0.1.21
+  Downloaded darling_macro v0.24.1
+  Downloaded synstructure v0.14.0
   Downloaded thiserror-impl v2.0.24
+  Downloaded zmij v1.0.23
+  Downloaded web-time v1.1.0
+  Downloaded web_atoms v0.3.0
+  Downloaded cssparser-macros v0.7.1
+  Downloaded tendril v0.5.1
+  Downloaded toml_writer v1.2.0+spec-1.1.0
+  Downloaded rustc_version v0.4.1
+  Downloaded writeable v0.6.4
+  Downloaded bit-vec v0.10.2
+  Downloaded walkdir v2.5.1
+  Downloaded windows-future v0.3.2
+  Downloaded num-conv v0.2.2
+  Downloaded precomputed-hash v0.1.1
+  Downloaded tauri-codegen v2.8.1
+  Downloaded unicode-ident v1.0.27
+  Downloaded dirs-sys v0.5.0
+  Downloaded tauri-macros v2.8.1
+  Downloaded urlpattern v0.6.0
+  Downloaded time-macros v0.2.32
+  Downloaded windows-core v0.58.0
+  Downloaded windows-core v0.62.2
+  Downloaded webview2-com v0.39.1
+  Downloaded winreg v0.56.0
+  Downloaded ident_case v1.0.1
+  Downloaded toml_datetime v1.1.3+spec-1.1.0
+  Downloaded toml_parser v1.1.7+spec-1.1.0
+  Downloaded tauri-runtime-wry v2.14.0
+  Downloaded phf_macros v0.14.0
+  Downloaded yoke v0.8.4
+  Downloaded zerovec-derive v0.11.7
+  Downloaded alloc-no-stdlib v3.0.0
+  Downloaded litemap v0.8.3
+  Downloaded anyhow v1.0.105
+  Downloaded once_cell v1.21.4
+  Downloaded quote v1.0.47
+  Downloaded raw-window-handle v0.6.2
+  Downloaded tauri-runtime v2.13.1
+  Downloaded markup5ever v0.40.0
+  Downloaded socket2 v0.6.7
+  Downloaded tauri-build v2.8.1
+  Downloaded dunce v1.0.5
+  Downloaded bitflags v2.13.2
+  Downloaded cfg-if v1.0.5
+  Downloaded heck v0.5.0
+  Downloaded pin-project-lite v0.2.19
+  Downloaded toml v1.2.3+spec-1.1.0
+  Downloaded base64 v0.22.1
   Downloaded uuid v1.30.0
+  Downloaded potential_utf v0.1.6
+  Downloaded new_debug_unreachable v1.0.6
+  Downloaded powerfmt v0.2.1
+  Downloaded dirs v7.0.0
+  Downloaded form_urlencoded v1.2.3
+  Downloaded fnv v1.0.7
+  Downloaded phf_codegen v0.14.0
+  Downloaded mime v0.3.18
+  Downloaded serialize-to-javascript-impl v0.1.2
+  Downloaded url v2.5.9
+  Downloaded phf v0.14.0
+  Downloaded phf_generator v0.14.0
+  Downloaded tray-icon v0.27.0
+  Downloaded itoa v1.0.19
+  Downloaded idna_adapter v1.2.2
+  Downloaded proc-macro2 v1.0.107
+  Downloaded zerotrie v0.2.5
+  Downloaded typenum v1.20.1
+  Downloaded base64 v0.23.1
+  Downloaded memchr v2.8.4
+  Downloaded parking_lot_core v0.9.12
+  Downloaded mio v1.2.6
+  Downloaded unicode-segmentation v1.14.0
+  Downloaded ureq v2.12.1
+  Downloaded zerovec v0.11.9
+  Downloaded dyn-clone v1.0.20
+  Downloaded log v0.4.35
+  Downloaded parking_lot v0.12.5
+  Downloaded phf_shared v0.14.0
+  Downloaded schemars_derive v0.8.22
+  Downloaded byteorder v1.5.1
+  Downloaded png v0.18.1
+  Downloaded option-ext v0.2.0
+  Downloaded tauri-utils v2.11.1
+  Downloaded cargo_metadata v0.23.1
+  Downloaded digest v0.11.3
+  Downloaded serde-untagged v0.1.9
+  Downloaded shlex v2.0.1
+  Downloaded winnow v1.0.5
+  Downloaded aho-corasick v1.1.5
+  Downloaded zlib-rs v0.6.10
+  Downloaded cpufeatures v0.3.2
+  Downloaded deranged v0.5.9
+  Downloaded fastrand v2.5.0
+  Downloaded regex v1.13.2
+  Downloaded crypto-common v0.2.2
+  Downloaded wry v0.58.2
+  Downloaded quick-xml v0.42.0
+  Downloaded time v0.3.55
+  Downloaded fdeflate v0.3.7
+  Downloaded glob v0.3.4
+  Downloaded syn v2.0.119
+  Downloaded syn v3.0.10
+  Downloaded tao v0.38.0
+  Downloaded foldhash v0.2.0
+  Downloaded tauri v2.13.1
+  Downloaded displaydoc v0.2.7
+  Downloaded embed-resource v3.0.12
+  Downloaded dtoa v1.0.11
+  Downloaded lock_api v0.4.14
+  Downloaded servo_arc v0.5.0
+  Downloaded camino v1.2.6
+  Downloaded semver v1.0.28
+  Downloaded erased-serde v0.4.12
+  Downloaded serde_with_macros v3.25.0
+  Downloaded cargo_toml v1.0.1
+  Downloaded crossbeam-utils v0.8.23
+  Downloaded infer v0.22.0
+  Downloaded hybrid-array v0.4.16
+  Downloaded json-patch v5.0.0
+  Downloaded sha2 v0.11.3
+  Downloaded simd-adler32 v0.3.10
+  Downloaded windows_x86_64_msvc v0.52.6
+  Downloaded find-msvc-tools v0.1.18
+  Downloaded getrandom v0.4.4
+  Downloaded getrandom v0.3.4
+  Downloaded serde_core v1.0.230
+  Downloaded darling v0.24.1
+  Downloaded jsonptr v0.8.2
+  Downloaded serde_derive v1.0.230
+  Downloaded icu_provider v2.4.0
+  Downloaded tokio v1.55.0
+  Downloaded cookie v0.18.4
+  Downloaded crc32fast v1.5.6
+  Downloaded cssparser v0.38.0
+  Downloaded const-oid v0.10.3
+  Downloaded icu_locale_core v2.4.0
+  Downloaded window-vibrancy v0.8.1
+  Downloaded ctor v1.0.15
+  Downloaded icu_normalizer_data v2.4.0
+  Downloaded crossbeam-channel v0.5.17
+  Downloaded derive_more v2.1.1
+  Downloaded miniz_oxide v0.8.9
+  Downloaded miniz_oxide v0.9.1
+  Downloaded plist v1.11.0
+  Downloaded bytes v1.12.2
+  Downloaded ico v0.6.0
+  Downloaded cfb v0.14.0
+  Downloaded darling_core v0.24.1
+  Downloaded flate2 v1.1.11
+  Downloaded serde v1.0.230
+  Downloaded icu_collections v2.4.0
+  Downloaded indexmap v2.15.0
+  Downloaded html5ever v0.40.1
+  Downloaded derive_more-impl v2.1.1
+  Downloaded http v1.6.0
+  Downloaded keyboard-types v0.8.3
+  Downloaded icu_properties v2.4.0
+  Downloaded idna v1.1.0
+  Downloaded hashbrown v0.17.2
+  Downloaded serde_json v1.0.157
+  Downloaded windows-sys v0.61.2
+  Downloaded cc v1.15.0
+  Downloaded dom_query v0.30.1
+  Downloaded icu_properties_data v2.4.0
+  Downloaded windows-sys v0.101.0
+  Downloaded muda v0.22.3
+  Downloaded serde_with v3.25.0
+  Downloaded brotli-decompressor v6.4.2
+  Downloaded regex-syntax v0.8.12
+  Downloaded icu_normalizer v2.4.0
+  Downloaded regex-automata v0.4.19
+  Downloaded libc v0.2.192
+  Downloaded brotli v9.1.6
+  Downloaded webview2-com-sys v0.39.1
+  Downloaded windows v0.62.2
+  Downloaded windows v0.58.0
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling serde_core v1.0.230
+   Compiling icu_normalizer_data v2.4.0
+   Compiling cfg-if v1.0.5
+   Compiling icu_properties_data v2.4.0
    Compiling siphasher v1.0.6
-   Compiling thiserror v2.0.24
-   Compiling thiserror-impl v2.0.24
-   Compiling uuid v1.30.0
    Compiling phf_shared v0.14.0
-   Compiling cfb v0.14.0
+   Compiling syn v3.0.10
+   Compiling syn v2.0.119
+   Compiling stable_deref_trait v1.2.1
+   Compiling fastrand v2.5.0
+   Compiling windows-link v0.2.1
+   Compiling thiserror v2.0.24
    Compiling phf_generator v0.14.0
+   Compiling zmij v1.0.23
+   Compiling smallvec v1.16.7
+   Compiling parking_lot_core v0.9.12
+   Compiling memchr v2.8.4
+   Compiling typeid v1.0.3
+   Compiling serde v1.0.230
+   Compiling num-conv v0.2.2
+   Compiling time-core v0.1.9
+   Compiling erased-serde v0.4.12
+   Compiling strsim v0.11.1
+   Compiling utf_types v1.0.0
+   Compiling synstructure v0.14.0
+   Compiling litemap v0.8.3
+   Compiling ident_case v1.0.1
+   Compiling itoa v1.0.19
+   Compiling writeable v0.6.4
+   Compiling darling_core v0.24.1
+   Compiling utf8_iter v1.1.0
+   Compiling anyhow v1.0.105
+   Compiling new_debug_unreachable v1.0.6
+   Compiling scopeguard v1.2.0
+   Compiling lock_api v0.4.14
+   Compiling windows-sys v0.61.2
    Compiling phf_macros v0.14.0
+   Compiling zerofrom-derive v0.1.8
+   Compiling yoke-derive v0.8.4
+   Compiling zerovec-derive v0.11.7
+   Compiling displaydoc v0.2.7
+   Compiling serde_derive v1.0.230
+   Compiling zerofrom v0.1.8
+   Compiling thiserror-impl v2.0.24
+   Compiling yoke v0.8.4
+   Compiling zerovec v0.11.9
+   Compiling tinystr v0.8.5
+   Compiling icu_locale_core v2.4.0
+   Compiling potential_utf v0.1.6
+   Compiling zerotrie v0.2.5
+   Compiling icu_collections v2.4.0
+   Compiling icu_provider v2.4.0
+   Compiling darling_macro v0.24.1
+   Compiling phf v0.14.0
    Compiling string_cache_codegen v0.11.2
    Compiling phf_codegen v0.14.0
+   Compiling precomputed-hash v0.1.1
+   Compiling getrandom v0.4.4
+   Compiling darling v0.24.1
+   Compiling serde_json v1.0.157
+   Compiling serde_with_macros v3.25.0
    Compiling web_atoms v0.3.0
+   Compiling icu_properties v2.4.0
+   Compiling icu_normalizer v2.4.0
+   Compiling parking_lot v0.12.5
+   Compiling semver v1.0.28
+   Compiling libc v0.2.192
+   Compiling winnow v1.0.5
+   Compiling toml_parser v1.1.7+spec-1.1.0
    Compiling string_cache v0.11.0
-   Compiling phf v0.14.0
-   Compiling cssparser v0.38.0
-   Compiling schemars v0.8.22
-   Compiling cargo_metadata v0.23.1
-   Compiling selectors v0.41.0
-   Compiling json-patch v5.0.0
-   Compiling infer v0.22.0
-   Compiling webview2-com-sys v0.39.1
+   Compiling idna_adapter v1.2.2
+   Compiling toml_datetime v1.1.3+spec-1.1.0
+   Compiling serde_spanned v1.1.3
+   Compiling bitflags v2.13.2
+   Compiling log v0.4.35
+   Compiling dtoa v1.0.11
+   Compiling toml_writer v1.2.0+spec-1.1.0
+   Compiling percent-encoding v2.3.2
+   Compiling dtoa-short v0.3.5
+   Compiling form_urlencoded v1.2.3
+   Compiling toml v1.2.3+spec-1.1.0
+   Compiling uuid v1.30.0
+   Compiling idna v1.1.0
+   Compiling cssparser-macros v0.7.1
+   Compiling windows-implement v0.60.2
+   Compiling windows-interface v0.59.3
+   Compiling derive_more-impl v2.1.1
+   Compiling tendril v0.5.1
+   Compiling aho-corasick v1.1.5
+   Compiling windows-strings v0.5.1
+   Compiling windows-result v0.4.1
+   Compiling alloc-no-stdlib v3.0.0
+   Compiling camino v1.2.6
+   Compiling regex-syntax v0.8.12
+   Compiling alloc-stdlib v0.3.0
+   Compiling derive_more v2.1.1
+   Compiling windows-core v0.62.2
    Compiling markup5ever v0.40.0
+   Compiling cssparser v0.38.0
+   Compiling url v2.5.9
+   Compiling regex-automata v0.4.19
+   Compiling winapi-util v0.1.11
+   Compiling serde_derive_internals v0.29.1
+   Compiling servo_arc v0.5.0
+   Compiling hashbrown v0.17.2
+   Compiling powerfmt v0.2.1
+   Compiling web-time v1.1.0
+   Compiling rustc-hash v2.1.5
+   Compiling equivalent v1.0.3
+   Compiling schemars v0.8.22
+   Compiling fnv v1.0.7
+   Compiling bit-vec v0.10.2
+   Compiling deranged v0.5.9
+   Compiling bit-set v0.11.1
+   Compiling regex v1.13.2
+   Compiling schemars_derive v0.8.22
+   Compiling cfb v0.14.0
+   Compiling time v0.3.55
+   Compiling indexmap v2.15.0
+   Compiling selectors v0.41.0
+   Compiling same-file v1.0.6
    Compiling html5ever v0.40.1
+   Compiling brotli-decompressor v6.4.2
+   Compiling jsonptr v0.8.2
+   Compiling quick-xml v0.42.0
+   Compiling cargo-platform v0.3.5
+   Compiling find-msvc-tools v0.1.18
    Compiling tauri-utils v2.11.1
-   Compiling muda v0.22.3
+   Compiling shlex v2.0.1
+   Compiling bytes v1.12.2
+   Compiling base64 v0.23.1
+   Compiling dyn-clone v1.0.20
+   Compiling foldhash v0.2.0
+   Compiling dunce v1.0.5
    Compiling dom_query v0.30.1
-   Compiling webview2-com v0.39.1
-   Compiling tray-icon v0.27.0
+   Compiling http v1.6.0
+   Compiling plist v1.11.0
+   Compiling cc v1.15.0
+   Compiling cargo_metadata v0.23.1
+   Compiling brotli v9.1.6
+   Compiling json-patch v5.0.0
+   Compiling walkdir v2.5.1
+   Compiling serde-untagged v0.1.9
+   Compiling infer v0.22.0
+   Compiling urlpattern v0.6.0
+   Compiling serde_with v3.25.0
+   Compiling windows-threading v0.2.1
+   Compiling glob v0.3.4
+   Compiling simd-adler32 v0.3.10
+   Compiling ctor v1.0.15
+   Compiling windows-future v0.3.2
+   Compiling vswhom-sys v0.1.3
+   Compiling windows-numerics v0.3.1
+   Compiling windows-collections v0.3.2
+   Compiling time-macros v0.2.32
+   Compiling adler2 v2.0.1
+   Compiling crc32fast v1.5.6
+   Compiling crossbeam-utils v0.8.23
+   Compiling typenum v1.20.1
+   Compiling windows v0.62.2
+   Compiling hybrid-array v0.4.16
+   Compiling dpi v0.1.2
+   Compiling webview2-com-sys v0.39.1
+   Compiling windows_x86_64_msvc v0.52.6
+   Compiling version_check v0.9.5
+   Compiling cookie v0.18.4
+   Compiling miniz_oxide v0.9.1
+   Compiling windows-link v0.101.0
+   Compiling cpufeatures v0.3.2
+   Compiling raw-window-handle v0.6.2
+   Compiling windows-sys v0.101.0
+   Compiling flate2 v1.1.11
+   Compiling crossbeam-channel v0.5.17
+   Compiling vswhom v0.1.0
+   Compiling block-buffer v0.12.3
+   Compiling crypto-common v0.2.2
+   Compiling miniz_oxide v0.8.9
+   Compiling fdeflate v0.3.7
+   Compiling rustc_version v0.4.1
+   Compiling winreg v0.56.0
+   Compiling webview2-com-macros v0.8.1
+   Compiling windows-version v0.1.7
+   Compiling heck v0.5.0
+   Compiling const-oid v0.10.3
+   Compiling option-ext v0.2.0
+   Compiling digest v0.11.3
+   Compiling dirs-sys v0.5.0
+   Compiling embed-resource v3.0.12
+   Compiling png v0.18.1
+   Compiling windows-targets v0.52.6
+   Compiling muda v0.22.3
    Compiling tauri-runtime v2.13.1
    Compiling wry v0.58.2
-   Compiling tauri-runtime-wry v2.14.0
-   Compiling tauri-build v2.8.1
-   Compiling tauri-codegen v2.8.1
+   Compiling byteorder v1.5.1
+   Compiling ico v0.6.0
+   Compiling webview2-com v0.39.1
+   Compiling sha2 v0.11.3
+   Compiling windows-result v0.2.0
+   Compiling tauri-winres v0.3.7
+   Compiling dirs v7.0.0
    Compiling tauri v2.13.1
-   Compiling tauri-macros v2.8.1
+   Compiling keyboard-types v0.8.3
+   Compiling cargo_toml v1.0.1
+   Compiling tray-icon v0.27.0
+   Compiling static_vcruntime v3.0.0
+   Compiling getrandom v0.3.4
+   Compiling tauri-runtime-wry v2.14.0
+   Compiling unicode-segmentation v1.14.0
+   Compiling tao v0.38.0
+   Compiling tauri-build v2.8.1
+   Compiling windows-strings v0.1.0
+   Compiling tauri-codegen v2.8.1
+   Compiling windows-implement v0.58.0
+   Compiling serialize-to-javascript-impl v0.1.2
+   Compiling windows-interface v0.58.0
+   Compiling pin-project-lite v0.2.19
+   Compiling tokio v1.55.0
+   Compiling serialize-to-javascript v0.1.2
    Compiling tako-shell v0.1.0 (D:\a\Tako-Win\Tako-Win\shell\src-tauri)
+   Compiling windows-core v0.58.0
+   Compiling tauri-macros v2.8.1
+   Compiling window-vibrancy v0.8.1
+   Compiling serde_repr v0.1.21
+   Compiling base64 v0.22.1
+   Compiling mime v0.3.18
+   Compiling once_cell v1.21.4
+   Compiling ureq v2.12.1
+   Compiling windows v0.58.0
 warning: struct `TodayResponse` is never constructed
   --> src\recorder\api.rs:38:12
    |
@@ -533,22 +958,22 @@ warning: method `path` is never used
     |            ^^^^
 
 warning: `tako-shell` (bin "tako-shell" test) generated 50 warnings
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 18s
-     Running unittests src\main.rs (shell\src-tauri\target\x86_64-pc-windows-msvc\debug\build\tako-shell/d314a68fc93f68dc\out\tako_shell-d314a68fc93f68dc.exe)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2m 32s
+     Running unittests src\main.rs (shell\src-tauri\target\x86_64-pc-windows-msvc\debug\build\tako-shell/81b75c1742749601\out\tako_shell-81b75c1742749601.exe)
 
 running 178 tests
 test agent::tests::a_failed_session_leaves_a_note_behind ... ok
 test agent::tests::exit_code_decides_the_resting_face ... ok
-test agent::tests::every_printed_line_maps_to_a_state_the_page_has ... ok
 test agent::tests::mapped_states_are_page_states ... ok
+test agent::tests::every_printed_line_maps_to_a_state_the_page_has ... ok
 test agent::tests::the_flag_is_what_hands_reads ... ok
 test agent::tests::the_request_is_background_on_one_named_app_with_yes_and_nothing_else ... ok
 test alone::tests::a_name_that_could_not_be_asked_is_neither_answer ... ok
 test alone::tests::a_stale_last_error_does_not_look_like_a_running_shell ... ok
 test alone::tests::the_name_goes_free_again_when_the_shell_leaves ... ok
 test alone::tests::the_second_shell_finds_the_name_taken ... ok
-test dress::tests::a_listed_value_is_kept ... ok
 test dress::tests::a_patch_leaves_the_axes_it_does_not_name_alone ... ok
+test dress::tests::a_listed_value_is_kept ... ok
 test dress::tests::a_damaged_file_reads_as_nothing_worn ... ok
 test dress::tests::a_value_the_page_would_refuse_is_dropped ... ok
 test dress::tests::an_empty_outfit_is_still_a_json_object ... ok
@@ -558,18 +983,18 @@ test dress::tests::the_script_names_the_axis_and_what_is_on_it ... ok
 test hands::tests::a_pane_that_is_a_win32_edit_is_a_page_too ... ok
 test dress::tests::what_is_written_is_what_is_read ... ok
 test hands::tests::a_step_that_never_acted_says_the_after_half_is_missing ... ok
-test agent::tests::no_client_means_no_session ... ok
 test hands::tests::a_step_carries_its_pair_of_shots_and_its_index ... ok
 test hands::tests::the_document_is_the_biggest_thing_to_type_in ... ok
 test hands::tests::the_task_tier_starts_on_without_the_ambient_one ... ok
-test hints::tests::a_damaged_file_reads_as_nothing_said ... ok
 test hints::tests::a_new_id_is_remembered ... ok
+test hints::tests::a_damaged_file_reads_as_nothing_said ... ok
+test agent::tests::no_client_means_no_session ... ok
 test hints::tests::a_second_id_does_not_displace_the_first ... ok
 test hints::tests::an_empty_record_is_still_a_json_array ... ok
 test hints::tests::each_answer_names_itself_the_hint_and_the_file ... ok
 test hints::tests::the_same_id_is_not_said_twice ... ok
-test dress::tests::an_outfit_survives_the_file ... ok
 test hints::tests::old_ids_fall_off_the_front ... ok
+test dress::tests::an_outfit_survives_the_file ... ok
 test hints::tests::what_is_written_is_what_is_read ... ok
 test ink::tests::a_caret_gets_no_ring ... ok
 test ink::tests::a_finished_mark_leaves_nothing_to_repaint ... ok
@@ -582,8 +1007,8 @@ test ink::tests::an_element_that_fits_is_marked_where_it_is ... ok
 test ink::tests::an_older_ring_cannot_push_the_deadline ... ok
 test ink::tests::corners_stay_soft_and_bounded ... ok
 test ink::tests::nothing_is_up_before_the_first_mark ... ok
-test ink::tests::the_hider_waits_only_what_is_left_of_the_hold ... ok
 test ink::tests::the_hold_starts_when_the_ring_lands ... ok
+test ink::tests::the_hider_waits_only_what_is_left_of_the_hold ... ok
 test ink::tests::the_part_of_an_element_that_is_on_screen_is_the_part_marked ... ok
 test ink::tests::the_ring_never_lands_off_the_element_it_names ... ok
 test ink::tests::the_window_covers_the_element_on_every_side ... ok
@@ -593,8 +1018,8 @@ test nap::tests::a_sleeping_body_never_stirs ... ok
 test nap::tests::a_touch_pushes_the_threshold ... ok
 test nap::tests::a_touch_restarts_the_ink_clock ... ok
 test nap::tests::a_touch_restarts_the_stir_clock ... ok
-test nap::tests::a_touch_while_asleep_wakes_it ... ok
 test nap::tests::an_asleep_body_reports_nothing_more ... ok
+test nap::tests::a_touch_while_asleep_wakes_it ... ok
 test nap::tests::it_spits_once_the_longer_stillness_is_met ... ok
 test nap::tests::it_stirs_once_the_stillness_is_long_enough ... ok
 test nap::tests::quiet_right_until_the_threshold ... ok
@@ -603,8 +1028,8 @@ test palette::tests::a_damaged_file_reads_as_no_colours ... ok
 test palette::tests::a_known_colour_is_kept ... ok
 test palette::tests::a_patch_leaves_the_other_tokens_alone ... ok
 test palette::tests::a_value_that_is_not_a_colour_is_dropped ... ok
-test palette::tests::an_empty_skin_is_still_a_json_object ... ok
 test palette::tests::an_empty_skin_says_nothing_to_the_page ... ok
+test palette::tests::an_empty_skin_is_still_a_json_object ... ok
 test palette::tests::an_unknown_token_is_dropped ... ok
 test palette::tests::the_script_names_every_chosen_token ... ok
 test palette::tests::what_is_written_is_what_is_read ... ok
@@ -612,14 +1037,14 @@ test reach::tests::a_cleared_document_is_judged_by_its_tail_not_its_length ... o
 test reach::tests::a_client_point_packs_y_above_x ... ok
 test reach::tests::a_document_that_did_not_grow_did_not_take_the_text ... ok
 test reach::tests::a_document_that_grew_more_than_the_line_is_not_a_fill ... ok
-test reach::tests::a_fill_does_not_stop_on_its_own_keys ... ok
 test reach::tests::a_dropped_post_says_why_the_real_keys_are_asked_for ... ok
+test reach::tests::a_fill_does_not_stop_on_its_own_keys ... ok
 test reach::tests::a_fill_that_settled_leaves_nothing_in_the_log ... ok
 test reach::tests::a_fill_that_stopped_at_the_input_method_is_not_a_fill ... ok
 test reach::tests::a_fill_the_owner_cut_short_is_not_a_finished_fill ... ok
 test reach::tests::a_flat_no_says_which_desk_it_was ... ok
-test reach::tests::a_posted_line_never_calls_itself_landed ... ok
 test reach::tests::a_line_that_landed_off_by_a_few_characters_says_how_many ... ok
+test reach::tests::a_posted_line_never_calls_itself_landed ... ok
 test reach::tests::a_reading_that_could_not_be_taken_is_a_question_mark ... ok
 test reach::tests::a_real_typing_that_did_not_land_says_so ... ok
 test reach::tests::a_value_write_replaces_an_empty_document_and_nothing_else ... ok
@@ -644,12 +1069,12 @@ test recorder::capture::tests::the_bmp_header_describes_the_frame ... ok
 test recorder::capture::tests::the_pixels_are_written_bottom_up ... ok
 test recorder::event::tests::error_lines_never_look_like_frames ... ok
 test recorder::event::tests::quote_escapes_what_json_requires ... ok
-test recorder::api::tests::text_is_chunked_by_chars_not_bytes ... ok
 test recorder::phash::tests::first_frame_always_counts ... ok
 test recorder::phash::tests::hex_round_trips ... ok
 test recorder::phash::tests::flat_frames_hash_the_same ... ok
-test recorder::policy::tests::blacklist_wins_over_everything_else ... ok
+test recorder::api::tests::text_is_chunked_by_chars_not_bytes ... ok
 test recorder::policy::tests::default_is_closed_and_paused ... ok
+test recorder::policy::tests::blacklist_wins_over_everything_else ... ok
 test recorder::policy::tests::enabling_does_not_start_looking ... ok
 test recorder::policy::tests::pausing_survives_being_turned_on_again ... ok
 test recorder::runner::tests::a_blacklisted_window_is_not_looked_at ... ok
@@ -688,8 +1113,8 @@ test selfcheck::tests::a_copied_reading_says_paste_it_and_a_missed_one_says_wher
 test selfcheck::tests::a_document_holding_nothing_but_our_own_line_is_ours ... ok
 test selfcheck::tests::a_document_that_already_has_words_is_not_typed_into ... ok
 test selfcheck::tests::a_document_that_could_not_be_read_comes_before_the_owners_words ... ok
-test selfcheck::tests::a_fill_stopped_at_the_input_method_says_which_switch_to_flip ... ok
 test selfcheck::tests::a_fill_that_could_not_read_back_falls_back_to_this_checks_read ... ok
+test selfcheck::tests::a_fill_stopped_at_the_input_method_says_which_switch_to_flip ... ok
 test selfcheck::tests::a_fill_that_landed_with_other_words_says_the_line_is_in_there ... ok
 test selfcheck::tests::a_fill_that_was_posted_but_never_landed_is_not_a_working_hand ... ok
 test selfcheck::tests::a_finished_check_names_all_three_and_the_line_it_wrote ... ok
@@ -701,9 +1126,9 @@ test selfcheck::tests::a_real_typing_the_window_refused_is_reported_in_fills_wor
 test selfcheck::tests::a_ring_that_keeps_the_point_to_itself_is_not_click_through ... ok
 test selfcheck::tests::a_second_press_while_one_walks_does_nothing ... ok
 test selfcheck::tests::each_failed_step_names_itself_and_carries_the_reason ... ok
-test selfcheck::tests::a_log_that_cannot_be_opened_is_not_the_checks_answer ... ok
 test selfcheck::tests::only_the_aside_answer_is_called_a_second_double_click ... ok
 test selfcheck::tests::our_own_leftover_counts_as_empty_when_a_window_is_chosen ... ok
+test selfcheck::tests::a_log_that_cannot_be_opened_is_not_the_checks_answer ... ok
 test selfcheck::tests::the_field_is_cleared_only_for_our_own_leftover ... ok
 test selfcheck::tests::the_log_keeps_one_run_apart_from_the_next ... ok
 test selfcheck::tests::the_reading_handed_over_is_the_last_block_in_the_file ... ok
@@ -716,24 +1141,144 @@ test selfcheck::tests::the_notepad_this_check_started_is_stopped_and_waited_for 
 test recorder::runner::tests::a_refused_capture_becomes_capture_unavailable_with_the_reason ... ok
 test recorder::runner::tests::one_action_takes_exactly_two_frames_in_order_and_writes_both ... ok
 
-test result: ok. 178 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.33s
+test result: ok. 178 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
 
 TEST_EXIT=0
 
 == cargo check ==
+    Checking serde_core v1.0.230
+    Checking windows-link v0.2.1
+    Checking zerofrom v0.1.8
+    Checking stable_deref_trait v1.2.1
+    Checking litemap v0.8.3
+    Checking writeable v0.6.4
+    Checking yoke v0.8.4
+    Checking memchr v2.8.4
+    Checking utf_types v1.0.0
+    Checking zerovec v0.11.9
+    Checking utf8_iter v1.1.0
+    Checking zerotrie v0.2.5
+    Checking smallvec v1.16.7
+    Checking tinystr v0.8.5
+    Checking potential_utf v0.1.6
+    Checking windows-strings v0.5.1
+    Checking icu_collections v2.4.0
+    Checking icu_locale_core v2.4.0
+    Checking windows-result v0.4.1
+    Checking icu_normalizer_data v2.4.0
+    Checking windows-core v0.62.2
+    Checking icu_properties_data v2.4.0
+    Checking windows-sys v0.61.2
+    Checking itoa v1.0.19
+    Checking windows-threading v0.2.1
+    Checking percent-encoding v2.3.2
+    Checking icu_provider v2.4.0
+    Checking form_urlencoded v1.2.3
     Checking thiserror v2.0.24
+    Checking zmij v1.0.23
+    Checking icu_normalizer v2.4.0
+    Checking serde v1.0.230
+    Checking icu_properties v2.4.0
+    Checking windows-future v0.3.2
+    Checking windows-numerics v0.3.1
+    Checking windows-collections v0.3.2
+    Checking num-conv v0.2.2
+    Checking deranged v0.5.9
+    Checking time-core v0.1.9
+    Checking powerfmt v0.2.1
+    Checking idna_adapter v1.2.2
+    Checking idna v1.1.0
+    Checking windows v0.62.2
+    Checking url v2.5.9
+    Checking time v0.3.55
+    Checking dpi v0.1.2
+    Checking serde_json v1.0.157
+    Checking aho-corasick v1.1.5
+    Checking regex-syntax v0.8.12
+    Checking bytes v1.12.2
+    Checking alloc-no-stdlib v3.0.0
+    Checking alloc-stdlib v0.3.0
+    Checking winapi-util v0.1.11
+    Checking typeid v1.0.3
+    Checking crossbeam-utils v0.8.23
     Checking uuid v1.30.0
+    Checking bitflags v2.13.2
+    Checking cfg-if v1.0.5
+    Checking hashbrown v0.17.2
+    Checking winnow v1.0.5
+    Checking raw-window-handle v0.6.2
+    Checking web-time v1.1.0
+    Checking log v0.4.35
+    Checking equivalent v1.0.3
     Checking siphasher v1.0.6
-    Checking webview2-com-sys v0.39.1
-    Checking json-patch v5.0.0
-    Checking phf_shared v0.14.0
+    Checking fnv v1.0.7
     Checking cfb v0.14.0
-    Checking muda v0.22.3
-    Checking phf v0.14.0
-   Compiling tako-shell v0.1.0 (D:\a\Tako-Win\Tako-Win\shell\src-tauri)
+    Checking regex-automata v0.4.19
+    Checking phf_shared v0.14.0
+    Checking indexmap v2.15.0
+    Checking toml_parser v1.1.7+spec-1.1.0
+    Checking erased-serde v0.4.12
+    Checking crossbeam-channel v0.5.17
+    Checking same-file v1.0.6
+    Checking windows_x86_64_msvc v0.52.6
+    Checking http v1.6.0
+    Checking brotli-decompressor v6.4.2
+    Checking regex v1.13.2
+    Checking jsonptr v0.8.2
+    Checking serde_spanned v1.1.3
+    Checking toml_datetime v1.1.3+spec-1.1.0
+    Checking quick-xml v0.42.0
+    Checking windows-version v0.1.7
+    Checking base64 v0.23.1
+    Checking toml_writer v1.2.0+spec-1.1.0
+    Checking scopeguard v1.2.0
+    Checking dunce v1.0.5
+    Checking lock_api v0.4.14
+    Checking toml v1.2.3+spec-1.1.0
+    Checking parking_lot_core v0.9.12
+    Checking plist v1.11.0
+    Checking brotli v9.1.6
+    Checking anyhow v1.0.105
+    Checking json-patch v5.0.0
+    Checking urlpattern v0.6.0
+    Checking walkdir v2.5.1
+    Checking cookie v0.18.4
+    Checking windows-targets v0.52.6
+    Checking serde-untagged v0.1.9
     Checking infer v0.22.0
+    Checking phf v0.14.0
+    Checking serde_with v3.25.0
+    Checking semver v1.0.28
+    Checking windows-link v0.101.0
+    Checking ctor v1.0.15
+    Checking glob v0.3.4
+    Checking windows-sys v0.101.0
+    Checking libc v0.2.192
+    Checking windows-result v0.2.0
+    Checking parking_lot v0.12.5
+    Checking keyboard-types v0.8.3
+    Checking option-ext v0.2.0
+    Checking unicode-segmentation v1.14.0
     Checking tauri-utils v2.11.1
+    Checking muda v0.22.3
+    Checking dirs-sys v0.5.0
+    Checking windows-strings v0.1.0
+    Checking pin-project-lite v0.2.19
+    Checking tokio v1.55.0
     Checking tray-icon v0.27.0
+    Checking serialize-to-javascript v0.1.2
+    Checking windows-core v0.58.0
+    Checking dirs v7.0.0
+    Checking getrandom v0.3.4
+    Checking window-vibrancy v0.8.1
+    Checking mime v0.3.18
+    Checking once_cell v1.21.4
+    Checking base64 v0.22.1
+    Checking ureq v2.12.1
+   Compiling tako-shell v0.1.0 (D:\a\Tako-Win\Tako-Win\shell\src-tauri)
+    Checking windows v0.58.0
+    Checking webview2-com-sys v0.39.1
+    Checking tao v0.38.0
     Checking webview2-com v0.39.1
     Checking wry v0.58.2
     Checking tauri-runtime v2.13.1
@@ -1372,7 +1917,7 @@ warning: constant `PAGE` is never used
    |       ^^^^
 
 warning: `tako-shell` (bin "tako-shell") generated 81 warnings (run `cargo fix --bin "tako-shell" -p tako-shell` to apply 1 suggestion)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.84s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 43.31s
 
 EXIT=0
 
