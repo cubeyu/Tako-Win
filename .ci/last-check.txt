@@ -1,7 +1,7 @@
-commit:   2a36e35014d6518125b1c3214cc52a5becbaf00c
+commit:   4af28aab4f877d10a22d9d7f2cfe6eb2c6b371d9
 ref:      main
-run:      51578199444
-when:     2026-12-24 11:46:24 UTC
+run:      51586983330
+when:     2026-12-24 12:41:08 UTC
 rustc:    rustc 1.100.1 (20ddd0171 2026-11-25)
 cargo:    cargo 1.100.1 (3acc79c0c 2026-11-05)
 source:   the checkout, no tarball
@@ -51,22 +51,22 @@ src/timeline.rs : 7AA0980F3BA86F6D051C0DC8431153BB57FBD3B3DFD9CCD6B5C7820375F829
    Compiling cfb v0.14.0
    Compiling phf_generator v0.14.0
    Compiling phf_macros v0.14.0
-   Compiling phf_codegen v0.14.0
    Compiling string_cache_codegen v0.11.2
+   Compiling phf_codegen v0.14.0
    Compiling web_atoms v0.3.0
-   Compiling phf v0.14.0
    Compiling string_cache v0.11.0
+   Compiling phf v0.14.0
    Compiling cssparser v0.38.0
    Compiling schemars v0.8.22
+   Compiling cargo_metadata v0.23.1
    Compiling selectors v0.41.0
    Compiling json-patch v5.0.0
-   Compiling cargo_metadata v0.23.1
    Compiling infer v0.22.0
    Compiling webview2-com-sys v0.39.1
    Compiling markup5ever v0.40.0
    Compiling html5ever v0.40.1
-   Compiling tauri-utils v2.11.1
    Compiling dom_query v0.30.1
+   Compiling tauri-utils v2.11.1
    Compiling muda v0.22.3
    Compiling webview2-com v0.39.1
    Compiling tray-icon v0.27.0
@@ -76,8 +76,8 @@ src/timeline.rs : 7AA0980F3BA86F6D051C0DC8431153BB57FBD3B3DFD9CCD6B5C7820375F829
    Compiling tauri-build v2.8.1
    Compiling tauri-codegen v2.8.1
    Compiling tauri v2.13.1
-   Compiling tauri-macros v2.8.1
    Compiling tako-shell v0.1.0 (D:\a\Tako-Win\Tako-Win\shell\src-tauri)
+   Compiling tauri-macros v2.8.1
 warning: struct `TodayResponse` is never constructed
   --> src\recorder\api.rs:38:12
    |
@@ -533,7 +533,7 @@ warning: method `path` is never used
     |            ^^^^
 
 warning: `tako-shell` (bin "tako-shell" test) generated 50 warnings
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 11s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 20s
      Running unittests src\main.rs (shell\src-tauri\target\x86_64-pc-windows-msvc\debug\build\tako-shell/d314a68fc93f68dc\out\tako_shell-d314a68fc93f68dc.exe)
 
 running 178 tests
@@ -555,23 +555,23 @@ test dress::tests::an_empty_outfit_is_still_a_json_object ... ok
 test dress::tests::an_empty_outfit_says_nothing_to_the_page ... ok
 test dress::tests::an_unknown_axis_is_dropped ... ok
 test dress::tests::the_script_names_the_axis_and_what_is_on_it ... ok
-test dress::tests::what_is_written_is_what_is_read ... ok
 test hands::tests::a_pane_that_is_a_win32_edit_is_a_page_too ... ok
-test hands::tests::a_step_carries_its_pair_of_shots_and_its_index ... ok
-test agent::tests::no_client_means_no_session ... ok
-test hands::tests::the_document_is_the_biggest_thing_to_type_in ... ok
+test dress::tests::what_is_written_is_what_is_read ... ok
 test hands::tests::a_step_that_never_acted_says_the_after_half_is_missing ... ok
+test hands::tests::a_step_carries_its_pair_of_shots_and_its_index ... ok
+test hands::tests::the_document_is_the_biggest_thing_to_type_in ... ok
 test hands::tests::the_task_tier_starts_on_without_the_ambient_one ... ok
-test hints::tests::a_new_id_is_remembered ... ok
 test dress::tests::an_outfit_survives_the_file ... ok
+test agent::tests::no_client_means_no_session ... ok
+test hints::tests::a_new_id_is_remembered ... ok
 test hints::tests::a_damaged_file_reads_as_nothing_said ... ok
 test hints::tests::a_second_id_does_not_displace_the_first ... ok
 test hints::tests::each_answer_names_itself_the_hint_and_the_file ... ok
 test hints::tests::an_empty_record_is_still_a_json_array ... ok
-test hints::tests::the_same_id_is_not_said_twice ... ok
-test hints::tests::what_is_written_is_what_is_read ... ok
 test hints::tests::old_ids_fall_off_the_front ... ok
+test hints::tests::the_same_id_is_not_said_twice ... ok
 test ink::tests::a_caret_gets_no_ring ... ok
+test hints::tests::what_is_written_is_what_is_read ... ok
 test ink::tests::a_finished_mark_leaves_nothing_to_repaint ... ok
 test ink::tests::a_finished_mark_refuses_late_paints ... ok
 test ink::tests::a_mark_is_up_only_until_its_hold_runs_out ... ok
@@ -579,16 +579,16 @@ test ink::tests::a_second_mark_owns_the_window ... ok
 test ink::tests::a_window_off_the_origin_keeps_its_own_coordinates ... ok
 test ink::tests::an_element_nobody_can_see_gets_no_ring ... ok
 test ink::tests::an_element_that_fits_is_marked_where_it_is ... ok
-test ink::tests::corners_stay_soft_and_bounded ... ok
 test ink::tests::an_older_ring_cannot_push_the_deadline ... ok
+test ink::tests::corners_stay_soft_and_bounded ... ok
 test ink::tests::nothing_is_up_before_the_first_mark ... ok
 test ink::tests::the_hider_waits_only_what_is_left_of_the_hold ... ok
 test ink::tests::the_hold_starts_when_the_ring_lands ... ok
 test ink::tests::the_part_of_an_element_that_is_on_screen_is_the_part_marked ... ok
-test ink::tests::the_ring_never_lands_off_the_element_it_names ... ok
 test ink::tests::the_window_covers_the_element_on_every_side ... ok
-test ink::tests::the_work_area_is_the_limit_not_the_screen ... ok
+test ink::tests::the_ring_never_lands_off_the_element_it_names ... ok
 test nap::tests::a_sleeping_body_never_spits ... ok
+test ink::tests::the_work_area_is_the_limit_not_the_screen ... ok
 test nap::tests::a_sleeping_body_never_stirs ... ok
 test nap::tests::a_touch_pushes_the_threshold ... ok
 test nap::tests::a_touch_restarts_the_ink_clock ... ok
@@ -599,27 +599,27 @@ test nap::tests::it_spits_once_the_longer_stillness_is_met ... ok
 test nap::tests::it_stirs_once_the_stillness_is_long_enough ... ok
 test nap::tests::quiet_right_until_the_threshold ... ok
 test nap::tests::touch_while_awake_is_quiet ... ok
-test palette::tests::a_damaged_file_reads_as_no_colours ... ok
 test palette::tests::a_known_colour_is_kept ... ok
-test palette::tests::a_patch_leaves_the_other_tokens_alone ... ok
+test palette::tests::a_damaged_file_reads_as_no_colours ... ok
 test palette::tests::a_value_that_is_not_a_colour_is_dropped ... ok
+test palette::tests::a_patch_leaves_the_other_tokens_alone ... ok
 test palette::tests::an_empty_skin_is_still_a_json_object ... ok
 test palette::tests::an_empty_skin_says_nothing_to_the_page ... ok
 test palette::tests::an_unknown_token_is_dropped ... ok
 test palette::tests::the_script_names_every_chosen_token ... ok
-test reach::tests::a_cleared_document_is_judged_by_its_tail_not_its_length ... ok
 test palette::tests::what_is_written_is_what_is_read ... ok
+test reach::tests::a_cleared_document_is_judged_by_its_tail_not_its_length ... ok
 test reach::tests::a_client_point_packs_y_above_x ... ok
 test reach::tests::a_document_that_did_not_grow_did_not_take_the_text ... ok
-test reach::tests::a_document_that_grew_more_than_the_line_is_not_a_fill ... ok
 test reach::tests::a_dropped_post_says_why_the_real_keys_are_asked_for ... ok
+test reach::tests::a_document_that_grew_more_than_the_line_is_not_a_fill ... ok
 test reach::tests::a_fill_does_not_stop_on_its_own_keys ... ok
 test reach::tests::a_fill_that_settled_leaves_nothing_in_the_log ... ok
 test reach::tests::a_fill_that_stopped_at_the_input_method_is_not_a_fill ... ok
-test reach::tests::a_fill_the_owner_cut_short_is_not_a_finished_fill ... ok
 test reach::tests::a_flat_no_says_which_desk_it_was ... ok
-test reach::tests::a_posted_line_never_calls_itself_landed ... ok
+test reach::tests::a_fill_the_owner_cut_short_is_not_a_finished_fill ... ok
 test reach::tests::a_line_that_landed_off_by_a_few_characters_says_how_many ... ok
+test reach::tests::a_posted_line_never_calls_itself_landed ... ok
 test reach::tests::a_reading_that_could_not_be_taken_is_a_question_mark ... ok
 test reach::tests::a_real_typing_that_did_not_land_says_so ... ok
 test reach::tests::a_virtual_axis_maps_both_ends_to_the_full_range ... ok
@@ -627,8 +627,8 @@ test reach::tests::a_value_write_replaces_an_empty_document_and_nothing_else ...
 test reach::tests::a_write_the_app_did_not_notice_says_so ... ok
 test reach::tests::a_zero_span_axis_does_not_divide_by_zero ... ok
 test reach::tests::an_unsettled_fill_leaves_its_route_and_its_chain_in_the_log ... ok
-test reach::tests::every_answer_carries_the_trail_even_when_it_is_empty ... ok
 test reach::tests::input_newer_than_our_own_send_is_the_owners ... ok
+test reach::tests::every_answer_carries_the_trail_even_when_it_is_empty ... ok
 test reach::tests::only_a_composing_ime_on_a_far_east_layout_takes_the_characters ... ok
 test reach::tests::only_a_composing_input_method_stops_the_keys ... ok
 test reach::tests::our_own_send_is_not_the_owner ... ok
@@ -636,29 +636,29 @@ test reach::tests::posted_characters_do_not_land_on_a_page_that_is_already_writt
 test reach::tests::the_ime_reading_is_the_last_link_of_the_trail ... ok
 test reach::tests::the_trail_counts_characters_not_bytes ... ok
 test reach::tests::the_trail_reads_as_the_order_the_routes_ran_in ... ok
-test recorder::api::tests::inference_without_sources_is_dropped ... ok
 test recorder::api::tests::limits_are_clamped ... ok
+test recorder::api::tests::inference_without_sources_is_dropped ... ok
 test recorder::capture::tests::a_zero_sized_frame_still_makes_a_valid_file ... ok
-test recorder::capture::tests::the_bmp_header_describes_the_frame ... ok
 test recorder::capture::tests::crop_keeps_the_asked_window_and_the_labels ... ok
+test recorder::capture::tests::the_bmp_header_describes_the_frame ... ok
 test recorder::capture::tests::the_pixels_are_written_bottom_up ... ok
 test recorder::event::tests::error_lines_never_look_like_frames ... ok
 test recorder::event::tests::quote_escapes_what_json_requires ... ok
 test recorder::phash::tests::first_frame_always_counts ... ok
-test recorder::phash::tests::hex_round_trips ... ok
-test recorder::phash::tests::flat_frames_hash_the_same ... ok
 test recorder::api::tests::text_is_chunked_by_chars_not_bytes ... ok
-test recorder::policy::tests::default_is_closed_and_paused ... ok
-test recorder::policy::tests::enabling_does_not_start_looking ... ok
+test recorder::phash::tests::flat_frames_hash_the_same ... ok
+test recorder::phash::tests::hex_round_trips ... ok
 test recorder::policy::tests::blacklist_wins_over_everything_else ... ok
+test recorder::policy::tests::enabling_does_not_start_looking ... ok
+test recorder::policy::tests::default_is_closed_and_paused ... ok
 test recorder::policy::tests::pausing_survives_being_turned_on_again ... ok
 test recorder::runner::tests::a_blacklisted_window_is_not_looked_at ... ok
 test recorder::runner::tests::args_accept_the_documented_flags ... ok
 test recorder::runner::tests::args_refuse_a_typo_instead_of_ignoring_it ... ok
 test recorder::runner::tests::privacy_off_costs_nothing_and_says_so ... ok
+test recorder::runner::tests::a_frame_that_cannot_be_written_is_not_reported_as_evidence ... ok
 test recorder::runner::tests::shot_urls_are_local_paths_not_images ... ok
 test recorder::store::tests::ring_evicts_oldest_first ... ok
-test recorder::runner::tests::a_frame_that_cannot_be_written_is_not_reported_as_evidence ... ok
 test recorder::store::tests::ring_honours_the_byte_ceiling_too ... ok
 test say::tests::a_hand_on_the_card_stops_the_clock ... ok
 test say::tests::a_late_hand_still_buys_the_whole_grace ... ok
@@ -677,9 +677,9 @@ test say::tests::stays_inside_when_neither_side_fits ... ok
 test say::tests::the_hold_runs_down_only_while_nobody_is_reading ... ok
 test say::tests::the_logged_writing_time_is_what_the_hold_was_built_from ... ok
 test say::tests::the_looks_do_not_stretch_the_hold ... ok
+test say::tests::long_sentences_stop_at_the_ceiling ... ok
 test say::tests::the_page_takes_its_breath_after_the_same_characters ... ok
 test say::tests::the_page_tells_the_shell_how_far_it_has_written ... ok
-test say::tests::long_sentences_stop_at_the_ceiling ... ok
 test say::tests::the_page_writes_at_the_speed_the_shell_waits_for ... ok
 test selfcheck::tests::a_blank_notepad_wins_over_the_one_holding_the_owners_words ... ok
 test selfcheck::tests::a_body_is_printed_by_code_point_so_one_extra_character_can_be_named ... ok
@@ -732,8 +732,8 @@ TEST_EXIT=0
     Checking phf v0.14.0
    Compiling tako-shell v0.1.0 (D:\a\Tako-Win\Tako-Win\shell\src-tauri)
     Checking infer v0.22.0
-    Checking tray-icon v0.27.0
     Checking tauri-utils v2.11.1
+    Checking tray-icon v0.27.0
     Checking webview2-com v0.39.1
     Checking wry v0.58.2
     Checking tauri-runtime v2.13.1
@@ -1372,7 +1372,7 @@ warning: constant `PAGE` is never used
    |       ^^^^
 
 warning: `tako-shell` (bin "tako-shell") generated 81 warnings (run `cargo fix --bin "tako-shell" -p tako-shell` to apply 1 suggestion)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.54s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.67s
 
 EXIT=0
 
