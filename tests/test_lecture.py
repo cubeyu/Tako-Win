@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "Sources/brain"))
 import lecture  # noqa: E402
 
 Lectures = lecture.Lectures
+NL = chr(10)
 
 
 class LectureText(unittest.TestCase):
@@ -22,23 +23,23 @@ class LectureText(unittest.TestCase):
             "title": "民法总论", "notes": ["第一节重点", "第二节难点"], "heard": ["听到一句", "听到第二句"],
         })
         self.assertIn("《民法总论》", out)
-        self.assertIn("笔记：\\n- 第一节重点\\n- 第二节难点", out)
-        self.assertIn("转写全文：\\n听到一句\\n听到第二句", out)
+        self.assertIn(NL.join(["笔记：", "- 第一节重点", "- 第二节难点"]), out)
+        self.assertIn(NL.join(["转写全文：", "听到一句", "听到第二句"]), out)
 
     def test_empty_notes_and_heard_use_placeholders(self):
         out = Lectures._lecture_text({"title": "听课", "notes": [], "heard": []})
-        self.assertIn("笔记：\\n（还没有）", out)
-        self.assertEqual(out.split("转写全文：", 1)[1], "\\n")
+        self.assertIn(NL.join(["笔记：", "（还没有）"]), out)
+        self.assertEqual(out.split("转写全文：", 1)[1], NL)
 
     def test_notes_with_empty_heard(self):
         out = Lectures._lecture_text({"title": "课", "notes": ["一条笔记"], "heard": []})
         self.assertIn("- 一条笔记", out)
-        self.assertEqual(out.split("转写全文：", 1)[1], "\\n")
+        self.assertEqual(out.split("转写全文：", 1)[1], NL)
 
     def test_empty_notes_with_heard(self):
         out = Lectures._lecture_text({"title": "课", "notes": [], "heard": ["只有一句转写"]})
-        self.assertIn("笔记：\\n（还没有）", out)
-        self.assertIn("转写全文：\\n只有一句转写", out)
+        self.assertIn(NL.join(["笔记：", "（还没有）"]), out)
+        self.assertIn(NL.join(["转写全文：", "只有一句转写"]), out)
 
     def test_title_is_passed_through(self):
         out = Lectures._lecture_text({"title": "《》& 特殊: 字符", "notes": [], "heard": []})
