@@ -37,7 +37,7 @@ class JournalFields(unittest.TestCase):
         out = ontology_journal.journal_fields({"home": "  办公楼  ", "name": "乙"})
         self.assertEqual(out, {"home": ["办公楼"], "name": "乙"})
 
-    def test_home_blank_string_becomes_empty_empty_list(self):
+    def test_home_blank_string_becomes_empty_list(self):
         out = ontology_journal.journal_fields({"home": "   "})
         self.assertEqual(out, {"home": []})
 
