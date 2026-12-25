@@ -126,5 +126,43 @@ class ParseExtract(unittest.TestCase):
         self.assertEqual(len(feedback.parse_extract(json.dumps({"tags": tags}))), 20)
 
 
+class WhereItBroke(unittest.TestCase):
+    """`where_it_broke`: type and place only; the exception message never leaves."""
+
+    def test_plain_exception_names_type_and_place(self):
+        try:
+            raise ValueError("boom")
+        except ValueError as e:
+            out = feedback.where_it_broke(e)
+        self.assertTrue(out.startswith("ValueError|"))
+        self.assertIn("test_feedback.py", out)
+        self.assertNotIn("boom", out)
+
+    def test_matching_code_is_attached(self):
+        class WithCode(Exception):
+            code = "abc-1"
+
+        try:
+            raise WithCode("x")
+        except WithCode as e:
+            out = feedback.where_it_broke(e)
+        self.assertTrue(out.startswith("WithCode:abc-1|"))
+
+    def test_illegal_code_is_dropped(self):
+        class BadCode(Exception):
+            code = "bad code!"
+
+        try:
+            raise BadCode("y")
+        except BadCode as e:
+            out = feedback.where_it_broke(e)
+        self.assertTrue(out.startswith("BadCode|"))
+        self.assertNotIn("bad code", out)
+
+    def test_exception_without_traceback_is_just_type(self):
+        out = feedback.where_it_broke(RuntimeError("standalone"))
+        self.assertEqual(out, "RuntimeError")
+
+
 if __name__ == "__main__":
     unittest.main()
