@@ -105,5 +105,33 @@ class ReminderItems(unittest.TestCase):
         self.assertEqual(ladder.reminder_items(reminders, ["小林"], set(), held), {})
 
 
+class Normalization(unittest.TestCase):
+    def test_norm_strips_all_whitespace_and_lowers(self):
+        nl, tab = chr(10), chr(9)
+        self.assertEqual(ladder._norm("小林 妈妈"), "小林妈妈")
+        self.assertEqual(ladder._norm("  A B  "), "ab")
+        self.assertEqual(ladder._norm("林" + nl + "小" + tab + "明"), "林小明")
+
+    def test_norm_handles_none_empty_and_non_string(self):
+        self.assertEqual(ladder._norm(None), "")
+        self.assertEqual(ladder._norm(""), "")
+        self.assertEqual(ladder._norm(123), "123")
+        self.assertEqual(ladder._norm("ABC"), "abc")
+
+    def test_day_is_local_ymd(self):
+        now = time.time()
+        self.assertEqual(ladder._day(now), time.strftime("%Y-%m-%d", time.localtime(now)))
+
+    def test_opaque_is_stable_hex_slice(self):
+        one = ladder.opaque("m1|123")
+        again = ladder.opaque("m1|123")
+        other = ladder.opaque("m2|123")
+        self.assertEqual(one, again)
+        self.assertNotEqual(one, other)
+        self.assertEqual(len(one), 16)
+        self.assertTrue(all(c in "0123456789abcdef" for c in one))
+        self.assertNotEqual(ladder.opaque(None), "")
+
+
 if __name__ == "__main__":
     unittest.main()
