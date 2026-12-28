@@ -1,7 +1,7 @@
-commit:   1aa24f2dba1508e936ac4322e2900eef0db4d6d2
+commit:   6f68a16c7f3cf6467774b94b5dcbce4a0ccec595
 ref:      main
-run:      52215248954
-when:     2026-12-28 03:14:37 UTC
+run:      52234801529
+when:     2026-12-28 05:52:14 UTC
 rustc:    rustc 1.101.0 (4fe83d837 2026-12-22)
 cargo:    cargo 1.101.0 (6b5fa4792 2026-12-16)
 source:   the checkout, no tarball
@@ -45,31 +45,30 @@ src/timeline.rs : 7AA0980F3BA86F6D051C0DC8431153BB57FBD3B3DFD9CCD6B5C7820375F829
   Downloaded proc-macro2 v1.0.113
   Downloaded sirocco v0.4.3
   Downloaded syn v3.0.12
-  Downloaded thiserror-impl v2.0.26
-  Downloaded thiserror v2.0.26
+  Downloaded thiserror v2.0.27
+  Downloaded thiserror-impl v2.0.27
   Downloaded tokio v1.55.1
    Compiling proc-macro2 v1.0.113
-   Compiling thiserror v2.0.26
+   Compiling thiserror v2.0.27
    Compiling cc v1.16.0
    Compiling flate2 v1.2.0
    Compiling png v0.18.1
    Compiling ico v0.6.0
-   Compiling tokio v1.55.1
    Compiling vswhom-sys v0.1.3
+   Compiling tokio v1.55.1
    Compiling quote v1.0.47
    Compiling syn v3.0.12
    Compiling syn v2.0.119
    Compiling synstructure v0.14.0
    Compiling darling_core v0.24.1
    Compiling string_cache_codegen v0.11.2
-   Compiling web_atoms v0.3.0
    Compiling zerofrom-derive v0.1.8
    Compiling yoke-derive v0.8.4
    Compiling zerovec-derive v0.11.7
    Compiling displaydoc v0.2.7
    Compiling serde_derive v1.0.230
    Compiling zerofrom v0.1.8
-   Compiling thiserror-impl v2.0.26
+   Compiling thiserror-impl v2.0.27
    Compiling yoke v0.8.4
    Compiling zerovec v0.11.9
    Compiling phf_macros v0.14.0
@@ -77,8 +76,8 @@ src/timeline.rs : 7AA0980F3BA86F6D051C0DC8431153BB57FBD3B3DFD9CCD6B5C7820375F829
    Compiling icu_locale_core v2.4.0
    Compiling potential_utf v0.1.6
    Compiling zerotrie v0.2.5
-   Compiling icu_collections v2.4.0
    Compiling icu_provider v2.4.0
+   Compiling icu_collections v2.4.0
    Compiling darling_macro v0.24.1
    Compiling phf v0.14.0
    Compiling icu_properties v2.4.0
@@ -86,52 +85,53 @@ src/timeline.rs : 7AA0980F3BA86F6D051C0DC8431153BB57FBD3B3DFD9CCD6B5C7820375F829
    Compiling darling v0.24.1
    Compiling serde_with_macros v3.25.0
    Compiling serde v1.0.230
+   Compiling web_atoms v0.3.0
    Compiling idna_adapter v1.2.2
    Compiling idna v1.1.0
-   Compiling windows-implement v0.60.2
    Compiling derive_more-impl v2.1.1
+   Compiling windows-implement v0.60.2
    Compiling windows-interface v0.59.3
    Compiling cssparser-macros v0.7.1
-   Compiling markup5ever v0.40.0
+   Compiling derive_more v2.1.1
    Compiling url v2.5.9
    Compiling cssparser v0.38.0
-   Compiling derive_more v2.1.1
-   Compiling serde_derive_internals v0.29.1
    Compiling windows-core v0.62.2
-   Compiling selectors v0.41.0
+   Compiling markup5ever v0.40.0
+   Compiling serde_derive_internals v0.29.1
    Compiling html5ever v0.40.1
+   Compiling selectors v0.41.0
    Compiling jsonptr v0.8.2
+   Compiling dom_query v0.30.1
    Compiling schemars_derive v0.8.22
    Compiling json-patch v5.0.0
-   Compiling dom_query v0.30.1
    Compiling urlpattern v0.6.0
    Compiling serde_with v3.25.0
-   Compiling plist v1.11.0
    Compiling cargo_metadata v0.23.1
+   Compiling plist v1.11.0
    Compiling schemars v0.8.22
-   Compiling tauri-utils v2.11.1
    Compiling windows-collections v0.3.2
-   Compiling windows-future v0.3.2
+   Compiling tauri-utils v2.11.1
    Compiling windows-numerics v0.3.1
-   Compiling dpi v0.1.2
+   Compiling windows-future v0.3.2
    Compiling windows v0.62.2
+   Compiling dpi v0.1.2
    Compiling webview2-com-sys v0.39.1
    Compiling vswhom v0.1.0
    Compiling webview2-com-macros v0.8.1
    Compiling embed-resource v3.0.12
    Compiling tauri-winres v0.3.7
-   Compiling keyboard-types v0.8.3
    Compiling cargo_toml v1.0.1
+   Compiling keyboard-types v0.8.3
+   Compiling muda v0.22.3
    Compiling tauri-codegen v2.8.1
    Compiling tauri-build v2.8.1
-   Compiling muda v0.22.3
    Compiling windows-implement v0.58.0
    Compiling serialize-to-javascript-impl v0.1.2
    Compiling windows-interface v0.58.0
    Compiling serialize-to-javascript v0.1.2
    Compiling tray-icon v0.27.0
-   Compiling serde_repr v0.1.21
    Compiling windows-core v0.58.0
+   Compiling serde_repr v0.1.21
    Compiling windows v0.58.0
    Compiling ureq v2.12.1
    Compiling tauri v2.13.1
@@ -139,8 +139,8 @@ src/timeline.rs : 7AA0980F3BA86F6D051C0DC8431153BB57FBD3B3DFD9CCD6B5C7820375F829
    Compiling tauri-macros v2.8.1
    Compiling tao v0.38.0
    Compiling webview2-com v0.39.1
-   Compiling wry v0.58.2
    Compiling tauri-runtime v2.13.1
+   Compiling wry v0.58.2
    Compiling tauri-runtime-wry v2.14.0
 warning: struct `TodayResponse` is never constructed
   --> src\recorder\api.rs:38:12
@@ -597,8 +597,8 @@ warning: method `path` is never used
     |            ^^^^
 
 warning: `tako-shell` (bin "tako-shell" test) generated 50 warnings
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 24s
-     Running unittests src\main.rs (shell\src-tauri\target\x86_64-pc-windows-msvc\debug\build\tako-shell/6bf85953a0983b95\out\tako_shell-6bf85953a0983b95.exe)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 13s
+     Running unittests src\main.rs (shell\src-tauri\target\x86_64-pc-windows-msvc\debug\build\tako-shell/d7d70ad3d06ed6e4\out\tako_shell-d7d70ad3d06ed6e4.exe)
 
 running 178 tests
 test agent::tests::mapped_states_are_page_states ... ok
@@ -615,8 +615,8 @@ test dress::tests::a_listed_value_is_kept ... ok
 test dress::tests::a_patch_leaves_the_axes_it_does_not_name_alone ... ok
 test dress::tests::a_damaged_file_reads_as_nothing_worn ... ok
 test dress::tests::a_value_the_page_would_refuse_is_dropped ... ok
-test dress::tests::an_empty_outfit_is_still_a_json_object ... ok
 test dress::tests::an_empty_outfit_says_nothing_to_the_page ... ok
+test dress::tests::an_empty_outfit_is_still_a_json_object ... ok
 test dress::tests::an_unknown_axis_is_dropped ... ok
 test dress::tests::the_script_names_the_axis_and_what_is_on_it ... ok
 test hands::tests::a_pane_that_is_a_win32_edit_is_a_page_too ... ok
@@ -627,23 +627,23 @@ test hands::tests::the_document_is_the_biggest_thing_to_type_in ... ok
 test hands::tests::the_task_tier_starts_on_without_the_ambient_one ... ok
 test hints::tests::a_new_id_is_remembered ... ok
 test hints::tests::a_damaged_file_reads_as_nothing_said ... ok
+test agent::tests::no_client_means_no_session ... ok
 test hints::tests::a_second_id_does_not_displace_the_first ... ok
 test hints::tests::an_empty_record_is_still_a_json_array ... ok
 test hints::tests::each_answer_names_itself_the_hint_and_the_file ... ok
-test agent::tests::no_client_means_no_session ... ok
-test hints::tests::old_ids_fall_off_the_front ... ok
 test hints::tests::the_same_id_is_not_said_twice ... ok
+test hints::tests::old_ids_fall_off_the_front ... ok
 test hints::tests::what_is_written_is_what_is_read ... ok
 test ink::tests::a_caret_gets_no_ring ... ok
-test dress::tests::an_outfit_survives_the_file ... ok
-test ink::tests::a_finished_mark_leaves_nothing_to_repaint ... ok
 test ink::tests::a_finished_mark_refuses_late_paints ... ok
+test ink::tests::a_finished_mark_leaves_nothing_to_repaint ... ok
 test ink::tests::a_mark_is_up_only_until_its_hold_runs_out ... ok
+test dress::tests::an_outfit_survives_the_file ... ok
 test ink::tests::a_second_mark_owns_the_window ... ok
 test ink::tests::a_window_off_the_origin_keeps_its_own_coordinates ... ok
 test ink::tests::an_element_nobody_can_see_gets_no_ring ... ok
-test ink::tests::an_element_that_fits_is_marked_where_it_is ... ok
 test ink::tests::an_older_ring_cannot_push_the_deadline ... ok
+test ink::tests::an_element_that_fits_is_marked_where_it_is ... ok
 test ink::tests::corners_stay_soft_and_bounded ... ok
 test ink::tests::nothing_is_up_before_the_first_mark ... ok
 test ink::tests::the_hider_waits_only_what_is_left_of_the_hold ... ok
@@ -660,34 +660,34 @@ test nap::tests::a_touch_restarts_the_stir_clock ... ok
 test nap::tests::a_touch_while_asleep_wakes_it ... ok
 test nap::tests::an_asleep_body_reports_nothing_more ... ok
 test nap::tests::it_spits_once_the_longer_stillness_is_met ... ok
-test nap::tests::quiet_right_until_the_threshold ... ok
 test nap::tests::it_stirs_once_the_stillness_is_long_enough ... ok
+test nap::tests::quiet_right_until_the_threshold ... ok
 test nap::tests::touch_while_awake_is_quiet ... ok
-test palette::tests::a_known_colour_is_kept ... ok
 test palette::tests::a_damaged_file_reads_as_no_colours ... ok
+test palette::tests::a_known_colour_is_kept ... ok
 test palette::tests::a_patch_leaves_the_other_tokens_alone ... ok
 test palette::tests::a_value_that_is_not_a_colour_is_dropped ... ok
 test palette::tests::an_empty_skin_is_still_a_json_object ... ok
 test palette::tests::an_empty_skin_says_nothing_to_the_page ... ok
 test palette::tests::an_unknown_token_is_dropped ... ok
 test palette::tests::the_script_names_every_chosen_token ... ok
-test reach::tests::a_client_point_packs_y_above_x ... ok
-test reach::tests::a_cleared_document_is_judged_by_its_tail_not_its_length ... ok
 test palette::tests::what_is_written_is_what_is_read ... ok
+test reach::tests::a_cleared_document_is_judged_by_its_tail_not_its_length ... ok
+test reach::tests::a_client_point_packs_y_above_x ... ok
 test reach::tests::a_document_that_did_not_grow_did_not_take_the_text ... ok
 test reach::tests::a_document_that_grew_more_than_the_line_is_not_a_fill ... ok
 test reach::tests::a_dropped_post_says_why_the_real_keys_are_asked_for ... ok
 test reach::tests::a_fill_does_not_stop_on_its_own_keys ... ok
 test reach::tests::a_fill_that_settled_leaves_nothing_in_the_log ... ok
+test reach::tests::a_fill_the_owner_cut_short_is_not_a_finished_fill ... ok
 test reach::tests::a_fill_that_stopped_at_the_input_method_is_not_a_fill ... ok
 test reach::tests::a_flat_no_says_which_desk_it_was ... ok
-test reach::tests::a_fill_the_owner_cut_short_is_not_a_finished_fill ... ok
 test reach::tests::a_line_that_landed_off_by_a_few_characters_says_how_many ... ok
 test reach::tests::a_posted_line_never_calls_itself_landed ... ok
 test reach::tests::a_reading_that_could_not_be_taken_is_a_question_mark ... ok
 test reach::tests::a_real_typing_that_did_not_land_says_so ... ok
-test reach::tests::a_virtual_axis_maps_both_ends_to_the_full_range ... ok
 test reach::tests::a_value_write_replaces_an_empty_document_and_nothing_else ... ok
+test reach::tests::a_virtual_axis_maps_both_ends_to_the_full_range ... ok
 test reach::tests::a_zero_span_axis_does_not_divide_by_zero ... ok
 test reach::tests::a_write_the_app_did_not_notice_says_so ... ok
 test reach::tests::an_unsettled_fill_leaves_its_route_and_its_chain_in_the_log ... ok
@@ -697,19 +697,19 @@ test reach::tests::only_a_composing_ime_on_a_far_east_layout_takes_the_character
 test reach::tests::only_a_composing_input_method_stops_the_keys ... ok
 test reach::tests::our_own_send_is_not_the_owner ... ok
 test reach::tests::posted_characters_do_not_land_on_a_page_that_is_already_written ... ok
-test reach::tests::the_trail_counts_characters_not_bytes ... ok
 test reach::tests::the_ime_reading_is_the_last_link_of_the_trail ... ok
-test reach::tests::the_trail_reads_as_the_order_the_routes_ran_in ... ok
+test reach::tests::the_trail_counts_characters_not_bytes ... ok
 test recorder::api::tests::inference_without_sources_is_dropped ... ok
+test reach::tests::the_trail_reads_as_the_order_the_routes_ran_in ... ok
 test recorder::api::tests::limits_are_clamped ... ok
 test recorder::capture::tests::a_zero_sized_frame_still_makes_a_valid_file ... ok
 test recorder::capture::tests::crop_keeps_the_asked_window_and_the_labels ... ok
 test recorder::capture::tests::the_bmp_header_describes_the_frame ... ok
 test recorder::capture::tests::the_pixels_are_written_bottom_up ... ok
+test recorder::api::tests::text_is_chunked_by_chars_not_bytes ... ok
 test recorder::event::tests::error_lines_never_look_like_frames ... ok
 test recorder::event::tests::quote_escapes_what_json_requires ... ok
 test recorder::phash::tests::first_frame_always_counts ... ok
-test recorder::api::tests::text_is_chunked_by_chars_not_bytes ... ok
 test recorder::phash::tests::hex_round_trips ... ok
 test recorder::phash::tests::flat_frames_hash_the_same ... ok
 test recorder::policy::tests::blacklist_wins_over_everything_else ... ok
@@ -721,8 +721,8 @@ test recorder::runner::tests::args_accept_the_documented_flags ... ok
 test recorder::runner::tests::args_refuse_a_typo_instead_of_ignoring_it ... ok
 test recorder::runner::tests::privacy_off_costs_nothing_and_says_so ... ok
 test recorder::runner::tests::shot_urls_are_local_paths_not_images ... ok
-test recorder::runner::tests::a_frame_that_cannot_be_written_is_not_reported_as_evidence ... ok
 test recorder::store::tests::ring_evicts_oldest_first ... ok
+test recorder::runner::tests::a_frame_that_cannot_be_written_is_not_reported_as_evidence ... ok
 test recorder::store::tests::ring_honours_the_byte_ceiling_too ... ok
 test say::tests::a_hand_on_the_card_stops_the_clock ... ok
 test say::tests::a_late_hand_still_buys_the_whole_grace ... ok
@@ -765,8 +765,8 @@ test selfcheck::tests::a_real_typing_the_window_refused_is_reported_in_fills_wor
 test selfcheck::tests::a_ring_that_keeps_the_point_to_itself_is_not_click_through ... ok
 test selfcheck::tests::a_second_press_while_one_walks_does_nothing ... ok
 test selfcheck::tests::each_failed_step_names_itself_and_carries_the_reason ... ok
-test selfcheck::tests::only_the_aside_answer_is_called_a_second_double_click ... ok
 test selfcheck::tests::a_log_that_cannot_be_opened_is_not_the_checks_answer ... ok
+test selfcheck::tests::only_the_aside_answer_is_called_a_second_double_click ... ok
 test selfcheck::tests::our_own_leftover_counts_as_empty_when_a_window_is_chosen ... ok
 test selfcheck::tests::the_field_is_cleared_only_for_our_own_leftover ... ok
 test selfcheck::tests::the_log_keeps_one_run_apart_from_the_next ... ok
@@ -788,37 +788,37 @@ TEST_EXIT=0
     Checking zerofrom v0.1.8
     Checking serde v1.0.230
     Checking windows-core v0.62.2
-    Checking thiserror v2.0.26
-    Checking yoke v0.8.4
+    Checking thiserror v2.0.27
     Checking phf v0.14.0
+    Checking yoke v0.8.4
     Checking serde_with v3.25.0
     Checking zerovec v0.11.9
     Checking zerotrie v0.2.5
     Checking windows-future v0.3.2
-    Checking windows-numerics v0.3.1
+    Checking windows-collections v0.3.2
     Checking tinystr v0.8.5
     Checking potential_utf v0.1.6
-    Checking windows-collections v0.3.2
-    Checking icu_collections v2.4.0
     Checking icu_locale_core v2.4.0
+    Checking icu_collections v2.4.0
+    Checking windows-numerics v0.3.1
     Checking dpi v0.1.2
-    Checking jsonptr v0.8.2
     Checking windows v0.62.2
+    Checking jsonptr v0.8.2
     Checking plist v1.11.0
     Checking json-patch v5.0.0
     Checking icu_provider v2.4.0
     Checking keyboard-types v0.8.3
-    Checking icu_properties v2.4.0
     Checking icu_normalizer v2.4.0
+    Checking icu_properties v2.4.0
     Checking tokio v1.55.1
     Checking muda v0.22.3
     Checking idna_adapter v1.2.2
     Checking idna v1.1.0
     Checking tray-icon v0.27.0
     Checking url v2.5.9
-    Checking serialize-to-javascript v0.1.2
     Checking windows-core v0.58.0
     Checking urlpattern v0.6.0
+    Checking serialize-to-javascript v0.1.2
     Checking ureq v2.12.1
     Checking tauri-utils v2.11.1
    Compiling tako-shell v0.1.0 (D:\a\Tako-Win\Tako-Win\shell\src-tauri)
@@ -1463,7 +1463,7 @@ warning: constant `PAGE` is never used
    |       ^^^^
 
 warning: `tako-shell` (bin "tako-shell") generated 81 warnings (run `cargo fix --bin "tako-shell" -p tako-shell` to apply 1 suggestion)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 26.51s
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 23.95s
 
 EXIT=0
 
